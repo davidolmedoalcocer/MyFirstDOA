@@ -1,16 +1,36 @@
-• Recibí la descripción, las reglas de negocio y los criterios de aceptación originales de AB#494910. Los tengo como referencia principal.
+• Mi valoración de cada punto, con la evidencia que ya revisamos:
   
-  Falta el comentario de Eli. Envíamelo cuando puedas.
+  1. Orden. Separaría dos listas que hoy se mezclan.
+  - Lista de versiones: Eli tiene razón. stores/productManagement.ts:32-34 ya ordena por Major, Minor y Patch de forma numérica, así que
+  1.10.0 queda antes que 1.9.0 al revés de lo que temía, y ProductManagementDashboard.vue:263-266 abre la más nueva. Esto ya está
+  implementado.
+  - Tabla de Builds: no conviene ordenar por número de versión. Todos los Builds de una versión comparten Major.Minor.Patch
+  (ProductBuildService.cs:33-48 lo exige), así que la diferencia solo está en la etiqueta de prerelease, que no indica cuál es más
+  reciente. El criterio original pide orden por Timestamp descendente, y ahí RegisteredAt sí responde a "último arriba".
+  - Contradicción de texto: el comentario habla de "displayed in alphabetical order", y ese texto no aparece en la descripción que me
+  pasaste. Conviene que Eli confirme qué versión del PBI está revisando.
   
-  Hay una contradicción que tendremos que resolver antes de planificar R9. El criterio "The Docker Image Tag field is removed from the
-  Product Version data structure" choca con lo que me indicaste antes: DockerImageTag debe conservarse como atributo opcional de
-  ProductBuild, según ADR-004 y el comentario de Eli. En el código, DockerImageTag vive en ProductBuild, no en ProductVersion.
-  Probablemente el criterio usa el nombre previo al rename, cuando la fila de build se llamaba ProductVersion. No lo voy a interpretar por
-  mi cuenta. Lo dejo como punto a confirmar contigo.
+  2. Editar solo Arguments. Estoy de acuerdo. La versión no debería cambiar después de creada.
+  - El backend ya rechaza cambiar Major, Minor o Patch según el comentario de ProductVersion.cs:11-12, y hay una prueba de PUT con el mismo
+  semver que devuelve 204 (ProductVersions.test.ts).
+  - En la UI no hay ninguna pantalla para editar la versión. El único camino de escritura es crear (ProductVersionDrawer).
+  - Riesgo en el procedimiento de Eli: "quitar la versión y crear otra" no reutiliza el mismo número. Remove solo cambia el estado a
+  Removed, y el índice único de ProductVersion incluye esa fila. Crear otra vez con el mismo Major.Minor.Patch devuelve 409, y la pantalla
+  lo documenta así (productManagement.ts:225-228: "a Removed version counts"). Hay que decir en el criterio que la corrección usa un número
+  distinto, o cambiar el índice.
+  
+  3. E2E en el mismo PR o en uno posterior. De acuerdo con que esté como criterio. Dos observaciones:
+  - Según e2e/README.md, el stack de pruebas ya incluye el Admin UI en el puerto 8083 y existe el proyecto admin-ui, así que puede que
+  AB#511336 ya esté parcialmente cubierto. No lo he comprobado en docker-compose-testing.yml.
+  - Cada prueba nueva lleva su etiqueta @pbi-494910, según ADR-005, así que no depende del PR en que se agregue.
+  
+  Lo que sugiero responderle a Eli: acepto el orden de versiones tal como está y pido que el orden de Builds siga siendo por Timestamp. En
+  la edición, pido que la corrección use un número nuevo o que se defina qué pasa con el índice al quitar una versión. Y confirmo si
+  AB#511336 sigue abierto.
  
-▸ Credits: turn 1.42 • session 12.08 | Time: 11s
+▸ Credits: turn 0.23 • session 12.32 | Time: 16s
 
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◔ 24%                                                      /workspaces/dev-portal · (develop)
+sdlc · claude-haiku-5.5 · thinking · medium · ◔ 25%                                                      /workspaces/dev-portal · (develop)
 
 ›  ask a question or describe a task ↵
