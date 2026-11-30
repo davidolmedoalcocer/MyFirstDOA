@@ -1,24 +1,189 @@
-Continúa con AB#494910. Conserva el contexto de las investigaciones anteriores.
+• Matriz de cobertura E2E (AB#494910)
+  
+  No ejecuté ninguna prueba. Todo lo siguiente son pruebas existentes en el repositorio, sin resultados de ejecución.
+  
+  ┌─────┬────────────┬───────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ #   │ Comportami │ Cobertura │ Pruebas existentes (archivo: nombre, etiqueta)                                                         │
+  │     │ ento       │           │                                                                                                        │
+  ├─────┼────────────┼───────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  ┌─────┬────────────┬───────────────────┬───────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ #   │ Comportami │ Cobertura         │ Pruebas existentes (archivo: nombre, etiqueta)                                                │
+  │     │ ento       │                   │                                                                                               │
+  ├─────┼────────────┼───────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 1   │ CRUD de    │ Parcial           │ Crear: api/tests/ProductBuilds.test.ts, "a Build without dockerImageTag is created under its  │
+  │     │ Builds en  │                   │ ProductVersion" (@pbi-509997). Leer: mismo archivo, "a Build reaches its Product through      │
+  │     │ InDevelopm │                   │ productVersion…" y "a Build read by key has no productId either" (@pbi-509997). Actualizar:   │
+  │     │ ent        │                   │ "a PATCH of a Build keeps its helmChartTag" y "a PUT of a Build keeps its helmChartTag"       │
+  │     │            │                   │ (@pbi-509997). Mover entre versiones: tres pruebas en el mismo archivo (@pbi-509997). Borrar  │
+  │     │            │                   │ un Build suelto en InDevelopment: no encontrada. Solo hay borrado en cascada al borrar la     │
+  │     │            │                   │ versión: api/tests/ProductVersionLifecycle.test.ts, "DELETE removes an InDevelopment version  │
+  ┌─────┬────────────┬───────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ #   │ Comportami │ Cobertura         │ Pruebas existentes (archivo: nombre, etiqueta)                                               │
+  │     │ ento       │                   │                                                                                              │
+  ├─────┼────────────┼───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 1   │ CRUD de    │ Parcial           │ Crear: api/tests/ProductBuilds.test.ts, "a Build without dockerImageTag is created under its │
+  │     │ Builds en  │                   │ ProductVersion" (@pbi-509997). Leer: mismo archivo, "a Build reaches its Product through     │
+  │     │ InDevelopm │                   │ productVersion…" y "a Build read by key has no productId either" (@pbi-509997). Actualizar:  │
+  │     │ ent        │                   │ "a PATCH of a Build keeps its helmChartTag" y "a PUT of a Build keeps its helmChartTag"      │
+  │     │            │                   │ (@pbi-509997). Mover entre versiones: tres pruebas en el mismo archivo (@pbi-509997). Borrar │
+  │     │            │                   │ un Build suelto en InDevelopment: no encontrada. Solo hay borrado en cascada al borrar la    │
+  │     │            │                   │ versión: api/tests/ProductVersionLifecycle.test.ts, "DELETE removes an InDevelopment version │
+  │     │            │                   │ and its undeployed builds" (@pbi-509998).                                                    │
+  ├─────┼────────────┼───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 2   │ Persistenc │ Parcial           │ productVersionId ausente → 400: ProductBuilds.test.ts, "a missing productVersionId returns   │
+  │     │ ia y       │                   │ 400" (@pbi-509997). productVersionId desconocido → 422 (l.99). Major.Minor.Patch distinto    │
+  │     │ validación │                   │ del padre → 422 (l.71). Duplicado → 409 (l.85). dockerImageTag vacío o con espacios → 400    │
+  │     │ de campos  │                   │ (l.115, plantilla, @pbi-509997). RegisteredAt lo fija el servidor y sobrevive a un update    │
+  │     │            │                   │ (l.64-65, 193-194). version ausente o con formato inválido: no encontrada. Opcionalidad de   │
+  │     │            │                   │ DockerImageTag en registro: api/tests/ProductRegistration.test.ts, "registering without      │
+  │     │            │                   │ dockerImageTag succeeds…" (l.111) y "registering with a dockerImageTag stores and returns    │
+  │     │            │                   │ it" (l.124), todas @pbi-509997.                                                              │
+  ├─────┼────────────┼───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 3   │ Escritura  │ Completa (en API) │ api/tests/ProductVersionReleaseLock.test.ts, "creating, updating or deleting a build of a    │
+  │     │ bloqueada  │                   │ ${status} version through ProductBuilds returns 422" (@pbi-509998), parametrizada sobre      │
+  │     │ en         │                   │ Released, Deprecated y Removed (LOCKED, l.23). Alta por registro: "registering a new build   │
+  │     │ Released y │                   │ tag of a ${status} version returns 422 and creates no build" (l.239). Re-registro sin claves │
+  │     │ Deprecated │                   │ nuevas como no-op: "re-registering an existing tag of a ${status} version adds no new keys"  │
+  │     │            │                   │ (l.253). Mismo archivo, @pbi-509998.                                                         │
+  ├─────┼────────────┼───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 4   │ Permisos   │ Parcial           │ Versiones: api/tests/ProductVersions.test.ts, "the customer route hides POST, PATCH and      │
+  │     │ de         │                   │ DELETE" (@pbi-509997) y "the customer route allows GET" (@pbi-509997). Acciones de ciclo de  │
+  │     │ escritura  │                   │ vida solo admin: ProductVersionLifecycle.test.ts, "the lifecycle actions are admin only"     │
+  │     │ por API    │                   │ (@pbi-509998). Builds en la ruta customer: no encontrada. Permisos por rol, más allá de la   │
+  │     │            │                   │ ruta: no encontrada.                                                                         │
+  ├─────┼────────────┼───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 5a  │ Release    │ No encontrada     │ Solo hay "releasing without a productBuildId returns 400 and changes nothing"                │
+  │     │ sin Builds │                   │ (ProductVersionLifecycle.test.ts, @pbi-509998), que es un body vacío, no una versión sin     │
+  │     │            │                   │ Builds.                                                                                      │
+  ├─────┼────────────┼───────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 5b  │ Release    │ Completa          │ ProductVersionLifecycle.test.ts, "releasing with an inactive build, another version's build  │
+  ┌─────┬────────────┬───────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ #   │ Comportami │ Cobertura         │ Pruebas existentes (archivo: nombre, etiqueta)                                              │
+  │     │ ento       │                   │                                                                                             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 1   │ CRUD de    │ Parcial           │ Crear: api/tests/ProductBuilds.test.ts, "a Build without dockerImageTag is created under    │
+  │     │ Builds en  │                   │ its ProductVersion" (@pbi-509997). Leer: mismo archivo, "a Build reaches its Product        │
+  │     │ InDevelopm │                   │ through productVersion…" y "a Build read by key has no productId either" (@pbi-509997).     │
+  │     │ ent        │                   │ Actualizar: "a PATCH of a Build keeps its helmChartTag" y "a PUT of a Build keeps its       │
+  │     │            │                   │ helmChartTag" (@pbi-509997). Mover entre versiones: tres pruebas en el mismo archivo        │
+  │     │            │                   │ (@pbi-509997). Borrar un Build suelto en InDevelopment: no encontrada. Solo hay borrado en  │
+  │     │            │                   │ cascada al borrar la versión: api/tests/ProductVersionLifecycle.test.ts, "DELETE removes an │
+  │     │            │                   │ InDevelopment version and its undeployed builds" (@pbi-509998).                             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 2   │ Persistenc │ Parcial           │ productVersionId ausente → 400: ProductBuilds.test.ts, "a missing productVersionId returns  │
+  │     │ ia y       │                   │ 400" (@pbi-509997). productVersionId desconocido → 422 (l.99). Major.Minor.Patch distinto   │
+  │     │ validación │                   │ del padre → 422 (l.71). Duplicado → 409 (l.85). dockerImageTag vacío o con espacios → 400   │
+  │     │ de campos  │                   │ (l.115, plantilla, @pbi-509997). RegisteredAt lo fija el servidor y sobrevive a un update   │
+  │     │            │                   │ (l.64-65, 193-194). version ausente o con formato inválido: no encontrada. Opcionalidad de  │
+  │     │            │                   │ DockerImageTag en registro: api/tests/ProductRegistration.test.ts, "registering without     │
+  │     │            │                   │ dockerImageTag succeeds…" (l.111) y "registering with a dockerImageTag stores and returns   │
+  │     │            │                   │ it" (l.124), todas @pbi-509997.                                                             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 3   │ Escritura  │ Completa (en API) │ api/tests/ProductVersionReleaseLock.test.ts, "creating, updating or deleting a build of a   │
+  │     │ bloqueada  │                   │ ${status} version through ProductBuilds returns 422" (@pbi-509998), parametrizada sobre     │
+  │     │ en         │                   │ Released, Deprecated y Removed (LOCKED, l.23). Alta por registro: "registering a new build  │
+  │     │ Released y │                   │ tag of a ${status} version returns 422 and creates no build" (l.239). Re-registro sin       │
+  │     │ Deprecated │                   │ claves nuevas como no-op: "re-registering an existing tag of a ${status} version adds no    │
+  │     │            │                   │ new keys" (l.253). Mismo archivo, @pbi-509998.                                              │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 4   │ Permisos   │ Parcial           │ Versiones: api/tests/ProductVersions.test.ts, "the customer route hides POST, PATCH and     │
+  │     │ de         │                   │ DELETE" (@pbi-509997) y "the customer route allows GET" (@pbi-509997). Acciones de ciclo de │
+  │     │ escritura  │                   │ vida solo admin: ProductVersionLifecycle.test.ts, "the lifecycle actions are admin only"    │
+  │     │ por API    │                   │ (@pbi-509998). Builds en la ruta customer: no encontrada. Permisos por rol, más allá de la  │
+  │     │            │                   │ ruta: no encontrada.                                                                        │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 5a  │ Release    │ No encontrada     │ Solo hay "releasing without a productBuildId returns 400 and changes nothing"               │
+  │     │ sin Builds │                   │ (ProductVersionLifecycle.test.ts, @pbi-509998), que es un body vacío, no una versión sin    │
+  │     │            │                   │ Builds.                                                                                     │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 5b  │ Release    │ Completa          │ ProductVersionLifecycle.test.ts, "releasing with an inactive build, another version's build │
+  │     │ con Build  │                   │ or an unknown build returns 422 and changes nothing" (l.94, @pbi-509998). El Build inactivo │
+  │     │ inactivo,  │                   │ se prepara con isActive: false (l.99).                                                      │
+  │     │ de otra    │                   │                                                                                             │
+  │     │ versión o  │                   │                                                                                             │
+  │     │ desconocid │                   │                                                                                             │
+  │     │ o          │                   │                                                                                             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 5c  │ Release de │ Completa          │ "releasing a version that is not InDevelopment returns 422 and keeps its release build"     │
+  │     │ versión    │                   │ (ProductVersionLifecycle.test.ts l.127, @pbi-509998).                                       │
+  │     │ que no es  │                   │                                                                                             │
+  │     │ InDevelopm │                   │                                                                                             │
+  │     │ ent        │                   │                                                                                             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 5d  │ Release    │ Completa          │ "two concurrent releases of one version: exactly one succeeds"                              │
+  │     │ concurrent │                   │ (ProductVersionLifecycle.test.ts l.162, @pbi-509998).                                       │
+  │     │ e          │                   │                                                                                             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 6   │ Persistenc │ Completa (en API) │ "releasing an InDevelopment version with its active build sets Released and the release     │
+  │     │ ia del     │                   │ build" (ProductVersionLifecycle.test.ts l.70, @pbi-509998). Lo verifica con                 │
+  │     │ Release    │                   │ $expand=releaseProductBuild (l.87-89). Inmutable después: "PATCH or PUT carrying status or  │
+  │     │ Build      │                   │ releaseProductBuildId cannot change either on a Released version"                           │
+  │     │            │                   │ (ProductVersionReleaseLock.test.ts l.321, @pbi-509998) y "PATCH and PUT carrying status or  │
+  │     │            │                   │ releaseProductBuildId change neither" (ProductVersionLifecycle.test.ts l.386, @pbi-509998). │
+  │     │            │                   │ Borrar el Build de release, bloqueado: ProductVersionReleaseLock.test.ts l.185.             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 7   │ Admin UI:  │ No encontrada     │ No hay pruebas de la pestaña Builds. ui/tests/adminUi/ProductManagement.test.ts y           │
+  │     │ columnas,  │                   │ ProductVersionConfigurations.test.ts cubren Products y Configurations.                      │
+  │     │ orden,     │                   │ ProductManagementPage.wrapper.ts no tiene localizadores de la pestaña Builds.               │
+  │     │ cambio de  │                   │                                                                                             │
+  │     │ versión,   │                   │                                                                                             │
+  │     │ ausencia   │                   │                                                                                             │
+  │     │ de         │                   │                                                                                             │
+  │     │ controles  │                   │                                                                                             │
+  ├─────┼────────────┼───────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 8   │ Solo el    │ No encontrada     │ Ninguna prueba UI ni API valida qué Builds se listan en la pantalla. Tampoco hay pruebas de │
+  │     │ Release    │                   │ los botones Release, Deprecate o Remove de la pantalla (release-version, deprecate-version, │
+  │     │ Build      │                   │ remove-version no aparecen en e2e/).                                                        │
+  │     │ visible en │                   │                                                                                             │
+  │     │ Released y │                   │                                                                                             │
+  │     │ Deprecated │                   │                                                                                             │
+  └─────┴────────────┴───────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Pruebas que tocan Builds y no cubren este PBI:
+  - ui/tests/adminUi/ProductManagement.test.ts crea Builds por API (l.371-372, 427, 575) y los usa en el panel de Products del tenant
+  (selectProductBuild, l.399). Etiqueta @pbi-494905.
+  - ui/tests/tenantUi/RemoveProducts.test.ts usa getDeploymentRequestProductBuilds. No aplica a Product Management.
+  
+  Un hallazgo de la cobertura: ui/tests/adminUi/ProductVersionConfigurations.test.ts (l.334-354) crea versiones Released y Deprecated con
+  Build mediante API. Reutiliza ese flujo, pero no prueba nada de la pestaña Builds.
+  
+  Builders y helpers reutilizables
+  
+  Builders de API (e2e/api/data/):
+  - productBuilds/ProductBuildDataHelper.ts: generateProductBuildPayload (l.8) y createProductBuild(api, productVersionId, version) (l.21).
+  Sin cleanup, porque el borrado del producto arrastra el Build.
+  - productVersions/ProductVersionDataHelper.ts: generateProductVersionPayload (l.8) y createProductVersion (l.22).
+  - products/ProductDataHelper.ts: TestProduct con register(version), que usa el registro por RegisterProductBuild.
+  - api/utils/ExpectedErrors.ts:75: mensajes esperados, incluido "Release with an inactive Build".
+  
+  Helpers locales de archivo, candidatos a extraer si se reutilizan:
+  - productWithVersionIn en ProductVersionReleaseLock.test.ts.
+  - registerProduct en ProductVersionLifecycle.test.ts.
+  - expectLocked en ProductVersionReleaseLock.test.ts.
+  - expectState y readVersion en ProductVersionLifecycle.test.ts.
+  
+  Cliente de API (e2e/shared/client/actions.ts): registerProductBuild, productVersions.release, deprecate y remove.
+  ApiClientActions.test.ts ya prueba registerProductBuild (l.154) y el ciclo de vida (l.245).
+  
+  ApiHelpers (e2e/ui/src/utils/ApiHelpers.ts):
+  - registerProductBuild (l.182).
+  - addProductVersion (l.258) y createProductVersion (l.276).
+  - addProductBuild (l.319).
+  - releaseProductVersion (l.331), deprecateProductVersion (l.340), removeProductVersion (l.350) y deleteProductVersion (l.360).
+  - assignSettingToProductVersion (l.287).
+  
+  Page objects (e2e/ui/src/pages/):
+  - ProductManagementPage.wrapper.ts: versionList, versionItems, versionStatus, getVersionItem (l.208), addVersionDropdown, versionDrawer.
+  No tiene localizadores para la pestaña Builds, así que habría que añadirlos.
+  - ProductPanelPage.wrapper.ts: getProductBuildSelect (l.44), getProductBuildOptions (l.54), isProductBuildSelected (l.122). Es el panel
+  del tenant, no Product Management.
+  - ConfirmationDialogPage.wrapper.ts: sirve si el Release pide confirmación.
+  
+  Espero instrucciones.
+ 
+▸ Credits: turn 2.71 • session 7.20 | Time: 1m 31s
 
-Ahora revisa exclusivamente las pruebas E2E existentes relacionadas con ProductBuilds, ProductVersions, Product Registration, Release y Product Management.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◔ 23%                                                      /workspaces/dev-portal · (develop)
 
-Identifica la cobertura existente para:
-
-1. CRUD de Builds en InDevelopment.
-2. Persistencia y validación de campos obligatorios.
-3. Restricciones de escritura en Released y Deprecated.
-4. Permisos de escritura mediante API.
-5. Release sin Builds, con Builds inactivos o con Builds pertenecientes a otra versión.
-6. Persistencia del Release Build seleccionado.
-7. Visualización de Builds, columnas, orden, cambio de versión y ausencia de controles de modificación en Admin UI.
-8. Visualización exclusiva del Release Build en Released y Deprecated.
-
-Para cada comportamiento indica si existe cobertura completa, parcial o no encontrada. Incluye archivo, nombre de la prueba y etiqueta PBI existente.
-
-Identifica también los builders, ApiHelpers y page objects que podemos reutilizar.
-
-No propongas todavía cambios de implementación. No repitas las investigaciones del backend y frontend. No revises pruebas ajenas a estos comportamientos.
-
-No modifiques archivos, no ejecutes pruebas, no crees ramas ni delegues tareas a otros agentes.
-
-Entrega una matriz de cobertura concisa, diferenciando pruebas existentes de pruebas ejecutadas, y espera instrucciones.
+›  ask a question or describe a task ↵
