@@ -1,7 +1,7 @@
-Throughout 2026, I demonstrated Our Shared Purpose Behaviors by collaborating with team members on technical solutions, particularly within CSAR and Loss Draft Services.
+**Collaborate:** I worked closely with team members across SSO API, CSAR, and Loss Draft Services, contributing to development, testing, defect resolution, and deployment activities.
 
-I evaluated alternative approaches to technical challenges, focusing on maintainability, reliability, and alignment with business requirements.
+**Challenge Ideas:** I evaluated alternative technical solutions, considering maintainability, reliability, security, and business requirements before implementation.
 
-I provided clarity by discussing requirements, communicating technical findings, and documenting proposed solutions before implementation.
+**Provide Clarity:** I communicated technical findings, clarified requirements, documented proposed solutions, and shared progress, dependencies, and potential risks with the team.
 
-I actively sought feedback from colleagues, incorporated their recommendations into my work, and shared technical observations to support team collaboration and continuous improvement.
+**Give Feedback:** I shared technical observations and recommendations during team discussions, actively sought feedback from colleagues, and incorporated their suggestions into my work to support continuous improvement.
