@@ -1,1 +1,1 @@
-git ls-files | grep -Ei '(readme|adr[-_]?004|agents\.md|instructions\.md|claude\.md)'
+cat e2e/README.md e2e/api/README.md e2e/ui/README.md
