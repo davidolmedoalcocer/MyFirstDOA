@@ -1,42 +1,70 @@
-Vamos a trabajar en AB#494910 — Register Builds for Product Versions, del repositorio dev-portal.
+• Resumen de lectura (AB#494910)
+  
+  Leí los seis documentos. No abrí código de producción ni de pruebas, ni ejecuté nada. Todo lo siguiente es lo que dicen los documentos,
+  salvo que indique lo contrario.
+  
+  Reglas de arquitectura (ADR-004, docs/adrs/adr-004-product-version-and-build-model.md)
+  
+  - §1 Rename primero: ProductVersion pasa a ProductBuild en un PR aparte, sin cambios de comportamiento, antes de crear el nuevo
+  ProductVersion. Incluye el registro: RegisterProductVersion pasa a RegisterProductBuild. Guardrail 2: antes de reutilizar el nombre, un
+  grep sin restos de identificadores ProductVersion standalone. Un $expand: 'productVersions(...)' olvidado no da error 404, sino filas de
+  otra entidad.
+  - §2 Modelo: ProductBuild gana RegisteredAt y ProductVersionId, y pierde ProductId, MajorVersion, MinorVersion y PatchVersion. No se
+  guardan duplicados. Fallback: una FK compuesta si el impacto es mayor.
+  - §5 Bloqueo en Released y Deprecated: devuelve 422 si se cambian Arguments o ReleaseProductBuildId, si se añaden o quitan filas de
+  ProductVersionSetting, o si se registra un Build nuevo. Re-registrar sin claves nuevas es un no-op.
+  - §6 Elegibilidad: ProductBuild.IsActive se hace cumplir en el servidor. Tras Released, el release Build es exclusivo.
+  - §7 Registro: busca o crea el ProductVersion por Major.Minor.Patch. Una colisión concurrente (23505) se resuelve releyendo.
+  DockerImageTag es opcional, y el manifiesto omite docker_image_tag si está vacío. La respuesta devuelve ProductVersionId.
+  
+  Reglas de pruebas (ADR-005, e2e/README.md, e2e/api/README.md, e2e/ui/README.md, .kiro/steering/e2e-tests.md)
+  
+  - Cada test lleva @pbi-494910. Cada describe de nivel superior lleva una etiqueta de área de la lista en tags.ts.
+  - Un test nuevo va en el archivo cuyo describe cubre el comportamiento, o en <Area><Behavior>.test.ts. No se crea un archivo por PBI.
+  - Los datos se crean con builders y se borran con cleanup. En UI se usa api (ApiHelpers). No se cambian filas del seed ni se afirma sobre
+  filas que el test no creó.
+  - Esperas: prohibido waitForTimeout. Usar toBeHidden(), toPass({ timeout: 5000 }) o expect.poll().
+  - Estado habilitado o deshabilitado de componentes uikit: TestHelpers.expectDisabled, no toBeEnabled().
+  - test se importa desde los fixtures, nunca desde @playwright/test. pnpm check es obligatorio antes de terminar.
+  
+  Reutilizables según los documentos (no verificado en código): api.actions.registerProductBuild (espera 201 por defecto; un re-registro
+  necesita expectedStatus: 200), api.actions.productVersions.release/deprecate/remove, los builders createProductVersion y
+  createProductBuild, ProductVersionReleaseLock.test.ts y ProductRegistration.test.ts.
+  
+  Contradicciones y huecos
+  
+  1. Estado de los ADR: ADR-004 y ADR-005 figuran como Proposed. El brief los trata como vigentes.
+  2. "Builds inmutables" en Released y Deprecated: ADR-004 solo bloquea Arguments, ReleaseProductBuildId, las asignaciones de settings y el
+  registro de Builds nuevos. No dice nada sobre editar VersionTag, DockerImageTag o IsActive de un Build ya liberado. Hay que decidirlo.
+  3. "Administración de Builds solo por API mientras InDevelopment": no aparece en ADR-004. Solo dice que existen create y update de Build.
+  4. Orden de la tabla (RegisteredAt descendente): ADR-004 define RegisteredAt, pero no el orden ni la columna de la UI.
+  5. Comentario de Eli del 2 de noviembre sobre DockerImageTag: no está en los documentos revisados. ADR-004 §7 sí lo hace opcional.
+  6. Reparto de PBIs: ADR-004 lista 509994–509998, 510000 y 510001 sin describir qué cubre cada uno. No puedo confirmar qué contempla
+  509998 ni qué le corresponde a 509997.
+  7. Rename ya aplicado o no: ADR-004 dice que el rename va antes que el modelo. Sin embargo, el cliente e2e (shared/client/actions.ts,
+  copiado en el steering) ya usa RegisterProductBuildBody, product-registration/RegisterProductBuild y ProductVersions(...)/Release. O el
+  cliente ya está en nombres nuevos o la documentación está atrasada. Hay que comprobarlo.
+  8. Contradicción interna en e2e/README.md: la sección "Checking your code" dice que el lint rechaza cualquier waitForTimeout. La misma
+  sección dice que nada comprueba las reglas de espera hasta AB#516309. ADR-005 §4 asigna no-wait-for-timeout a 516309.
+  9. Áreas de test: ADR-005 deja como pregunta abierta una lista de cinco áreas. El README ya usa siete (incluye @ui-components y
+  @e2e-tooling) y las trata como vigentes. ADR-005 pide una área por describe y el README solo para los de nivel superior.
+  10. pnpm check en develop: ADR-005 dice que tsc falla en ProductVersionReleaseLock.test.ts por un tipo inexistente. Ese archivo es
+  precisamente el que más te interesa reutilizar. Si el error sigue, pnpm check fallará antes de tocar nada.
+  11. Preguntas abiertas de ADR-004 sin resolver: (1) si crear una petición desde una plantilla con Build no elegible debe fallar o avisar;
+  (2) si use_latest puede resolver a un Build distinto del fijado, lo que saltaría la regla de elegibilidad.
+  
+  Qué necesito de ti antes de seguir
+  
+  - ¿ADR-004 y ADR-005 están aceptados o siguen en propuesta?
+  - ¿Qué cubre cada PBI de 509997, 509998, 510000 y 511336?
+  - ¿Qué campos de un Build quedan inmutables en Released? ¿Incluye IsActive y DockerImageTag?
+  - ¿De dónde sale el orden y la columna de la tabla de Builds?
+  - ¿El rename ya está hecho en el servidor, o solo en el cliente e2e?
+  - ¿Qué etiqueta de área usamos para estas pruebas: @product-versions o la de la lista del README?
+ 
+▸ Credits: turn 0.15 • session 0.15 | Time: 51s
 
-Responde siempre en español. El código, comentarios, commits y PRs deben escribirse en inglés.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◔ 8%                                                       /workspaces/dev-portal · (develop)
 
-Actualmente estamos en develop, sincronizada y sin cambios pendientes.
-
-Contexto funcional:
-
-- Una ProductVersion puede tener cero o más ProductBuilds.
-- La tabla Builds muestra Timestamp (RegisteredAt) y Version Tag, ordenados del más reciente al más antiguo.
-- La administración de Builds es exclusivamente mediante API mientras la versión está InDevelopment.
-- Para liberar una versión debe seleccionarse un Build activo perteneciente a ella.
-- ReleaseProductBuildId identifica el Build seleccionado.
-- En Released y Deprecated, los Builds son inmutables y la UI muestra únicamente el Release Build.
-- DockerImageTag se conserva como atributo opcional de ProductBuild, según ADR-004 y el comentario de Eli del 2 de noviembre.
-- Eli indicó que ProductBuilds ya soportaba CRUD mediante OData y que AB#509998 contemplaba las restricciones después del release. Debemos verificar el código actual antes de implementar.
-- Otros PBIs relacionados: 509997, 509998, 510000 y 511336.
-- Las pruebas E2E son obligatorias y el PBI indica Doc Required.
-
-Reglas de trabajo:
-
-- No inventes requisitos ni resultados.
-- No tomes decisiones de implementación sin consultarme.
-- Reutiliza código, servicios, componentes y pruebas existentes.
-- Distingue lo documentado, lo comprobado en código y lo pendiente.
-- No modifiques archivos, no crees ramas, no hagas commits ni ejecutes pruebas sin autorización.
-- Evita exploraciones innecesarias para reducir el consumo de créditos.
-
-Primera tarea, exclusivamente de lectura:
-
-Revisa estos documentos:
-
-- docs/adrs/adr-004-product-version-and-build-model.md
-- docs/adrs/adr-005-e2e-test-conventions.md
-- .kiro/steering/e2e-tests.md
-- e2e/README.md
-- e2e/api/README.md
-- e2e/ui/README.md
-
-Identifica las reglas de arquitectura y pruebas que afectan directamente a AB#494910, así como cualquier contradicción entre documentos.
-
-Entrega un resumen breve con referencias a los archivos. No investigues todavía la implementación ni propongas cambios de código. Espera instrucciones.
+›  ask a question or describe a task ↵
