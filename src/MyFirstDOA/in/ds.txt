@@ -1,8 +1,11 @@
-What’s Up
-Yesterday I addressed review feedback on PBI 494908 (Product Version Configurations) and worked on bug 518333, which caused long text to overflow the Product Management sidebar. All 12 checks passed on the PBI pull request.
+**What's up?**
 
-Top Priority
-Today I’ll review code while I wait for Eli’s feedback and address any follow-up comments.
+Reviewed the Dev Portal codebase during the Thanksgiving holiday period.
 
-Blockers
-No blockers.
+**Top Priority**
+
+Continue reviewing the Dev Portal codebase and align with Eli on the next priorities.
+
+**Blockers**
+
+None at this time.
