@@ -1,36 +1,46 @@
-• Mi valoración de cada punto, con la evidencia que ya revisamos:
+• Estoy de acuerdo con la mayoría de los puntos de Eli. Según el código, hay tres cosas que conviene corregir en el texto del PBI.
   
-  1. Orden. Separaría dos listas que hoy se mezclan.
-  - Lista de versiones: Eli tiene razón. stores/productManagement.ts:32-34 ya ordena por Major, Minor y Patch de forma numérica, así que
-  1.10.0 queda antes que 1.9.0 al revés de lo que temía, y ProductManagementDashboard.vue:263-266 abre la más nueva. Esto ya está
-  implementado.
-  - Tabla de Builds: no conviene ordenar por número de versión. Todos los Builds de una versión comparten Major.Minor.Patch
-  (ProductBuildService.cs:33-48 lo exige), así que la diferencia solo está en la etiqueta de prerelease, que no indica cuál es más
-  reciente. El criterio original pide orden por Timestamp descendente, y ahí RegisteredAt sí responde a "último arriba".
-  - Contradicción de texto: el comentario habla de "displayed in alphabetical order", y ese texto no aparece en la descripción que me
-  pasaste. Conviene que Eli confirme qué versión del PBI está revisando.
+  1. Docker Image Tag. Eli tiene razón. DockerImageTag está en ProductBuild (ProductBuild.cs:20) y no en ProductVersion, así que "removed
+  from the Product Version definition" ya se cumple. Pero "no longer used by the system" es falso: el manifiesto lo lee en
+  DeploymentRequestManifestService.cs:109 y :197-200. Propongo: "Removed from Product Version; kept on Build as an optional override
+  (ADR-004)".
   
-  2. Editar solo Arguments. Estoy de acuerdo. La versión no debería cambiar después de creada.
-  - El backend ya rechaza cambiar Major, Minor o Patch según el comentario de ProductVersion.cs:11-12, y hay una prueba de PUT con el mismo
-  semver que devuelve 204 (ProductVersions.test.ts).
-  - En la UI no hay ninguna pantalla para editar la versión. El único camino de escritura es crear (ProductVersionDrawer).
-  - Riesgo en el procedimiento de Eli: "quitar la versión y crear otra" no reutiliza el mismo número. Remove solo cambia el estado a
-  Removed, y el índice único de ProductVersion incluye esa fila. Crear otra vez con el mismo Major.Minor.Patch devuelve 409, y la pantalla
-  lo documenta así (productManagement.ts:225-228: "a Removed version counts"). Hay que decir en el criterio que la corrección usa un número
-  distinto, o cambiar el índice.
+  2. Bloqueo después de release. Está implementado: ProductBuildService.cs bloquea create (l.59), update (l.95-97) y delete (l.206). La
+  prueba que cubre POST, PATCH, PUT y DELETE sobre Released y Deprecated ya existe: api/tests/ProductVersionReleaseLock.test.ts, "creating,
+  updating or deleting a build of a ${status} version through ProductBuilds returns 422" (@pbi-509998). Eli dice que la añadirá, pero ya
+  está. El bloqueo también cubre Removed (LOCKED en l.23), y el AC solo nombra Released y Deprecated. Conviene que el AC diga lo que hace
+  el código, o que se decida lo contrario.
   
-  3. E2E en el mismo PR o en uno posterior. De acuerdo con que esté como criterio. Dos observaciones:
-  - Según e2e/README.md, el stack de pruebas ya incluye el Admin UI en el puerto 8083 y existe el proyecto admin-ui, así que puede que
-  AB#511336 ya esté parcialmente cubierto. No lo he comprobado en docker-compose-testing.yml.
-  - Cada prueba nueva lleva su etiqueta @pbi-494910, según ADR-005, así que no depende del PR en que se agregue.
+  3. Release sin Builds. La lógica está en 509998: ProductVersionService.cs:212-231 exige un productBuildId que pertenezca a la versión y
+  esté activo. Con cero Builds, cualquier id se rechaza con 422. Pero no hay prueba para "release de versión sin Builds". Propongo añadirla
+  en E2E de API.
   
-  Lo que sugiero responderle a Eli: acepto el orden de versiones tal como está y pido que el orden de Builds siga siendo por Timestamp. En
-  la edición, pido que la corrección use un número nuevo o que se defina qué pasa con el índice al quitar una versión. Y confirmo si
-  AB#511336 sigue abierto.
+  Puntos de Eli que confirmo:
+  - Timestamp = RegisteredAt. Coincide: se asigna en el servidor (ProductBuildService.cs:172, ProductRegistrationService.cs:114) y es
+  obligatorio en base de datos (ProductBuildConfiguration.cs:25-27). El AC debería decir que lo asigna el servidor, porque no se puede
+  editar.
+  - Orden descendente por defecto. Falta: useClientTable.ts:19 arranca sin columna, y el mock tiene orden ascendente. Además, el orden
+  tiene que aplicarse a la carga real de la API.
+  
+  Dependencia con AB#511336. Puede no ser necesaria. e2e/README.md ya documenta el Admin UI en el puerto 8083 y el proyecto admin-ui. No he
+  comprobado docker-compose-testing.yml, así que lo verifico antes de aceptar la dependencia.
+  
+  Redacción que sugiero añadir:
+  - "Build records are persisted as Product Version data" es ambiguo. Propongo: "Builds are persisted with a reference to their Product
+  Version".
+  - "Authorized users or systems" no es comprobable. El servicio no tiene [Authorize] (no hay coincidencias en src/), y el control es solo
+  por ruta. Hay que decidir si la autorización la hace el gateway o si el servicio debe comprobarla.
+  
+  Pendiente:
+  1. ¿Removed queda bloqueada? Si sí, el AC debe decirlo.
+  2. ¿Qué significa "authorized" en este PBI?
+  3. ¿Confirmas que AB#511336 es necesario?
+  4. No he visto la imagen "Build added". Si la columna o el detalle cambian respecto a lo implementado, necesito verla para ajustar la
+  tabla.
  
-▸ Credits: turn 0.23 • session 12.32 | Time: 16s
+▸ Credits: turn 0.28 • session 14.03 | Time: 25s
 
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◔ 25%                                                      /workspaces/dev-portal · (develop)
+sdlc · claude-haiku-5.5 · thinking · medium · ◑ 25%                                                      /workspaces/dev-portal · (develop)
 
 ›  ask a question or describe a task ↵
