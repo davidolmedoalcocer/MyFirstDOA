@@ -1,319 +1,42 @@
-node ➜ /workspaces/dev-portal (develop) $ cat e2e/README.md e2e/api/README.md e2e/ui/README.md
-# E2E Tests
+Vamos a trabajar en AB#494910 — Register Builds for Product Versions, del repositorio dev-portal.
 
-Playwright API and UI tests for the Dev Portal. They run in Docker against a self-contained testing stack: Postgres with seeded test data, the API, the Tenant UI and the Admin UI. The stack doesn't need the Infios Platform, Keycloak or Kong.
+Responde siempre en español. El código, comentarios, commits y PRs deben escribirse en inglés.
 
-| To                                      | Read                                                                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Set up and run the tests                | This file                                                                                                  |
-| Write a test                            | [Writing a test](#writing-a-test), then [`api/README.md`](api/README.md) or [`ui/README.md`](ui/README.md) |
-| Know why a rule exists, or challenge it | [ADR-005](../docs/adrs/adr-005-e2e-test-conventions.md)                                                    |
+Actualmente estamos en develop, sincronizada y sin cambios pendientes.
 
-Other test guidance, such as SDLC framework skills or the guidance in `@infios/uikit.test`, sometimes disagrees with these READMEs. Settled conflicts are listed in `.kiro/steering/e2e-tests.md`. If you or your agent find another one, stop and ask which rule to follow: an agent asks you, and the team settles it with Quality and adds it to that list.
+Contexto funcional:
 
-## Before you start
+- Una ProductVersion puede tener cero o más ProductBuilds.
+- La tabla Builds muestra Timestamp (RegisteredAt) y Version Tag, ordenados del más reciente al más antiguo.
+- La administración de Builds es exclusivamente mediante API mientras la versión está InDevelopment.
+- Para liberar una versión debe seleccionarse un Build activo perteneciente a ella.
+- ReleaseProductBuildId identifica el Build seleccionado.
+- En Released y Deprecated, los Builds son inmutables y la UI muestra únicamente el Release Build.
+- DockerImageTag se conserva como atributo opcional de ProductBuild, según ADR-004 y el comentario de Eli del 2 de noviembre.
+- Eli indicó que ProductBuilds ya soportaba CRUD mediante OData y que AB#509998 contemplaba las restricciones después del release. Debemos verificar el código actual antes de implementar.
+- Otros PBIs relacionados: 509997, 509998, 510000 y 511336.
+- Las pruebas E2E son obligatorias y el PBI indica Doc Required.
 
-- Complete the dev container setup in the [root README](../README.md). The image builds install `@infios` packages from the ADO feeds, and the tasks get atoken from your **ADO Codespaces Auth** sign-in. Outside the dev container, set `AZURE_TOKEN` to an ADO PAT with **Packaging: Read**.
-- The first run builds five images and takes several minutes. Later runs rebuild only what changed.
+Reglas de trabajo:
 
-## Running tests
+- No inventes requisitos ni resultados.
+- No tomes decisiones de implementación sin consultarme.
+- Reutiliza código, servicios, componentes y pruebas existentes.
+- Distingue lo documentado, lo comprobado en código y lo pendiente.
+- No modifiques archivos, no crees ramas, no hagas commits ni ejecutes pruebas sin autorización.
+- Evita exploraciones innecesarias para reducir el consumo de créditos.
 
-Run the **E2E: Run Tests** task (**Terminal → Run Task**). It asks for a filter:
+Primera tarea, exclusivamente de lectura:
 
-| To run                | Enter                                   |
-| --------------------- | --------------------------------------- |
-| The full suite        | nothing (press Enter)                   |
-| API tests only        | `--project=api`                         |
-| Tenant UI tests only  | `--project=tenant-ui`                   |
-| Admin UI tests only   | `--project=admin-ui`                    |
-| Tests for a work item | `--grep @pbi-509994`                    |
-| Tests for an area     | `--grep @deployment-requests`           |
-| One file              | `ui/tests/tenantUi/AddProducts.test.ts` |
+Revisa estos documentos:
 
-Any [`playwright test` option](https://playwright.dev/docs/test-cli) works, and options can be combined. CI runs the same three projects, one check each.
+- docs/adrs/adr-004-product-version-and-build-model.md
+- docs/adrs/adr-005-e2e-test-conventions.md
+- .kiro/steering/e2e-tests.md
+- e2e/README.md
+- e2e/api/README.md
+- e2e/ui/README.md
 
-The task starts the testing stack if it isn't running and rebuilds anything whose source changed, so tests always run against your current branch. Resultsprint in the terminal. To see traces, videos and screenshots, run **E2E: Show Last Report** and open `http://localhost:9323`.
+Identifica las reglas de arquitectura y pruebas que afectan directamente a AB#494910, así como cualquier contradicción entre documentos.
 
-To step through a single test, run **E2E: UI Mode** and open `http://localhost:8082`. Select an individual test case in the sidebar: running a whole file or suite runs tests in parallel and the trace viewer stays empty. Test files are built into the image, so stop UI mode (`Ctrl+C`) and run the task again after editing tests.
-
-![Playwright UI mode](assets/playwright-dashboard.png)
-
-## Stopping the stack
-
-The stack starts by itself when you run tests or UI mode, and stays up between runs so later runs start fast. **E2E: Stop** stops it and asks whether to keep the test database.
-
-Delete the test database when tests depend on seed data you changed, or when a run fails at startup with Liquibase `Validation Failed` checksum errors. The run task detects that error and tells you.
-
-To start the stack without running tests, for example to try the Tenant UI at `http://localhost:8081` or the Admin UI at `http://localhost:8083`, use the `up` command under [Without VS Code](#without-vs-code).
-
-## Running next to the dev stack
-
-The testing stack and the dev stack can run at the same time. They use separate Compose projects, containers and ports:
-
-|                    | Dev stack | Testing stack |
-| ------------------ | --------- | ------------- |
-| API                | `35000`   | `8080`        |
-| Admin UI           | `35001`   | `8083`        |
-| Tenant UI          | `35002`   | `8081`        |
-| Postgres           | `5432`    | `5433`        |
-| Playwright UI mode |           | `8082`        |
-
-Both stacks share your Docker resources, so stop the one you aren't using if the machine slows down.
-
-## Without VS Code
-
-The tasks run scripts in `.workspaceScripts/` (`task_e2eRun.sh`, `task_e2eStop.sh`). To run Compose yourself, always pass `-p dev-portal-testing`. Withoutit, Compose uses the project name from `.env`, which is the dev stack's, and the testing services replace your dev containers:
-
-```sh
-docker compose -p dev-portal-testing -f docker-compose-testing.yml up -d --build --wait dev-portal-service dev-portal-tenant-ui dev-portal-admin-ui
-docker compose -p dev-portal-testing -f docker-compose-testing.yml --profile e2e run --build --rm e2e pnpm exec playwright test --project=api
-docker compose -p dev-portal-testing -f docker-compose-testing.yml --profile e2e --profile e2e-ui down
-```
-
-## CI
-
-Every pull request from a branch in this repo runs two kinds of checks (fork and Dependabot PRs get no feed token, so they skip them):
-
-- **`E2E check`** runs `pnpm check` (see [Checking your code](#checking-your-code)). It takes about a minute and needs no testing stack.
-- **`E2E (api)`, `E2E (tenant-ui)` and `E2E (admin-ui)`** run the three Playwright projects in parallel, from the `E2E` job in `.github/workflows/ci.yml`.Each starts only the services its project needs and uploads an artifact, `e2e-report-<project>`, with the HTML report and the stack logs. The report has avideo of every test and traces for retried tests. Download the artifact from the workflow run's summary page and open `playwright-report/index.html`, or run `npx playwright show-trace <trace.zip>` for a single trace.
-
-The E2E jobs also run on pushes to `develop` and `release/**`.
-
-## Writing a test
-
-1. **Pick the layer.** Use the lowest one that proves the behavior. A test that asserts on API responses and never opens a page is an API test, even when it covers a UI feature.
-2. **Pick the file.** Add the test to the file whose describe covers the behavior you're testing. If none does, create `<Area><Behavior>.test.ts` (for example `TenantOwnership.test.ts`) by copying the starter for your layer. Don't create a file per work item, and don't start from the nearest test.
-3. **Tag it.** See [Tags](#tags).
-4. **Create its data, and let `cleanup` delete it.** See [Test data](#test-data).
-5. **Follow your layer's README:** [`api/README.md`](api/README.md) or [`ui/README.md`](ui/README.md).
-6. **Check and run it.** Run `pnpm check`, then the tests for your work item with `--grep @pbi-<id>`.
-
-| Layer     | Folder               | Starter                             | `test` comes from                |
-| --------- | -------------------- | ----------------------------------- | -------------------------------- |
-| API       | `api/tests/`         | `api/tests/Starter.test.ts`         | `api/fixtures/ApiRequestFixture` |
-| Tenant UI | `ui/tests/tenantUi/` | `ui/tests/tenantUi/Starter.test.ts` | `ui/src/fixtures/UiFixture`      |
-| Admin UI  | `ui/tests/adminUi/`  | `ui/tests/tenantUi/Starter.test.ts` | `ui/src/fixtures/UiFixture`      |
-
-Never import `test` from `@playwright/test`: it has no `cleanup` or `api` fixture. Import `expect` from `@playwright/test`.
-
-### Tags
-
-```ts
-test.describe('Tenant ownership', { tag: '@deployment-requests' }, () => {
-  test('a user sees the lock icon when another user owns the draft', { tag: '@pbi-476603' }, async ({ page, api }) => {
-    // ...
-  })
-})
-```
-
-| Tag         | Where                    | Rule                                                       |
-| ----------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@pbi-<id>` | Every test               | The PBI or Bug that added the test. Take the ID from your branch name (`pbi/476603_...`). A later work item that changes the test adds its own tag. Used for Bugs too. |
-| Area tag    | Every top-level describe | One, from the list below. Nested describes inherit it and carry none. Ask Quality to add an area; don't invent one.                                                    |
-| `@smoke`    | Not used yet             | Reserved for the subset PR CI will run once the full suite is too slow for PRs. Quality picks those tests.                                                       |
-
-Areas: `@tenants`, `@products`, `@product-versions`, `@settings`, `@deployment-requests`, `@ui-components`, and `@e2e-tooling` for the tests of the e2e client and `cleanup` themselves (`api/tests/ApiClientActions.test.ts`, `api/tests/Cleanup.test.ts`). The list lives in `tags.ts`, which lint and the tag check read.
-
-Titles are a plain sentence about the behavior, with no work item ID and no `API -` or `Tenant UI -` prefix. Start lowercase unless the first word is a name used as written: a type (`ProductVersion`), an HTTP method (`PATCH`), or a UI label (the **Deploy** button). Describe names say which behavior the file covers, in sentence case and with no `Suite` or `Tests` suffix. `pnpm check` rejects any tag not in this section, a test with no `@pbi-` tag, and a test with no area tag or more than one.
-
-### Test data
-
-Every test and every run share one database, and tests run in parallel. A test that relies on rows it didn't create can be broken by a seed change or by another test.
-
-- **Create the data a test checks**, with a random name or key. API tests use the builders in [`api/README.md`](api/README.md#test-data-builders); UI tests use `api` in [`ui/README.md`](ui/README.md#setting-up-data).
-- **Don't depend on seed data in API tests.** They pass against a database with no seed rows. UI tests may read seed rows to set up, but never change themor assert on anything the test didn't create (see [`ui/README.md`](ui/README.md#seed-data)).
-- **Let `cleanup` delete it.** Whatever creates the data registers its delete with the `cleanup` fixture (`shared/CleanupFixture.ts`) right after creatingit. A test never deletes in `afterEach` and never keeps ids in describe-level variables.
-
-`cleanup` deletes tenants, templates, products, settings, customers, clusters and cluster groups in that order, whatever order the test created them in. Every step runs, then the test fails with every failure. Deletes accept 404, so a test may delete its own data, or data that a delete cascades to.
-
-Data a test creates without a builder registers its own delete:
-
-| Data                                                    | Register                                      |
-| ------------------------------------------------------- | --------------------------------------------- |
-| One row                                                 | `cleanup.delete('Settings', id)`              |
-| A delete that takes more than one call                  | `cleanup.step('tenant', () => …)`             |
-| Something that isn't a delete, such as closing a stream | `cleanup.beforeDeletes(() => stream.close())` |
-
-### Calling the service
-
-Both projects call the service through one client in `shared/client/`. Never call Playwright's `request` fixture or `api.send()` directly.
-
-| Project | Its `api` fixture                                           | Comes from                       |
-| ------- | ----------------------------------------------------------- | -------------------------------- |
-| API     | The client itself                                           | `api/fixtures/ApiRequestFixture` |
-| UI      | `ApiHelpers` (`ui/src/utils/ApiHelpers.ts`), which wraps it | `ui/src/fixtures/UiFixture`      |
-
-- **Entity sets:** `api.entity<ITenant>('Tenants')` has `list`, `values`, `first`, `get`, `count`, `create`, `replace`, `update` and `delete`. Calls that return the response need `.json()` for the body: `await (await api.entity<ITenant>('Tenants').get(id)).json()`. `values` returns the rows, `first` the first row or `undefined`, and `count` a number.
-- **Custom actions:** `api.actions.*`, defined in `shared/client/actions.ts`.
-- **Every call checks its own status** and throws, with the request and response, on any other. Don't assert the status again. Defaults: reads 200, `create` 201, `replace`, `update` and `delete` 204, each custom action the `status` in its definition, `cleanup.delete` 204 or 404. Pass `expectedStatus` for anything else, such as a rejection: `{ expectedStatus: 422 }`.
-- **Options** go in the last argument: `as: ALICE` acts as a user from `shared/Sessions.ts` (default `TEST_USER`, also the browser user), `route: 'customer'` calls through `/customer` instead of `/admin` (admin-only endpoints answer 404 there), and `step` names the step in the report. `ApiHelpers` methods that act as a user take it as an argument.
-- **`$filter` strings** go through `odataString()`, which quotes them and escapes `'`.
-- **An endpoint with no helper:** add one to `shared/client/actions.ts` with the status it expects, its body type to `shared/client/types.ts`, and a test to `api/tests/ApiClientActions.test.ts`. For a UI test, then add an `ApiHelpers` method that calls it.
-
-## Checking your code
-
-Run `pnpm check` in `e2e/` before you push. It runs `tsc`, ESLint, Prettier and the tag check (`checkTags.ts`), and CI runs the same command. `pnpm fix` fixes what it can.
-
-Playwright runs tests without type-checking them, so `pnpm check` is the only place type errors show up. Lint rejects any tag outside the lists above, anyimport of `test` from `@playwright/test` and any call to `waitForTimeout`. The tag check lists the tests without a browser or the stack and fails on any test missing a `@pbi-` tag or without exactly one area tag. Nothing checks the wait, assertion and page object rules in the layer READMEs yet: review checksthose until AB#516309 adds lint rules for them.
-
-## Where things live
-
-| Folder          | Holds                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api/`          | API tests, builders and fixtures. See [`api/README.md`](api/README.md).                                         |
-| `ui/`           | UI tests, page objects, fixtures and helpers. See [`ui/README.md`](ui/README.md).                                         |
-| `shared/`       | Code both projects use: environment loading, URL building, test user sessions, the API client and the `cleanup` fixture.                                         |
-| `environments/` | `automation.env.example` holds the host ports for running Playwright outside Docker; copy it to `automation.env` to use it. In Docker,tests reach the stack by container name. |
-# API tests
-
-API tests call the service and assert on its responses. They never open a page. Start from the [checklist in the e2e README](../README.md#writing-a-test),which also covers [calling the service](../README.md#calling-the-service); this file covers what's specific to API tests.
-
-Start a new file by copying `tests/Starter.test.ts`. It shows every rule a new API test needs.
-
-```ts
-import { expect } from '@playwright/test'
-import type { ITenant } from '../../shared/client'
-import { test } from '../fixtures/ApiRequestFixture'
-import { createTenant } from '../data'
-
-// Replace 123456 with your work item's ID.
-test.describe('Tenant read by key', { tag: '@tenants' }, () => {
-  test('a tenant read by key has the name it was created with', { tag: '@pbi-123456' }, async ({ api, cleanup }) => {
-    const { id, name } = await createTenant(api, cleanup)
-
-    const tenant = await (await api.entity<ITenant>('Tenants').get(id)).json()
-
-    expect(tenant.name).toBe(name)
-  })
-})
-```
-
-Don't use `ApiHelpers` in API tests: it belongs to the UI project.
-
-## Test data builders
-
-Before writing a create helper in a test, look for a builder in `data/index.ts`, which exports them all. Each builder's JSDoc says what it creates and what its options do. If one is close, add an option to it before adding a new builder.
-
-- **Shape:** `createX(api, cleanup, options?)` creates the entity with a unique `e2e-` name, registers its delete with `cleanup`, and returns its `id` andthe fields a test asserts on.
-- **It creates what it needs** unless the test passes it: `createTenant` makes its own customer and cluster.
-- **A builder whose data a cascade deletes takes no `cleanup`.** `createProductVersion` and `createProductBuild` are deleted with their product, and `deployTenant` with its tenant.
-- **One module per entity**, `data/{entity}/{Entity}DataHelper.ts`, holding its request bodies (`generate{Entity}Payload()`) and builders only. Helpers not tied to one entity go in `utils/`, endpoint wrappers in `shared/client/actions.ts`, and assertions stay in the tests.
-
-## Other patterns
-
-Use these only when the test needs them. Each links to a test that does it.
-
-| To                                | See                                                                |
-| --------------------------------- | ------------------------------------------------------------------ |
-| Act as another user               | `as: ALICE` in `tests/DeploymentRequestOwnership.test.ts`          |
-| Expect a rejection                | `expectedStatus: 422` in `tests/ProductVersionReleaseLock.test.ts` |
-| Read a server-sent event stream   | The `streams` fixture in `tests/ReferenceStatus.test.ts`           |
-| Delete data in more than one call | `cleanup.step` in `data/tenants/TenantDataHelper.ts`               |
-| Run concurrent requests           | `tests/ProductRegistration.test.ts`                                |
-# UI tests
-
-UI tests drive the Tenant UI (`tests/tenantUi/`) and the Admin UI (`tests/adminUi/`) through page objects in `src/pages/`. Start from the [checklist in the e2e README](../README.md#writing-a-test); this file covers what's specific to UI tests.
-
-Start a new file by copying `tests/tenantUi/Starter.test.ts`, for either UI. It shows every rule a new UI test needs. For the Admin UI, swap in its page objects (such as `SettingsPage`) and `ROUTES.ADMIN_UI`.
-
-```ts
-import { expect } from '@playwright/test'
-import { test } from '../../src/fixtures/UiFixture'
-import { TenantDashboardPage, TenantInformationPage } from '../../src/pages'
-import { ROUTES, TestHelpers } from '../../src/utils'
-
-test.describe('Deployment request status', { tag: '@deployment-requests' }, () => {
-  // Replace 123456 with your work item's ID.
-  test('a draft request shows the pencil status icon', { tag: '@pbi-123456' }, async ({ page, api }) => {
-    const tenantName = TestHelpers.generateRandomTenantName()
-    await api.createTenantWithProducts(tenantName, 'Test Customer', [
-      { productName: 'Billing Portal', version: '1.0.0', action: 'Add' },
-    ])
-    const dashboard = new TenantDashboardPage(page)
-    await new TenantInformationPage(page).navigate(ROUTES.TENANT_UI)
-
-    await dashboard.searchTenant(tenantName)
-
-    await expect(dashboard.getTenantStatusIcon(tenantName)).toHaveAttribute('name', 'pencil-circle')
-  })
-})
-```
-
-## Setting up data
-
-Set up data through the API, not by clicking through the UI, unless the clicks are what the test checks. UI tests import `test` from `src/fixtures/UiFixture`, whose `api` fixture (`src/utils/ApiHelpers.ts`) creates data and registers its deletes with `cleanup`. Never call `ApiClient` or Playwright's `request` fixture directly.
-
-Before writing setup in a test, look for a method in `src/utils/ApiHelpers.ts`. Each method's JSDoc says what it creates or changes and what its argumentsdo. If one is close, add an argument to it before adding a new method.
-
-Keep generated names in local constants: `const tenantName = TestHelpers.generateRandomTenantName()`. If an endpoint has no method, add one to `ApiHelpers` that calls the shared client (see [Calling the service](../README.md#calling-the-service)).
-
-## Seed data
-
-UI tests may read seeded rows (`database/liquibase/tables_e2e/test_seed_data.yaml`) to set up, such as the customer `Test Customer`. Never change them, and never assert on anything the test didn't create: a seeded product list or version list can change with any seed edit.
-
-## Page objects
-
-uikit components render inside shadow DOM, so raw Playwright locators can't reach their internals. Page objects wrap them with the typed components from `@infios/uikit.test`, and tests use page objects, not locators.
-
-Existing page objects predate these rules: AB#516309 renames them (for example `ToastNotificationPage` to `ToastNotification`) and the properties tests use (`deployDialog`). Until it lands, use the names in `src/pages`, and follow these rules in new page objects.
-
-- **Import from `src/pages`**, which exports every page object.
-- **A dialog or panel is a property of the page object that opens it** (`tenantDashboard.deploymentRequestDialog`). Don't construct child page objects in a test.
-- **Names:** `Page` only for a routed page (`TenantInformationPage`). Other objects are named for what they are (`DiscardChangeDialog`, `ProductPanel`, `ToastNotification`). The file name is the class name, and a child property is the class name in camelCase, with no abbreviations.
-- **Every page object has `readonly page`.**
-- **Page objects wait inside their own actions**, so a test calling `selectTenant()` doesn't wait first.
-
-### Locators
-
-A locator is how a page object finds an element. In order:
-
-1. **The uikit tag plus an attribute the component already has** for its own purpose, such as `label`, `name` or `value`: `infios-icon-button[name="home"]`, `infios-dialog[label="Discard Change"]`. Scope it inside the page object's own element.
-2. **A test ID**, `page.getByTestId('product-list')`, only when nothing in step 1 is unique. If the app needs a new attribute just so a test can find the element, add `data-testid`, not `label` or `name`: those change what users see or what screen readers announce. Say why in the PR.
-3. **Never CSS classes or position** (`nth()`).
-
-- **Find a dialog by its title or test ID, without `[open]`.** Then assert open and closed with `toBeVisible()` and `toBeHidden()`. With `[open]`, a closed dialog looks the same as one that doesn't exist.
-- **Always add the attribute when a uikit component sits inside another.** Many render other uikit components in their shadow DOM, so `infios-search` alone matches the one inside `infios-search-button` too. Scope it: `infios-search-button infios-search`.
-
-### uikit gotchas
-
-| Component               | Gotcha                                                                                            | Do instead                                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `CardListItemComponent` | `getText()` returns the shadow slot's whitespace                                                  | `getValueAttribute()`, `getSubtitleText()`                                                                                              |
-| `SearchButtonComponent` | `click()` fails once the search has expanded                                                      | Call `setText()` on the scoped search                                                                                                   |
-| `FormPromptComponent`   | `show()` and trigger clicks can be ignored while the sheet animates closed                        | Click the trigger; wait for the sheet to be hidden before reopening                                                                     |
-| `FormPromptComponent`   | `clickCancel()` times out when a tall sheet or a small viewport puts the cancel button off-screen | Call `hide()`. It doesn't fire `infios-cancel`, so an app component that resets state on `infios-cancel` must also handle `infios-hide` |
-| `infios-button`         | Every one is named "button", so `getByRole('button', { name })` never matches                     | The tag and its text: `infios-button`, `{ hasText: 'Deploy' }`                                                                          |
-
-Each wrapper's API is in `e2e/node_modules/@infios/uikit.test/dist/steering/wrappers/`.
-
-## Waiting
-
-Wait for a condition, never for time. In order:
-
-1. **A web-first assertion** on what you expect to see: `toBeVisible`, `toBeHidden`, `toHaveText`, `toHaveAttribute`, `toHaveCount`. It retries until it passes or times out.
-2. **`expect(async () => { ... }).toPass({ timeout: 5000 })`** when the value comes from a wrapper or page object method, such as `list.getItemsCount()`. Always pass the timeout.
-3. **`expect.poll(...)`** for a value read through the API, as in `ApiHelpers.waitForDeploymentRequestStatus`.
-
-Never use `page.waitForTimeout()`, and never catch a wait's failure. To wait for an animation, assert its end state: `await expect(sheet).toBeHidden()`. If a visible end state isn't enough, a page object may wait for the component's `infios-after-show` or `infios-after-hide` event, which fires once its animations finish (see the component's reference in `@infios/uikit`). Set the listener before the action that triggers it. The Tenant UI's drawers never fire these events, because they mount open and unmount on `infios-hide`, so wait for a drawer's end state instead.
-
-## Assertions
-
-| To assert                       | Use                                                                   | Not                              |
-| ------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Enabled or disabled             | `TestHelpers.expectDisabled(component, true \| false)`                | `toBeEnabled()`, `toBeDisabled()`, `expect(await x.isDisabled()).toBe(true)` |
-| Hidden                          | `toBeHidden()`                                                        | `not.toBeVisible()`                              |
-| Visible, text, attribute, count | `toBeVisible()`, `toHaveText()`, `toHaveAttribute()`, `toHaveCount()` | `expect(await x.isVisible()).toBe(true)`                              |
-
-`toBeEnabled()` passes on a disabled uikit button: Playwright reads disabled state only from native form controls and `aria-disabled`, and most uikit components have neither on the host element (`infios-menu-item` is the exception). `expectDisabled` reads the documented `disabled` attribute and retries. It also requires the component to be visible, so open a menu before you assert on its items.
-
-## Other patterns
-
-Use these only when the test needs them. Each links to code that does it.
-
-| To                                            | See   |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Show what another user's ownership looks like | `api.createTenant(name, customer, ALICE)` in `tests/tenantUi/OwnershipIndicators.test.ts`   |
-| Force a server error the stack can't produce  | `TestHelpers.mockDeploymentFailure(page)` in `src/utils/TestHelpers.ts`   |
-| Check a toast                                 | `ToastNotification` (`ToastNotificationPage` until AB#516309) through any page object's `toastNotification` |
-| Test the Admin UI                             | `tests/adminUi/SettingsCatalog.test.ts`   |
-node ➜ /workspaces/dev-portal (develop) $ 
+Entrega un resumen breve con referencias a los archivos. No investigues todavía la implementación ni propongas cambios de código. Espera instrucciones.
