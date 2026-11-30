@@ -1,11 +1,7 @@
-Implementé los tres cambios de auditoría en CSAR API. Ninguno requirió modificar `CSAR.Core`, otros paquetes ni la base de datos.
+Throughout 2026, I demonstrated Our Shared Purpose Behaviors by collaborating with team members on technical solutions, particularly within CSAR and Loss Draft Services.
 
-| Archivo | Cambio |
-|---|---|
-| `TaskHistoryController.cs` | `UpdateTaskHistory` usa `GetAuditUserName` para dar prioridad al header `UserName` al guardar `TaskHistory.UserId`. Si el header falta o está en blanco, conserva el `UserId` del body. **No modifica `OperatorLoginName`.** |
-| `LenderRequestTranController.cs` | `InsertLenderRequestTran` aplica la misma prioridad a `LenderRequestTran.UserId`, con el valor del body como respaldo. |
-| `CsarRequestService.cs` | `UpdateTaskStatusAsync` usa el actor de auditoría que ya recibe para llenar `TaskHistory.UserId` y, cuando el flujo CIT/LPS crea una solicitud al prestamista, `LenderRequestTran.UserId`. Sin header, el flujo usa `request.UserName`, igual que ya hacía para el operador del historial. |
+I evaluated alternative approaches to technical challenges, focusing on maintainability, reliability, and alignment with business requirements.
 
-Actualicé el `README.md` y amplié las pruebas en `TaskAuditUserTests.cs` y `CsarRequestServiceTests.cs`.
+I provided clarity by discussing requirements, communicating technical findings, and documenting proposed solutions before implementation.
 
-**Validación:** la API compiló con 0 errores y 10 advertencias. Pasaron las **47 pruebas seleccionadas**. No toqué el flujo de bloqueo, fax ni integraciones externas, y no hice commit ni push.
+I actively sought feedback from colleagues, incorporated their recommendations into my work, and shared technical observations to support team collaboration and continuous improvement.
