@@ -1,36 +1,542 @@
-Con base en todas las investigaciones anteriores, prepara un plan de implementación para cubrir el 100 % de los criterios de aceptación de AB#494910 — Register Builds for Product Versions.
+• Plan de implementación: AB#494910 (Register Builds for Product Versions)
+  
+  Bloqueo previo: no tengo el texto literal de los criterios de aceptación. El repositorio no lo contiene, infios-sdlc workitem get
+  devolvió "No configured ADO REST credentials", y en esta sesión no hay conector MCP de work items. La matriz de abajo usa el contexto
+  funcional que enviaste, marcado como "brief". Antes de implementar, necesito que pegues los criterios tal como están en ADO, o que
+  habilites el MCP de work items para leerlos en modo lectura. Cualquier criterio que no coincida con el brief se añade a la matriz sin
+  cambiar su redacción.
+  
+  1. Matriz de trazabilidad
+  
+  Estado: Impl. = implementado en código, Parcial, Falta. "Prueba existente" indica archivo y nombre. Nada de esto está validado por
+  ejecución.
+  
+  ┌─────┬────────────┬───────────────────────────┬─────────────────┬────────────────┬─────────────────┬────────────────────────┬───────────
+  ─┐
+  │ ID  │ Requisito  │ Estado actual             │ Código          │ Archivos a     │ Pruebas         │ Pruebas nuevas         │ Verificaci
+   │
+  │     │ (brief)    │                           │ reutilizable    │ modificar      │ existentes      │                        │ ón
+           │
+  ├─────┼────────────┼───────────────────────────┼─────────────────┼────────────────┼─────────────────┼────────────────────────┼───────────
+  ─┤
+  │ R1  │ Una        │ Backend Impl.             │ ProductBuild    │ productManagem │ ProductBuilds.t │ API: versión sin       │ E2E API y
+  │     │                │ mock                  │ dService.ts: │                  │ (@pbi-509997 │                       │            │
+  │     │                │ (productManagement.ts │ 6)           │                  │ )            │                       │            │
+  │     │                │ :186)                 │              │                  │              │                       │            │
+  ├─────┼────────────────┼───────────────────────┼──────────────┼──────────────────┼──────────────┼───────────────────────┼────────────┤
+  │ R2  │ Tabla Builds   │ UI Parcial: columnas  │ ProductBuild │ ProductBuildsTab │ Falta en UI. │ UI: columnas y        │ E2E UI,    │
+  │     │ con Timestamp  │ existen               │ sTabPanel,   │ Panel.vue,       │ API:         │ valores tomados de la │ unit       │
+  │     │ (RegisteredAt) │ (ProductBuildsTabPane │ formatBuildT │ buildTimestamp.t │ ProductBuild │ API                   │ ProductBui │
+  │     │ y Version Tag  │ l.vue:16-23), datos   │ imestamp     │ s (zona horaria, │ s.test.ts    │                       │ ldsTabPane │
+  │     │                │ mock                  │              │ ver D4)          │ l.64-65      │                       │ l.spec.ts  │
+  │     │                │                       │              │                  │ (registeredA │                       │            │
+  │     │                │                       │              │                  │ t válido)    │                       │            │
+  ┌─────┬──────────────┬────────────────────┬────────────┬────────────────┬───────────────────────────┬────────────────────┬────────────┐
+  │ ID  │ Requisito    │ Estado actual      │ Código     │ Archivos a     │ Pruebas existentes        │ Pruebas nuevas     │ Verificaci │
+  │     │ (brief)      │                    │ reutilizab │ modificar      │                           │                    │ ón         │
+  │     │              │                    │ le         │                │                           │                    │            │
+  ├─────┼──────────────┼────────────────────┼────────────┼────────────────┼───────────────────────────┼────────────────────┼────────────┤
+  │ R1  │ Una versión  │ Backend Impl.      │ ProductBui │ productManagem │ ProductBuilds.test.ts "a  │ API: versión sin   │ E2E API y  │
+  │     │ tiene 0..n   │ (ProductBuild.cs:1 │ ld         │ ent.ts,        │ Build reaches its         │ Builds devuelve    │ UI, unit   │
+  │     │ Builds       │ 4-15,              │ (modelo),  │ productBuildSe │ Product…" (@pbi-509997)   │ lista vacía. UI:   │ store      │
+  │     │              │ ProductVersion.cs: │ getProduct │ rvice.ts,      │                           │ versión sin Builds │            │
+  │     │              │ 80). UI Parcial:   │ Builds     │ productBuild.t │                           │ muestra estado     │            │
+  │     │              │ lee mock           │ (productBu │ s              │                           │ vacío real         │            │
+  │     │              │ (productManagement │ ildService │                │                           │                    │            │
+  │     │              │ .ts:186)           │ .ts:6)     │                │                           │                    │            │
+  ├─────┼──────────────┼────────────────────┼────────────┼────────────────┼───────────────────────────┼────────────────────┼────────────┤
+  │ R2  │ Tabla Builds │ UI Parcial:        │ ProductBui │ ProductBuildsT │ Falta en UI. API:         │ UI: columnas y     │ E2E UI,    │
+  │     │ con          │ columnas existen   │ ldsTabPane │ abPanel.vue,   │ ProductBuilds.test.ts     │ valores tomados de │ unit       │
+  │     │ Timestamp    │ (ProductBuildsTabP │ l,         │ buildTimestamp │ l.64-65 (registeredAt     │ la API             │ ProductBui │
+  │     │ (RegisteredA │ anel.vue:16-23),   │ formatBuil │ .ts (zona      │ válido)                   │                    │ ldsTabPane │
+  │     │ t) y Version │ datos mock         │ dTimestamp │ horaria, ver   │                           │                    │ l.spec.ts  │
+  │     │ Tag          │                    │            │ D4)            │                           │                    │            │
+  ├─────┼──────────────┼────────────────────┼────────────┼────────────────┼───────────────────────────┼────────────────────┼────────────┤
+  │ R3  │ Orden        │ Falta. Sin orden   │ useClientT │ ProductBuildsT │ Falta                     │ UI: primera fila   │ E2E UI y   │
+  │     │ descendente  │ por defecto        │ able       │ abPanel.vue,   │                           │ es el Build más    │ API, unit  │
+  │     │ por          │ (useClientTable.ts │ (sortValue │ productManagem │                           │ reciente. API:     │            │
+  │     │ RegisteredAt │ :19-26)            │ ya ordena  │ ent.ts (orden  │                           │ $orderby=registere │            │
+  │     │              │                    │ por ISO)   │ en carga) o    │                           │ dAt desc           │            │
+  │     │              │                    │            │ $orderby en la │                           │ (verificar que la  │            │
+  │     │              │                    │            │ petición       │                           │ propiedad es       │            │
+  │     │              │                    │            │                │                           │ ordenable)         │            │
+  ┌─────┬─────────────┬─────────────────────┬────────────┬───────────────┬───────────────────────────┬───────────────────┬────────────┐
+  │ ID  │ Requisito   │ Estado actual       │ Código     │ Archivos a    │ Pruebas existentes        │ Pruebas nuevas    │ Verificaci │
+  │     │ (brief)     │                     │ reutilizab │ modificar     │                           │                   │ ón         │
+  │     │             │                     │ le         │               │                           │                   │            │
+  ├─────┼─────────────┼─────────────────────┼────────────┼───────────────┼───────────────────────────┼───────────────────┼────────────┤
+  │ R1  │ Una versión │ Backend Impl.       │ ProductBui │ productManage │ ProductBuilds.test.ts "a  │ API: versión sin  │ E2E API y  │
+  │     │ tiene 0..n  │ (ProductBuild.cs:14 │ ld         │ ment.ts,      │ Build reaches its         │ Builds devuelve   │ UI, unit   │
+  │     │ Builds      │ -15,                │ (modelo),  │ productBuildS │ Product…" (@pbi-509997)   │ lista vacía. UI:  │ store      │
+  │     │             │ ProductVersion.cs:8 │ getProduct │ ervice.ts,    │                           │ versión sin       │            │
+  │     │             │ 0). UI Parcial: lee │ Builds     │ productBuild. │                           │ Builds muestra    │            │
+  │     │             │ mock                │ (productBu │ ts            │                           │ estado vacío real │            │
+  │     │             │ (productManagement. │ ildService │               │                           │                   │            │
+  │     │             │ ts:186)             │ .ts:6)     │               │                           │                   │            │
+  ├─────┼─────────────┼─────────────────────┼────────────┼───────────────┼───────────────────────────┼───────────────────┼────────────┤
+  │ R2  │ Tabla       │ UI Parcial:         │ ProductBui │ ProductBuilds │ Falta en UI. API:         │ UI: columnas y    │ E2E UI,    │
+  │     │ Builds con  │ columnas existen    │ ldsTabPane │ TabPanel.vue, │ ProductBuilds.test.ts     │ valores tomados   │ unit       │
+  │     │ Timestamp   │ (ProductBuildsTabPa │ l,         │ buildTimestam │ l.64-65 (registeredAt     │ de la API         │ ProductBui │
+  │     │ (Registered │ nel.vue:16-23),     │ formatBuil │ p.ts (zona    │ válido)                   │                   │ ldsTabPane │
+  │     │ At) y       │ datos mock          │ dTimestamp │ horaria, ver  │                           │                   │ l.spec.ts  │
+  │     │ Version Tag │                     │            │ D4)           │                           │                   │            │
+  ├─────┼─────────────┼─────────────────────┼────────────┼───────────────┼───────────────────────────┼───────────────────┼────────────┤
+  │ R3  │ Orden       │ Falta. Sin orden    │ useClientT │ ProductBuilds │ Falta                     │ UI: primera fila  │ E2E UI y   │
+  │     │ descendente │ por defecto         │ able       │ TabPanel.vue, │                           │ es el Build más   │ API, unit  │
+  │     │ por         │ (useClientTable.ts: │ (sortValue │ productManage │                           │ reciente. API:    │            │
+  │     │ RegisteredA │ 19-26)              │ ya ordena  │ ment.ts       │                           │ $orderby=register │            │
+  │     │ t           │                     │ por ISO)   │ (orden en     │                           │ edAt desc         │            │
+  │     │             │                     │            │ carga) o      │                           │ (verificar que la │            │
+  │     │             │                     │            │ $orderby en   │                           │ propiedad es      │            │
+  │     │             │                     │            │ la petición   │                           │ ordenable)        │            │
+  ├─────┼─────────────┼─────────────────────┼────────────┼───────────────┼───────────────────────────┼───────────────────┼────────────┤
+  │ R4  │ Builds      │ Backend Impl. (CRUD │ ProductBui │ Ninguno si no │ API:                      │ UI: la pestaña no │ E2E UI,    │
+  │     │ administrad │ OData,              │ ldsControl │ cambia la UI  │ ProductBuilds.test.ts     │ tiene botones de  │ manual     │
+  │     │ os solo por │ ProductBuildService │ ler        │               │ (create, update, move).   │ crear, editar ni  │            │
+  │     │ API         │ .cs:78-219). UI     │            │               │ Bloqueo:                  │ borrar. Admin UI: │            │
+  │     │ mientras    │ Impl. (solo         │            │               │ ProductVersionReleaseLock │ ninguna prueba de │            │
+  │     │ InDevelopme │ lectura,            │            │               │ .test.ts "creating,       │ ausencia hoy      │            │
+  │     │ nt, sin     │ ProductBuildsTabPan │            │               │ updating or deleting a    │                   │            │
+  │     │ controles   │ el.vue:39-40)       │            │               │ build of a ${status}…"    │                   │            │
+  │     │ de UI       │                     │            │               │ (@pbi-509998)             │                   │            │
+  ├─────┼─────────────┼─────────────────────┼────────────┼───────────────┼───────────────────────────┼───────────────────┼────────────┤
+  │ R5  │ Release     │ Backend Impl.       │ ProductVer │ Frontend:     │ ProductVersionLifecycle.t │ API: versión con  │ E2E API    │
+  │     │ exige un    │ (ProductVersionServ │ sionServic │ botón y flujo │ est.ts "releasing with an │ cero Builds       │            │
+  │     │ Build       │ ice.cs:212-231)     │ e.Release, │ (ver R12)     │ inactive build, another   │ devuelve 422 (no  │            │
+  │     │ activo de   │                     │ Transition │               │ version's build or an     │ existe prueba)    │            │
+  │     │ la versión  │                     │ Async      │               │ unknown build…"           │                   │            │
+  │     │             │                     │            │               │ (@pbi-509998)             │                   │            │
+  ├─────┼─────────────┼─────────────────────┼────────────┼───────────────┼───────────────────────────┼───────────────────┼────────────┤
+  │ R6  │ ReleaseProd │ Backend Impl.       │ ProductVer │ productVersio │ ProductVersionLifecycle.t │ UI: la versión    │ E2E API y  │
+  │     │ uctBuildId  │ (ProductVersion.cs: │ sion.relea │ n.ts,         │ est.ts "releasing an      │ Released muestra  │ UI         │
+  │     │ identifica  │ 75,                 │ seProductB │ productVersio │ InDevelopment version…"   │ el Build de       │            │
+  │     │ el Build    │ ProductVersionRepos │ uildId     │ nService.ts   │ (l.70) y                  │ release           │            │
+  │     │ elegido     │ itory.cs:74-100).   │            │ (mapear el    │ $expand=releaseProductBui │                   │            │
+  │     │             │ Frontend: modelo sí │            │ campo)        │ ld (l.87-89)              │                   │            │
+  │     │             │ (productVersion.ts: │            │               │                           │                   │            │
+  │     │             │ 33), sin uso        │            │               │                           │                   │            │
+  ├─────┼─────────────┼─────────────────────┼────────────┼───────────────┼───────────────────────────┼───────────────────┼────────────┤
+  │ R7  │ Released y  │ Backend Impl.       │ ProductVer │ Ninguno en    │ ProductVersionReleaseLock │ Ninguna en API    │ E2E API    │
+  │     │ Deprecated: │ (ProductVersionLock │ sionLock.E │ backend       │ .test.ts l.185 (crear,    │                   │            │
+  │     │ Builds      │ .cs:136,            │ nsureNotLo │               │ editar, borrar), l.239    │                   │            │
+  │     │ inmutables  │ ProductBuildService │ cked       │               │ (registrar), l.253 y      │                   │            │
+  │     │             │ .cs:59, 95-97,      │            │               │ l.284 (re-registro)       │                   │            │
+  ┌─────┬────────────┬───────────────────┬────────────┬──────────────┬───────────────────────────────────┬──────────────────┬────────────┐
+  │ ID  │ Requisito  │ Estado actual     │ Código     │ Archivos a   │ Pruebas existentes                │ Pruebas nuevas   │ Verificaci │
+  │     │ (brief)    │                   │ reutilizab │ modificar    │                                   │                  │ ón         │
+  │     │            │                   │ le         │              │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R1  │ Una        │ Backend Impl.     │ ProductBui │ productManag │ ProductBuilds.test.ts "a Build    │ API: versión sin │ E2E API y  │
+  │     │ versión    │ (ProductBuild.cs: │ ld         │ ement.ts,    │ reaches its Product…"             │ Builds devuelve  │ UI, unit   │
+  │     │ tiene 0..n │ 14-15,            │ (modelo),  │ productBuild │ (@pbi-509997)                     │ lista vacía. UI: │ store      │
+  │     │ Builds     │ ProductVersion.cs │ getProduct │ Service.ts,  │                                   │ versión sin      │            │
+  │     │            │ :80). UI Parcial: │ Builds     │ productBuild │                                   │ Builds muestra   │            │
+  │     │            │ lee mock          │ (productBu │ .ts          │                                   │ estado vacío     │            │
+  │     │            │ (productManagemen │ ildService │              │                                   │ real             │            │
+  │     │            │ t.ts:186)         │ .ts:6)     │              │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R2  │ Tabla      │ UI Parcial:       │ ProductBui │ ProductBuild │ Falta en UI. API:                 │ UI: columnas y   │ E2E UI,    │
+  │     │ Builds con │ columnas existen  │ ldsTabPane │ sTabPanel.vu │ ProductBuilds.test.ts l.64-65     │ valores tomados  │ unit       │
+  │     │ Timestamp  │ (ProductBuildsTab │ l,         │ e,           │ (registeredAt válido)             │ de la API        │ ProductBui │
+  │     │ (Registere │ Panel.vue:16-23), │ formatBuil │ buildTimesta │                                   │                  │ ldsTabPane │
+  │     │ dAt) y     │ datos mock        │ dTimestamp │ mp.ts (zona  │                                   │                  │ l.spec.ts  │
+  │     │ Version    │                   │            │ horaria, ver │                                   │                  │            │
+  │     │ Tag        │                   │            │ D4)          │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R3  │ Orden      │ Falta. Sin orden  │ useClientT │ ProductBuild │ Falta                             │ UI: primera fila │ E2E UI y   │
+  │     │ descendent │ por defecto       │ able       │ sTabPanel.vu │                                   │ es el Build más  │ API, unit  │
+  │     │ e por      │ (useClientTable.t │ (sortValue │ e,           │                                   │ reciente. API:   │            │
+  │     │ Registered │ s:19-26)          │ ya ordena  │ productManag │                                   │ $orderby=registe │            │
+  │     │ At         │                   │ por ISO)   │ ement.ts     │                                   │ redAt desc       │            │
+  │     │            │                   │            │ (orden en    │                                   │ (verificar que   │            │
+  │     │            │                   │            │ carga) o     │                                   │ la propiedad es  │            │
+  │     │            │                   │            │ $orderby en  │                                   │ ordenable)       │            │
+  │     │            │                   │            │ la petición  │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R4  │ Builds     │ Backend Impl.     │ ProductBui │ Ninguno si   │ API: ProductBuilds.test.ts        │ UI: la pestaña   │ E2E UI,    │
+  │     │ administra │ (CRUD OData,      │ ldsControl │ no cambia la │ (create, update, move). Bloqueo:  │ no tiene botones │ manual     │
+  │     │ dos solo   │ ProductBuildServi │ ler        │ UI           │ ProductVersionReleaseLock.test.ts │ de crear, editar │            │
+  │     │ por API    │ ce.cs:78-219). UI │            │              │ "creating, updating or deleting a │ ni borrar. Admin │            │
+  │     │ mientras   │ Impl. (solo       │            │              │ build of a ${status}…"            │ UI: ninguna      │            │
+  │     │ InDevelopm │ lectura,          │            │              │ (@pbi-509998)                     │ prueba de        │            │
+  │     │ ent, sin   │ ProductBuildsTabP │            │              │                                   │ ausencia hoy     │            │
+  │     │ controles  │ anel.vue:39-40)   │            │              │                                   │                  │            │
+  │     │ de UI      │                   │            │              │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R5  │ Release    │ Backend Impl.     │ ProductVer │ Frontend:    │ ProductVersionLifecycle.test.ts   │ API: versión con │ E2E API    │
+  │     │ exige un   │ (ProductVersionSe │ sionServic │ botón y      │ "releasing with an inactive       │ cero Builds      │            │
+  │     │ Build      │ rvice.cs:212-231) │ e.Release, │ flujo (ver   │ build, another version's build or │ devuelve 422 (no │            │
+  │     │ activo de  │                   │ Transition │ R12)         │ an unknown build…" (@pbi-509998)  │ existe prueba)   │            │
+  │     │ la versión │                   │ Async      │              │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R6  │ ReleasePro │ Backend Impl.     │ ProductVer │ productVersi │ ProductVersionLifecycle.test.ts   │ UI: la versión   │ E2E API y  │
+  │     │ ductBuildI │ (ProductVersion.c │ sion.relea │ on.ts,       │ "releasing an InDevelopment       │ Released muestra │ UI         │
+  │     │ d          │ s:75,             │ seProductB │ productVersi │ version…" (l.70) y                │ el Build de      │            │
+  │     │ identifica │ ProductVersionRep │ uildId     │ onService.ts │ $expand=releaseProductBuild       │ release          │            │
+  │     │ el Build   │ ository.cs:74-100 │            │ (mapear el   │ (l.87-89)                         │                  │            │
+  │     │ elegido    │ ). Frontend:      │            │ campo)       │                                   │                  │            │
+  │     │            │ modelo sí         │            │              │                                   │                  │            │
+  │     │            │ (productVersion.t │            │              │                                   │                  │            │
+  │     │            │ s:33), sin uso    │            │              │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R7  │ Released y │ Backend Impl.     │ ProductVer │ Ninguno en   │ ProductVersionReleaseLock.test.ts │ Ninguna en API   │ E2E API    │
+  │     │ Deprecated │ (ProductVersionLo │ sionLock.E │ backend      │ l.185 (crear, editar, borrar),    │                  │            │
+  │     │ : Builds   │ ck.cs:136,        │ nsureNotLo │              │ l.239 (registrar), l.253 y l.284  │                  │            │
+  │     │ inmutables │ ProductBuildServi │ cked       │              │ (re-registro)                     │                  │            │
+  │     │            │ ce.cs:59, 95-97,  │            │              │                                   │                  │            │
+  │     │            │ 206). Incluye     │            │              │                                   │                  │            │
+  │     │            │ Removed (ver D3)  │            │              │                                   │                  │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R8  │ UI muestra │ Falta             │ ProductVer │ ProductBuild │ Falta                             │ UI: con Released │ E2E UI,    │
+  │     │ solo el    │ (ProductBuildsTab │ sion.relea │ sTabPanel.vu │                                   │ muestra una fila │ unit       │
+  │     │ Release    │ Panel no filtra   │ seProductB │ e,           │                                   │ (el release      │            │
+  │     │ Build en   │ por estado)       │ uildId     │ productManag │                                   │ Build). Con      │            │
+  │     │ Released y │                   │            │ ement.ts     │                                   │ InDevelopment    │            │
+  │     │ Deprecated │                   │            │              │                                   │ muestra todas    │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼──────────────────┼────────────┤
+  │ R9  │ DockerImag │ Impl.             │ RegisterPr │ Ninguno      │ ProductRegistration.test.ts       │ Solo si se       │ E2E API    │
+  │     │ eTag es    │ (ProductBuild.cs: │ oductBuild │ salvo D2     │ "registering without              │ decide D2        │            │
+  │     │ atributo   │ 20,               │ Request y  │              │ dockerImageTag succeeds…"         │                  │            │
+  │     │ opcional   │ ProductBuildConfi │ validadore │              │ (l.111), "…stores and returns it" │                  │            │
+  │     │ de         │ guration.cs:19-20 │ s          │              │ (l.124), "the deployment manifest │                  │            │
+  │     │ ProductBui │ ,                 │            │              │ omits docker_image_tag…" (l.134), │                  │            │
+  │     │ ld         │ product_builds.ya │            │              │ vacío (l.158), espacios (l.173);  │                  │            │
+  │     │            │ ml)               │            │              │ ProductBuilds.test.ts (l.54,      │                  │            │
+  ┌─────┬────────────┬───────────────────┬────────────┬──────────────┬───────────────────────────────────┬─────────────────┬────────────┐
+  │ ID  │ Requisito  │ Estado actual     │ Código     │ Archivos a   │ Pruebas existentes                │ Pruebas nuevas  │ Verificaci │
+  │     │ (brief)    │                   │ reutilizab │ modificar    │                                   │                 │ ón         │
+  │     │            │                   │ le         │              │                                   │                 │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R1  │ Una        │ Backend Impl.     │ ProductBui │ productManag │ ProductBuilds.test.ts "a Build    │ API: versión    │ E2E API y  │
+  │     │ versión    │ (ProductBuild.cs: │ ld         │ ement.ts,    │ reaches its Product…"             │ sin Builds      │ UI, unit   │
+  │     │ tiene 0..n │ 14-15,            │ (modelo),  │ productBuild │ (@pbi-509997)                     │ devuelve lista  │ store      │
+  │     │ Builds     │ ProductVersion.cs │ getProduct │ Service.ts,  │                                   │ vacía. UI:      │            │
+  │     │            │ :80). UI Parcial: │ Builds     │ productBuild │                                   │ versión sin     │            │
+  │     │            │ lee mock          │ (productBu │ .ts          │                                   │ Builds muestra  │            │
+  │     │            │ (productManagemen │ ildService │              │                                   │ estado vacío    │            │
+  │     │            │ t.ts:186)         │ .ts:6)     │              │                                   │ real            │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R2  │ Tabla      │ UI Parcial:       │ ProductBui │ ProductBuild │ Falta en UI. API:                 │ UI: columnas y  │ E2E UI,    │
+  │     │ Builds con │ columnas existen  │ ldsTabPane │ sTabPanel.vu │ ProductBuilds.test.ts l.64-65     │ valores tomados │ unit       │
+  │     │ Timestamp  │ (ProductBuildsTab │ l,         │ e,           │ (registeredAt válido)             │ de la API       │ ProductBui │
+  │     │ (Registere │ Panel.vue:16-23), │ formatBuil │ buildTimesta │                                   │                 │ ldsTabPane │
+  │     │ dAt) y     │ datos mock        │ dTimestamp │ mp.ts (zona  │                                   │                 │ l.spec.ts  │
+  │     │ Version    │                   │            │ horaria, ver │                                   │                 │            │
+  │     │ Tag        │                   │            │ D4)          │                                   │                 │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R3  │ Orden      │ Falta. Sin orden  │ useClientT │ ProductBuild │ Falta                             │ UI: primera     │ E2E UI y   │
+  │     │ descendent │ por defecto       │ able       │ sTabPanel.vu │                                   │ fila es el      │ API, unit  │
+  │     │ e por      │ (useClientTable.t │ (sortValue │ e,           │                                   │ Build más       │            │
+  │     │ Registered │ s:19-26)          │ ya ordena  │ productManag │                                   │ reciente. API:  │            │
+  │     │ At         │                   │ por ISO)   │ ement.ts     │                                   │ $orderby=regist │            │
+  │     │            │                   │            │ (orden en    │                                   │ eredAt desc     │            │
+  │     │            │                   │            │ carga) o     │                                   │ (verificar que  │            │
+  │     │            │                   │            │ $orderby en  │                                   │ la propiedad es │            │
+  │     │            │                   │            │ la petición  │                                   │ ordenable)      │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R4  │ Builds     │ Backend Impl.     │ ProductBui │ Ninguno si   │ API: ProductBuilds.test.ts        │ UI: la pestaña  │ E2E UI,    │
+  │     │ administra │ (CRUD OData,      │ ldsControl │ no cambia la │ (create, update, move). Bloqueo:  │ no tiene        │ manual     │
+  │     │ dos solo   │ ProductBuildServi │ ler        │ UI           │ ProductVersionReleaseLock.test.ts │ botones de      │            │
+  │     │ por API    │ ce.cs:78-219). UI │            │              │ "creating, updating or deleting a │ crear, editar   │            │
+  │     │ mientras   │ Impl. (solo       │            │              │ build of a ${status}…"            │ ni borrar.      │            │
+  │     │ InDevelopm │ lectura,          │            │              │ (@pbi-509998)                     │ Admin UI:       │            │
+  │     │ ent, sin   │ ProductBuildsTabP │            │              │                                   │ ninguna prueba  │            │
+  │     │ controles  │ anel.vue:39-40)   │            │              │                                   │ de ausencia hoy │            │
+  │     │ de UI      │                   │            │              │                                   │                 │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R5  │ Release    │ Backend Impl.     │ ProductVer │ Frontend:    │ ProductVersionLifecycle.test.ts   │ API: versión    │ E2E API    │
+  │     │ exige un   │ (ProductVersionSe │ sionServic │ botón y      │ "releasing with an inactive       │ con cero Builds │            │
+  │     │ Build      │ rvice.cs:212-231) │ e.Release, │ flujo (ver   │ build, another version's build or │ devuelve 422    │            │
+  │     │ activo de  │                   │ Transition │ R12)         │ an unknown build…" (@pbi-509998)  │ (no existe      │            │
+  │     │ la versión │                   │ Async      │              │                                   │ prueba)         │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R6  │ ReleasePro │ Backend Impl.     │ ProductVer │ productVersi │ ProductVersionLifecycle.test.ts   │ UI: la versión  │ E2E API y  │
+  │     │ ductBuildI │ (ProductVersion.c │ sion.relea │ on.ts,       │ "releasing an InDevelopment       │ Released        │ UI         │
+  │     │ d          │ s:75,             │ seProductB │ productVersi │ version…" (l.70) y                │ muestra el      │            │
+  │     │ identifica │ ProductVersionRep │ uildId     │ onService.ts │ $expand=releaseProductBuild       │ Build de        │            │
+  │     │ el Build   │ ository.cs:74-100 │            │ (mapear el   │ (l.87-89)                         │ release         │            │
+  │     │ elegido    │ ). Frontend:      │            │ campo)       │                                   │                 │            │
+  │     │            │ modelo sí         │            │              │                                   │                 │            │
+  │     │            │ (productVersion.t │            │              │                                   │                 │            │
+  │     │            │ s:33), sin uso    │            │              │                                   │                 │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R7  │ Released y │ Backend Impl.     │ ProductVer │ Ninguno en   │ ProductVersionReleaseLock.test.ts │ Ninguna en API  │ E2E API    │
+  │     │ Deprecated │ (ProductVersionLo │ sionLock.E │ backend      │ l.185 (crear, editar, borrar),    │                 │            │
+  │     │ : Builds   │ ck.cs:136,        │ nsureNotLo │              │ l.239 (registrar), l.253 y l.284  │                 │            │
+  │     │ inmutables │ ProductBuildServi │ cked       │              │ (re-registro)                     │                 │            │
+  │     │            │ ce.cs:59, 95-97,  │            │              │                                   │                 │            │
+  │     │            │ 206). Incluye     │            │              │                                   │                 │            │
+  │     │            │ Removed (ver D3)  │            │              │                                   │                 │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R8  │ UI muestra │ Falta             │ ProductVer │ ProductBuild │ Falta                             │ UI: con         │ E2E UI,    │
+  │     │ solo el    │ (ProductBuildsTab │ sion.relea │ sTabPanel.vu │                                   │ Released        │ unit       │
+  │     │ Release    │ Panel no filtra   │ seProductB │ e,           │                                   │ muestra una     │            │
+  │     │ Build en   │ por estado)       │ uildId     │ productManag │                                   │ fila (el        │            │
+  │     │ Released y │                   │            │ ement.ts     │                                   │ release Build). │            │
+  │     │ Deprecated │                   │            │              │                                   │ Con             │            │
+  │     │            │                   │            │              │                                   │ InDevelopment   │            │
+  │     │            │                   │            │              │                                   │ muestra todas   │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R9  │ DockerImag │ Impl.             │ RegisterPr │ Ninguno      │ ProductRegistration.test.ts       │ Solo si se      │ E2E API    │
+  │     │ eTag es    │ (ProductBuild.cs: │ oductBuild │ salvo D2     │ "registering without              │ decide D2       │            │
+  │     │ atributo   │ 20,               │ Request y  │              │ dockerImageTag succeeds…"         │                 │            │
+  │     │ opcional   │ ProductBuildConfi │ validadore │              │ (l.111), "…stores and returns it" │                 │            │
+  │     │ de         │ guration.cs:19-20 │ s          │              │ (l.124), "the deployment manifest │                 │            │
+  │     │ ProductBui │ ,                 │            │              │ omits docker_image_tag…" (l.134), │                 │            │
+  │     │ ld         │ product_builds.ya │            │              │ vacío (l.158), espacios (l.173);  │                 │            │
+  │     │            │ ml)               │            │              │ ProductBuilds.test.ts (l.54,      │                 │            │
+  │     │            │                   │            │              │ l.115)                            │                 │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R10 │ CRUD OData │ Impl.             │ Base       │ Ninguno      │ Ver R4 y R7                       │ Ninguna         │ Verificaci │
+  │     │ de         │ (ProductBuildServ │ controller │              │                                   │                 │ ón de las  │
+  │     │ ProductBui │ ice.cs:57 cita    │ s          │              │                                   │                 │ pruebas    │
+  │     │ lds ya     │ AB#494910)        │ (BaseModel │              │                                   │                 │ existentes │
+  │     │ existe;    │                   │ ODataContr │              │                                   │                 │            │
+  │     │ AB#509998  │                   │ ollerPut/P │              │                                   │                 │            │
+  │     │ añade      │                   │ atch)      │              │                                   │                 │            │
+  │     │ restriccio │                   │            │              │                                   │                 │            │
+  │     │ nes (Eli)  │                   │            │              │                                   │                 │            │
+  ├─────┼────────────┼───────────────────┼────────────┼──────────────┼───────────────────────────────────┼─────────────────┼────────────┤
+  │ R11 │ Pruebas    │ Convención        │ Starters,  │ Ver sección  │ —                                 │ Ver sección 3   │ pnpm check │
+  │     │ E2E        │ definida          │ builders,  │ 3            │                                   │                 │ y          │
+  ┌─────┬────────────┬──────────────────┬─────────────┬─────────────┬──────────────────────────────────┬─────────────────┬────────────┐
+  │ ID  │ Requisito  │ Estado actual    │ Código      │ Archivos a  │ Pruebas existentes               │ Pruebas nuevas  │ Verificaci │
+  │     │ (brief)    │                  │ reutilizabl │ modificar   │                                  │                 │ ón         │
+  │     │            │                  │ e           │             │                                  │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R1  │ Una        │ Backend Impl.    │ ProductBuil │ productMana │ ProductBuilds.test.ts "a Build   │ API: versión    │ E2E API y  │
+  │     │ versión    │ (ProductBuild.cs │ d (modelo), │ gement.ts,  │ reaches its Product…"            │ sin Builds      │ UI, unit   │
+  │     │ tiene 0..n │ :14-15,          │ getProductB │ productBuil │ (@pbi-509997)                    │ devuelve lista  │ store      │
+  │     │ Builds     │ ProductVersion.c │ uilds       │ dService.ts │                                  │ vacía. UI:      │            │
+  │     │            │ s:80). UI        │ (productBui │ ,           │                                  │ versión sin     │            │
+  │     │            │ Parcial: lee     │ ldService.t │ productBuil │                                  │ Builds muestra  │            │
+  │     │            │ mock             │ s:6)        │ d.ts        │                                  │ estado vacío    │            │
+  │     │            │ (productManageme │             │             │                                  │ real            │            │
+  │     │            │ nt.ts:186)       │             │             │                                  │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R2  │ Tabla      │ UI Parcial:      │ ProductBuil │ ProductBuil │ Falta en UI. API:                │ UI: columnas y  │ E2E UI,    │
+  │     │ Builds con │ columnas existen │ dsTabPanel, │ dsTabPanel. │ ProductBuilds.test.ts l.64-65    │ valores tomados │ unit       │
+  │     │ Timestamp  │ (ProductBuildsTa │ formatBuild │ vue,        │ (registeredAt válido)            │ de la API       │ ProductBui │
+  │     │ (Registere │ bPanel.vue:16-23 │ Timestamp   │ buildTimest │                                  │                 │ ldsTabPane │
+  │     │ dAt) y     │ ), datos mock    │             │ amp.ts      │                                  │                 │ l.spec.ts  │
+  │     │ Version    │                  │             │ (zona       │                                  │                 │            │
+  │     │ Tag        │                  │             │ horaria,    │                                  │                 │            │
+  │     │            │                  │             │ ver D4)     │                                  │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R3  │ Orden      │ Falta. Sin orden │ useClientTa │ ProductBuil │ Falta                            │ UI: primera     │ E2E UI y   │
+  │     │ descendent │ por defecto      │ ble         │ dsTabPanel. │                                  │ fila es el      │ API, unit  │
+  │     │ e por      │ (useClientTable. │ (sortValue  │ vue,        │                                  │ Build más       │            │
+  │     │ Registered │ ts:19-26)        │ ya ordena   │ productMana │                                  │ reciente. API:  │            │
+  │     │ At         │                  │ por ISO)    │ gement.ts   │                                  │ $orderby=regist │            │
+  │     │            │                  │             │ (orden en   │                                  │ eredAt desc     │            │
+  │     │            │                  │             │ carga) o    │                                  │ (verificar que  │            │
+  │     │            │                  │             │ $orderby en │                                  │ la propiedad es │            │
+  │     │            │                  │             │ la petición │                                  │ ordenable)      │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R4  │ Builds     │ Backend Impl.    │ ProductBuil │ Ninguno si  │ API: ProductBuilds.test.ts       │ UI: la pestaña  │ E2E UI,    │
+  │     │ administra │ (CRUD OData,     │ dsControlle │ no cambia   │ (create, update, move). Bloqueo: │ no tiene        │ manual     │
+  │     │ dos solo   │ ProductBuildServ │ r           │ la UI       │ ProductVersionReleaseLock.test.t │ botones de      │            │
+  │     │ por API    │ ice.cs:78-219).  │             │             │ s "creating, updating or         │ crear, editar   │            │
+  │     │ mientras   │ UI Impl. (solo   │             │             │ deleting a build of a            │ ni borrar.      │            │
+  │     │ InDevelopm │ lectura,         │             │             │ ${status}…" (@pbi-509998)        │ Admin UI:       │            │
+  │     │ ent, sin   │ ProductBuildsTab │             │             │                                  │ ninguna prueba  │            │
+  │     │ controles  │ Panel.vue:39-40) │             │             │                                  │ de ausencia hoy │            │
+  │     │ de UI      │                  │             │             │                                  │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R5  │ Release    │ Backend Impl.    │ ProductVers │ Frontend:   │ ProductVersionLifecycle.test.ts  │ API: versión    │ E2E API    │
+  │     │ exige un   │ (ProductVersionS │ ionService. │ botón y     │ "releasing with an inactive      │ con cero Builds │            │
+  │     │ Build      │ ervice.cs:212-23 │ Release,    │ flujo (ver  │ build, another version's build   │ devuelve 422    │            │
+  │     │ activo de  │ 1)               │ TransitionA │ R12)        │ or an unknown build…"            │ (no existe      │            │
+  │     │ la versión │                  │ sync        │             │ (@pbi-509998)                    │ prueba)         │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R6  │ ReleasePro │ Backend Impl.    │ ProductVers │ productVers │ ProductVersionLifecycle.test.ts  │ UI: la versión  │ E2E API y  │
+  │     │ ductBuildI │ (ProductVersion. │ ion.release │ ion.ts,     │ "releasing an InDevelopment      │ Released        │ UI         │
+  │     │ d          │ cs:75,           │ ProductBuil │ productVers │ version…" (l.70) y               │ muestra el      │            │
+  │     │ identifica │ ProductVersionRe │ dId         │ ionService. │ $expand=releaseProductBuild      │ Build de        │            │
+  │     │ el Build   │ pository.cs:74-1 │             │ ts (mapear  │ (l.87-89)                        │ release         │            │
+  │     │ elegido    │ 00). Frontend:   │             │ el campo)   │                                  │                 │            │
+  │     │            │ modelo sí        │             │             │                                  │                 │            │
+  │     │            │ (productVersion. │             │             │                                  │                 │            │
+  │     │            │ ts:33), sin uso  │             │             │                                  │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R7  │ Released y │ Backend Impl.    │ ProductVers │ Ninguno en  │ ProductVersionReleaseLock.test.t │ Ninguna en API  │ E2E API    │
+  │     │ Deprecated │ (ProductVersionL │ ionLock.Ens │ backend     │ s l.185 (crear, editar, borrar), │                 │            │
+  │     │ : Builds   │ ock.cs:136,      │ ureNotLocke │             │ l.239 (registrar), l.253 y l.284 │                 │            │
+  │     │ inmutables │ ProductBuildServ │ d           │             │ (re-registro)                    │                 │            │
+  │     │            │ ice.cs:59,       │             │             │                                  │                 │            │
+  │     │            │ 95-97, 206).     │             │             │                                  │                 │            │
+  │     │            │ Incluye Removed  │             │             │                                  │                 │            │
+  │     │            │ (ver D3)         │             │             │                                  │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R8  │ UI muestra │ Falta            │ ProductVers │ ProductBuil │ Falta                            │ UI: con         │ E2E UI,    │
+  │     │ solo el    │ (ProductBuildsTa │ ion.release │ dsTabPanel. │                                  │ Released        │ unit       │
+  │     │ Release    │ bPanel no filtra │ ProductBuil │ vue,        │                                  │ muestra una     │            │
+  │     │ Build en   │ por estado)      │ dId         │ productMana │                                  │ fila (el        │            │
+  │     │ Released y │                  │             │ gement.ts   │                                  │ release Build). │            │
+  │     │ Deprecated │                  │             │             │                                  │ Con             │            │
+  │     │            │                  │             │             │                                  │ InDevelopment   │            │
+  │     │            │                  │             │             │                                  │ muestra todas   │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R9  │ DockerImag │ Impl.            │ RegisterPro │ Ninguno     │ ProductRegistration.test.ts      │ Solo si se      │ E2E API    │
+  │     │ eTag es    │ (ProductBuild.cs │ ductBuildRe │ salvo D2    │ "registering without             │ decide D2       │            │
+  │     │ atributo   │ :20,             │ quest y     │             │ dockerImageTag succeeds…"        │                 │            │
+  │     │ opcional   │ ProductBuildConf │ validadores │             │ (l.111), "…stores and returns    │                 │            │
+  │     │ de         │ iguration.cs:19- │             │             │ it" (l.124), "the deployment     │                 │            │
+  │     │ ProductBui │ 20,              │             │             │ manifest omits                   │                 │            │
+  │     │ ld         │ product_builds.y │             │             │ docker_image_tag…" (l.134),      │                 │            │
+  │     │            │ aml)             │             │             │ vacío (l.158), espacios (l.173); │                 │            │
+  │     │            │                  │             │             │ ProductBuilds.test.ts (l.54,     │                 │            │
+  │     │            │                  │             │             │ l.115)                           │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R10 │ CRUD OData │ Impl.            │ Base        │ Ninguno     │ Ver R4 y R7                      │ Ninguna         │ Verificaci │
+  │     │ de         │ (ProductBuildSer │ controllers │             │                                  │                 │ ón de las  │
+  │     │ ProductBui │ vice.cs:57 cita  │ (BaseModelO │             │                                  │                 │ pruebas    │
+  │     │ lds ya     │ AB#494910)       │ DataControl │             │                                  │                 │ existentes │
+  │     │ existe;    │                  │ lerPut/Patc │             │                                  │                 │            │
+  │     │ AB#509998  │                  │ h)          │             │                                  │                 │            │
+  │     │ añade      │                  │             │             │                                  │                 │            │
+  │     │ restriccio │                  │             │             │                                  │                 │            │
+  │     │ nes (Eli)  │                  │             │             │                                  │                 │            │
+  ├─────┼────────────┼──────────────────┼─────────────┼─────────────┼──────────────────────────────────┼─────────────────┼────────────┤
+  │ R11 │ Pruebas    │ Convención       │ Starters,   │ Ver sección │ —                                │ Ver sección 3   │ pnpm check │
+  │     │ E2E        │ definida         │ builders,   │ 3           │                                  │                 │ y          │
+  │     │ obligatori │ (e2e/README.md,  │ ApiHelpers │                │                                 │                 │ ejecución  │
+  │     │ as         │ ADR-005)         │            │                │                                 │                 │ E2E        │
+  │     │            │                  │            │                │                                 │                 │ (autorizac │
+  │     │            │                  │            │                │                                 │                 │ ión        │
+  │     │            │                  │            │                │                                 │                 │ pendiente) │
+  ├─────┼────────────┼──────────────────┼────────────┼────────────────┼─────────────────────────────────┼─────────────────┼────────────┤
+  │ R12 │ Flujo de   │ Falta en UI.     │ Confirmati │ ProductManagem │ Falta                           │ UI: dialog,     │ E2E UI,    │
+  │     │ Release    │ Botón sin        │ onDialog.v │ entDashboard.v │                                 │ selección,      │ unit       │
+  │     │ con        │ handler          │ ue,        │ ue,            │                                 │ confirmación,   │            │
+  │     │ selección  │ (ProductManageme │ ProductVer │ productVersion │                                 │ 422 mostrado,   │            │
+  │     │ del Build  │ ntDashboard.vue: │ sionStatus │ Service.ts,    │                                 │ estado Released │            │
+  │     │ y          │ 132-135)         │ ,          │ productManagem │                                 │ tras la acción  │            │
+  │     │ confirmaci │                  │ productVer │ ent.ts, nuevo  │                                 │                 │            │
+  │     │ ón (solapa │                  │ sionServic │ componente de  │                                 │                 │            │
+  │     │ con        │                  │ e (añadir  │ selección      │                                 │                 │            │
+  │     │ AB#494906) │                  │ release)   │                │                                 │                 │            │
+  └─────┴────────────┴──────────────────┴────────────┴────────────────┴─────────────────────────────────┴─────────────────┴────────────┘
+  
+  2. Plan de implementación
+  
+  Las tareas se agrupan por dependencia. No empieza ninguna sin tu autorización.
+  
+  Fase 0. Precondiciones (bloqueantes)
+  - T0.1. Obtener el texto literal de los criterios de AB#494910 (ver bloqueo previo).
+  - T0.2. Confirmar el reparto con AB#494906 (D1). Sin esto, R5, R6 y R12 pueden implementarse dos veces.
+  - T0.3. Verificar en develop si pnpm check falla. ADR-005 (sección 4) reporta un error de tsc en
+  api/tests/ProductVersionReleaseLock.test.ts. Esta sesión no lo comprobó.
+  
+  Fase 1. Backend (R3, R9, R7)
+  - T1.1. Confirmar que $orderby=registeredAt desc funciona en /ProductBuilds. RegisteredAt no está marcado como no ordenable
+  (ProductBuild.cs:31). Verificar con prueba de API. Sin cambio si funciona.
+  - T1.2. Resolver D2 (re-registro con DockerImageTag distinto) antes de tocar ProductRegistrationService.cs:91-105.
+  - T1.3. Resolver D1 (Builds inactivos en el listado). Si se decide ocultarlos, usar ProductBuildRepository.GetAllActive()
+  (ProductBuildRepository.cs:17-20, hoy sin uso) en ProductBuildsController. Si no, sin cambio.
+  
+  Fase 2. Frontend, carga real de Builds (R1, R2, R3, R6, R8)
+  - T2.1. models/productBuild.ts: añadir isActive (falta, según el hallazgo de la pestaña Builds).
+  - T2.2. services/productBuildService.ts: añadir getProductBuildsOfVersion(versionId) con $filter=productVersionId eq {id},
+  $orderby=registeredAt desc y getAllPages (services/odataPaging.ts), para superar el límite de 100 filas.
+  - T2.3. stores/productManagement.ts: sustituir mockBuilds (l.186) por la carga real. Quitar mockBuilds de este store. Mantener el
+  requestId que ya protege contra respuestas tardías.
+  - T2.4. ProductBuildsTabPanel.vue: orden por defecto registeredAt desc mediante useClientTable (con sortColumn='timestamp' y
+  sortDirection='desc' iniciales), y filtrado de Released/Deprecated al release Build (R8).
+  - T2.5. helpers/buildTimestamp.ts: decidir la zona horaria (D4).
+  
+  Fase 3. Release flow (R5, R6, R12) — solo tras T0.2
+  - T3.1. services/productVersionService.ts: añadir releaseProductVersion(id, productBuildId) con api.actions.productVersions.release
+  equivalente (POST ProductVersions({key})/Release, body { productBuildId }).
+  - T3.2. productManagement.ts: acción releaseVersion que llama al servicio, recarga la versión y muestra el error 422 con
+  utils.odataErrorMessage.
+  - T3.3. ProductManagementDashboard.vue: conectar release-version (l.134) con un diálogo de selección de Build activo y confirmación con
+  ConfirmationDialog.
+  - T3.4. Mostrar el release Build en la pestaña (R8).
+  
+  Fase 4. Pruebas (ver sección 3) y Fase 5. Documentación (sección 4).
+  
+  Dependencias: T0.1 y T0.2 bloquean todo. Fase 1 bloquea Fase 2 (orden y filtro dependen de D1 y del endpoint). Fase 3 depende de Fase 2
+  (carga real y isActive). Las pruebas de cada fase se escriben junto a la fase.
+  
+  Duplicación de trabajo (evidencia):
+  - docs/design/pbi-509998-product-version-lifecycle.md:12 dice que el Product Management (494906 y 494910) necesita liberar una versión
+  con un release Build elegido. El backend ya lo cubre en 509998 (ProductVersionService.Release). Riesgo: rehacer en 494906 lo que ya
+  existe en 509998.
+  - ProductManagementDashboard.vue:130 dice "Status transitions are out of scope for PBI 495005". Las transiciones quedaron sin asignar.
+  
+  3. Plan de pruebas
+  
+  Convención (ADR-005 y e2e/README.md): etiqueta @pbi-494910 en cada prueba nueva, un área por describe, sin ID en el título, sin
+  waitForTimeout, expectDisabled para estados habilitados, test importado de los fixtures.
+  
+  E2E de API (agregar a archivos existentes, porque cubren el mismo describe):
+  - api/tests/ProductBuilds.test.ts (@products, pero los tests nuevos son de Builds): orden registeredAt desc (R3); lectura de Builds de
+  una versión sin Builds (R1); ruta customer solo GET para Builds (R4, hoy no existe prueba); Build con dockerImageTag vacío ya cubierto
+  (R9).
+  - api/tests/ProductVersionLifecycle.test.ts (@product-versions): release de versión sin Builds devuelve 422 (R5, hoy no existe); release
+  persiste releaseProductBuildId y lo devuelve en GET (R6, ya cubierto parcialmente).
+  - api/tests/ProductRegistration.test.ts (@products): re-registro con dockerImageTag distinto, según D2 (R9).
+  
+  E2E de Admin UI (nuevo archivo, porque no existe un describe de la pestaña Builds): ui/tests/adminUi/ProductVersionBuilds.test.ts, área
+  @product-versions, a partir de ui/tests/tenantUi/Starter.test.ts.
+  - Columnas Timestamp y Version Tag con datos de la API (R2).
+  - Orden descendente por defecto (R3).
+  - Paginación con más de 10 Builds (R2, la paginación del cliente ya existe).
+  - Búsqueda por tag y por timestamp.
+  - Estado vacío de una versión sin Builds (R1).
+  - Al cambiar de versión, la tabla muestra solo los Builds de esa versión (R1).
+  - InDevelopment muestra todos los Builds, Released y Deprecated solo el release Build (R8).
+  - Ausencia de controles de crear, editar y borrar (R4).
+  - Release: selección, confirmación, estado Released, 422 mostrado (R12).
+  - Datos: ApiHelpers.createProductVersion (l.276), addProductBuild (l.319), releaseProductVersion (l.331). Para Admin UI,
+  api.registerProductBuild (l.182) crea producto y versión. Page objects nuevos en ProductManagementPage.wrapper.ts (localizadores de la
+  pestaña Builds y del diálogo de release). No hay ninguno hoy (ver matriz anterior).
+  
+  Pruebas unitarias (sharedUIComponents, Vitest):
+  - src/components/__tests__/ProductBuildsTabPanel.spec.ts (nuevo; no existe).
+  - src/stores/__tests__/productManagement.spec.ts (actualizar: carga real, sin mocks).
+  - src/services/__tests__/productBuildService.spec.ts (actualizar: filtro, orden y paginación de Builds de una versión).
+  - src/helpers/__tests__/buildTimestamp.spec.ts (actualizar si cambia la zona horaria).
+  - Backend (devPortalService/test/): Domain.Services.Test/ProductBuildServiceTests.cs y ProductVersionServiceTests.cs para release sin
+  Builds (R5). El readme del servicio solo documenta dotnet build y dotnet run, así que el comando de pruebas está pendiente de confirmar.
+  
+  Validación manual (después de E2E):
+  - Dev: Start Services y Start UI. Admin UI en http://localhost:35001/.
+  - Comprobar visualmente la pestaña Builds, la zona horaria y el flujo de Release.
+  
+  4. Plan de documentación
+  
+  Requisitos obligatorios:
+  - Doc Required del PBI: confirmar el destino (la documentación pública está en docs.pd.infios.com/dev-portal, según README.md, sin fuente
+  en el repo).
+  - docs/adrs/adr-004-product-version-and-build-model.md: el estado es Proposed, y Eli lo cita como referencia. Decidir si pasa a Accepted
+  (ver D5).
+  - e2e/README.md y e2e/ui/README.md: añadir la pestaña Builds si se crean page objects nuevos.
+  
+  Recomendaciones:
+  - docs/design/pbi-494910-*.md, siguiendo el patrón de pbi-509998, si el PBI lo exige.
+  
+  5. Decisiones pendientes (solo con evidencia)
+  
+  - D1. Reparto con AB#494906. Evidencia: pbi-509998-product-version-lifecycle.md:12 y el botón sin handler
+  (ProductManagementDashboard.vue:132-135). Hay que decidir quién implementa R12.
+  - D2. Re-registro con DockerImageTag distinto. Evidencia: ProductRegistrationService.cs:91-105 devuelve el Build existente y descarta el
+  tag nuevo sin aviso. Opciones: ignorar (actual), 409 o 422.
+  - D3. Builds de una versión Removed. Evidencia: ProductVersionLock.cs:11-12 bloquea Removed además de Released y Deprecated. El brief y
+  ADR-004 §5 solo nombran Released y Deprecated. Confirmar si Removed se queda así.
+  - D4. Zona horaria del Timestamp. Evidencia: buildTimestamp.ts:27-36 formatea sin timeZone, mientras el servidor guarda UTC
+  (ProductBuildService.cs:172, DateTime.UtcNow). Verificar cómo llega registeredAt por OData antes de decidir.
+  - D5. Estado de ADR-004. Evidencia: adr-004 está en Proposed y Eli lo referencia como norma. Decidir si el PBI depende de su aceptación.
+  - D6. Builds inactivos en el listado. Evidencia: GetAllActive() no se usa, y product_builds.yaml dice que un filtro global excluye
+  inactivos, pero no hay HasQueryFilter en src/. Afecta a qué Builds puede elegir el Release.
+  
+  Espero tu autorización. Para empezar necesito, en este orden: el texto de los criterios de aceptación (T0.1) y la decisión sobre D1
+  (T0.2).
+ 
+▸ Credits: turn 2.07 • session 9.28 | Time: 1m 5s
 
-Para cada criterio de aceptación identifica:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◔ 24%                                                      /workspaces/dev-portal · (develop)
 
-- Qué está implementado actualmente.
-- Qué falta implementar.
-- Qué código existente podemos reutilizar.
-- Qué archivos necesitamos modificar.
-- Qué pruebas existentes cubren el criterio.
-- Qué pruebas nuevas necesitamos agregar.
-- Cómo verificaremos su cumplimiento.
-
-Consideraciones obligatorias:
-
-- AB#494906 también contempla el flujo de Release, incluyendo la selección del Build y su confirmación. No excluyas ningún criterio de AB#494910 por este solapamiento.
-- Si existe una dependencia, contradicción o riesgo de duplicación de trabajo, identifícalo y susténtalo con evidencia.
-- No elimines, modifiques ni interpretes unilateralmente los criterios de aceptación.
-- Considera las aclaraciones de Eli y ADR-004.
-- Reutiliza los servicios, componentes, modelos, helpers y pruebas existentes.
-- Respeta las convenciones de los README y ADR-005 para las pruebas E2E.
-- Incluye las pruebas unitarias necesarias, las validaciones manuales y la documentación requerida (Doc Required).
-- Distingue los requisitos obligatorios de las recomendaciones técnicas.
-
-Entrega:
-
-1. Matriz de trazabilidad de todos los criterios de aceptación.
-2. Plan de implementación ordenado, con tareas concretas y sus dependencias.
-3. Plan de pruebas E2E de API, Admin UI y pruebas unitarias.
-4. Plan de actualización de documentación.
-5. Decisiones pendientes, únicamente cuando exista evidencia que justifique consultarlas.
-
-Aprovecha el contexto de esta sesión. No repitas investigaciones innecesarias.
-
-No inventes requisitos, rutas ni resultados. No modifiques archivos, no crees ramas, no ejecutes pruebas ni delegues tareas a otros agentes.
-
-Responde en español y espera mi autorización antes de comenzar la implementación.
+›  ask a question or describe a task ↵
