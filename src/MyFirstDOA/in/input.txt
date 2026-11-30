@@ -1,31 +1,117 @@
-Continúa con la investigación de AB#494910.
+• Frontend de Product Management (solo lectura, develop)
+  
+  adminUi/README.md es la plantilla de Vite. No describe la pantalla. La pantalla vive en sharedUIComponents/ (paquete
+  @devportal/shared-ui). adminUi/src/views/ProductManagementView.vue solo monta ProductManagementDashboard. No ejecuté pruebas.
+  
+  1. Pestaña Builds: implementada como tabla de solo lectura
+  
+  - sharedUIComponents/src/components/ProductBuildsTabPanel.vue:2-29 tiene búsqueda, dos columnas (Timestamp y Version Tag), estado vacío y
+  paginación.
+  - ProductManagementDashboard.vue:148-152 la monta dentro de un infios-tab-group.
+  
+  2. Datos mock, no API
+  
+  - stores/productManagement.ts:186 carga los Builds así: builds.value = mockBuilds.filter(b => b.productVersionId === versionId).
+  - stores/productManagement.ts:28 importa mockBuilds desde mocks/productManagementMockData.ts:47-50.
+  - El comentario de productManagement.ts:39-40 lo confirma: Builds y Secrets siguen con mocks.
+  - Existe services/productBuildService.ts:4-8 (getProductBuilds, endpoint /productBuilds), con spec en
+  services/__tests__/productBuildService.spec.ts. Lo usan ProductTabPanel.vue:173 y TemplateProductTabPanel.vue:124 para pantallas de
+  tenant y plantillas, no para Product Management.
+  
+  3. Carga al seleccionar o cambiar versión
+  
+  - Cambio de producto: ProductManagementDashboard.vue:251-270 (selectProduct). Limpia versiones con store.clearVersions()
+  (productManagement.ts:262-267) y abre la versión más nueva (l.264-266).
+  - Selección de versión: ProductManagementDashboard.vue:346-349 llama a store.fetchVersionDetails, que filtra el mock de forma síncrona
+  (productManagement.ts:184-189). No hay petición ni estado de carga.
+  - ProductManagementDashboard.vue:151 y :236 re-crean la tabla al cambiar de versión (:key), así que se reinician búsqueda, orden y
+  página.
+  
+  4. Timestamp y Version Tag
+  
+  - ProductBuildsTabPanel.vue:60-61: timestamp = formatBuildTimestamp(registeredAt), versionTag = build.version (tag completo).
+  - helpers/buildTimestamp.ts:27-36: formato en-US sin timeZone, así que muestra la hora local del navegador. El servidor devuelve la hora
+  en UTC. Falta confirmar cómo llega registeredAt por OData (con Z o sin zona).
+  - Los mocks usan fechas sin zona (productMgmtMockData.ts:48, 2026-09-01T10:15:00). El navegador las interpreta como hora local, así que
+  el mock y los datos reales pueden mostrar horas distintas.
+  
+  5. Orden descendente por RegisteredAt y paginación
+  
+  - Orden: no implementado por defecto. composables/useClientTable.ts:19-20 arranca con sortColumn = ''. Sin columna, sortedRows devuelve
+  el array tal cual (l.26). El orden inicial es el del mock: ascendente. Solo se ordena al pulsar el encabezado Timestamp
+  (ProductBuildsTabPanel.vue:55-58, ordena por el ISO de registeredAt).
+  - Paginación en cliente: implementada. useClientTable.ts:6 fija 10 filas por página y :32-35 corta el array. ProductBuildsTabPanel.vue:28
+   pasa :total="results.length". Los 20 Builds del mock (productMgmtMockData.ts:39-45) ejercitan la segunda página.
+  - Paginación en servidor: no. getProductBuilds hace una sola petición, sin getAllPages. El servicio devuelve como máximo 100 filas por
+  página (services/odataPaging.ts:9-10).
+  
+  6. Qué muestra la tabla según estado
+  
+  - La tabla es la misma para InDevelopment, Released y Deprecated. Ningún código lee el estado para la pestaña Builds.
+  - El estado de la versión aparece como texto en ProductManagementDashboard.vue:145.
+  - No hay filtro para mostrar solo el release Build en Released o Deprecated. Pendiente.
+  
+  7. Crear, editar o eliminar Builds
+  
+  - No existe. ProductBuildsTabPanel.vue:39-40 dice: "Read-only display for PBI 495005; build registration and retrieval come in a later
+  PBI." El único control es la búsqueda.
+  - services/productBuildService.ts solo tiene lectura.
+  
+  8. Botón Release y selección del Release Build
+  
+  - Solo existe el botón, sin comportamiento. ProductManagementDashboard.vue:132-135 renderiza Release y Remove sin @click, sin diálogo y
+  sin selector de Build.
+  - Deprecate (l.136-141) tampoco tiene handler. El comentario de l.130 dice: "Status transitions are out of scope for PBI 495005; buttons
+  render without behavior."
+  - No hay acción en el store ni en services/productVersionService.ts, que solo tiene get y create (l.34-53).
+  - models/productVersion.ts:33 ya declara releaseProductBuildId?: string. Es el único rastro.
+  
+  9. Release sin Builds o sin Builds activos
+  
+  - No está implementado. El botón aparece en cualquier versión InDevelopment (l.132), tenga o no Builds. Como no tiene handler, no bloquea
+  nada.
+  - Hallazgo: models/productBuild.ts:4-18 no tiene isActive. La UI no puede representar un Build inactivo. Además, la carga de Product
+  Management no filtra por isActive.
+  
+  10. Estados de carga, error y vacío
+  
+  - Builds: no hay carga ni error, porque el mock es síncrono y no puede fallar.
+  - Builds vacíos: implementado. ProductBuildsTabPanel.vue:24-27 y :63-65: "No builds" / "No builds have been registered yet." Si la
+  búsqueda no coincide: "No match found".
+  - Versiones con error: implementado. ProductManagementDashboard.vue:105-109 (versions-error), con productManagement.ts:169-182.
+  - Versiones vacías: sin mensaje. "From Version" se desactiva (l.90).
+  - Versiones en carga: sin indicador.
+  - Productos con error: toast en productManagement.ts:67-83.
+  - Configuraciones: carga y error propios (ProductManagementDashboard.vue:155-160, productManagement.ts:56-57, 193-211).
+  
+  11. Servicios y componentes reutilizables
+  
+  - composables/useClientTable.ts: orden y paginación en cliente con sortValue para ordenar por ISO.
+  - composables/useSearch (usado en ProductBuildsTabPanel.vue:50).
+  - services/odataPaging.ts (getAllPages): para paginación completa de Builds en servidor.
+  - services/productBuildService.ts (getProductBuilds): ya tiene spec.
+  - helpers/buildTimestamp.ts (formatBuildTimestamp) y su spec en helpers/__tests__/.
+  - helpers/versionUtils.ts:10 (compareVersions): ordena por semver.
+  - helpers/tenantProductFilters.ts:9, 24: expandActiveProductBuilds y activeBuildsOfProductsParams filtran por isActive eq true.
+  - components/ConfirmationDialog.vue: se puede usar para confirmar el Release, como hace Remove Product.
+  - services/productVersionService.ts:7-18: mapea el estado de texto del servidor a los valores del enum.
+  - ProductManagementDashboard.spec.ts y el de ProductTabPanel existen. No los revisé, así que no sé si cubren los botones de estado.
+  
+  Pendiente para AB#494910
+  
+  - Carga real de Builds por productVersionId, con orden registeredAt desc por defecto y paginación completa.
+  - Campo isActive en el modelo y filtro o indicador para Builds inactivos.
+  - Vista de Released y Deprecated que muestre solo el release Build.
+  - Crear, editar y eliminar Builds: no existe en UI. Decidir si se queda en API, como indica el PBI.
+  - Flujo completo de Release: selección de Build activo, confirmación, llamada a ProductVersions({key})/Release, manejo de 422 y estado de
+  Builds vacíos o inactivos.
+  - Confirmar la zona horaria del registeredAt que llega del servidor.
+  
+  Espero instrucciones.
+ 
+▸ Credits: turn 1.88 • session 4.48 | Time: 1m 28s
 
-Conserva el contexto y los hallazgos anteriores del backend. No modifiques ninguno de los comportamientos adicionales encontrados; todavía no hemos autorizado cambios.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◔ 19%                                                      /workspaces/dev-portal · (develop)
 
-Ahora investiga exclusivamente el frontend de Product Management en develop.
-
-Revisa primero adminUi/README.md.
-
-Localiza los componentes, store, modelos y servicios que participan en la pantalla y verifica:
-
-1. Implementación actual de la pestaña Builds.
-2. Si utiliza datos mock o datos reales de la API.
-3. Cómo carga los Builds al seleccionar o cambiar una Product Version.
-4. Cómo muestra Timestamp y Version Tag.
-5. Si existe orden descendente por RegisteredAt y soporte de paginación.
-6. Qué muestra la tabla en InDevelopment, Released y Deprecated.
-7. Si existen controles para crear, editar o eliminar Builds.
-8. Implementación actual del botón Release y selección del Release Build.
-9. Comportamiento del release cuando no existen Builds o no hay Builds activos.
-10. Tratamiento de estados de carga, error y lista vacía.
-11. Servicios y componentes compartidos que podemos reutilizar.
-
-Para cada punto indica el estado actual, ruta del archivo, líneas relevantes y evidencia concreta.
-
-Distingue lo implementado de lo pendiente. No asumas que falta una funcionalidad solo porque no la encontraste en el primer componente.
-
-No investigues nuevamente el backend ni revises todavía las pruebas E2E en profundidad.
-
-Limita la búsqueda a archivos relevantes para reducir el consumo de créditos. Entrega un resumen conciso.
-
-No modifiques archivos, no ejecutes pruebas, no crees ramas y no delegues tareas a otros agentes. Espera instrucciones.
+›  ask a question or describe a task ↵
