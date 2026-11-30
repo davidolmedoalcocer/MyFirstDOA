@@ -1,102 +1,31 @@
-• Investigación del backend (solo lectura, develop)
-  
-  Lo leído: README.md (raíz) y devPortalService/readme. El readme del servicio indica .NET 9 y dotnet ef migrations add, pero no hay
-  carpeta de migraciones EF en src/. El esquema vive en Liquibase (database/liquibase/tables/), así que ese comando está desactualizado.
-  Verificado en código, sin ejecutar pruebas.
-  
-  1. Entidades y relaciones: implementado
-  
-  - ProductVersion (src/Domain/Models/ProductVersion.cs:14-84): ProductId, Major/Minor/Patch, Version derivado (no persistido), Arguments,
-  Status (l.69), ReleaseProductBuildId (l.75), ProductBuilds (l.80).
-  - ProductBuild (src/Domain/Models/ProductBuild.cs:4-43): ProductVersionId, Version, DockerImageTag, HelmChartTag, PrereleaseLabel,
-  IsActive, RegisteredAt. No tiene ProductId ni Major/Minor/Patch, como pide ADR-004.
-  - Relaciones EF: cascada ProductVersion → ProductBuild (ProductVersionConfiguration.cs:39-42, ProductBuildConfiguration.cs:35-38). FK de
-  release NO ACTION (ProductVersionConfiguration.cs:46-49, y en Liquibase product_builds.yaml).
-  - Índice único (ProductVersionId, Version): ProductBuildConfiguration.cs:29 y product_builds.yaml.
-  
-  2. CRUD OData de ProductBuilds: implementado, con permisos solo por ruta
-  
-  - ProductBuildsController.cs:6-13: Get, GetById, Post, Delete, Patch y Put están habilitados. El prefijo customer solo permite GET, y
-  RoutePrefixFilter.cs responde 404 al resto.
-  - Validación de entrada: AddProductBuildDtoValidator.cs:9-21 valida ProductVersionId, Version (semver, máx. 100) y DockerImageTag
-  opcional (máx. 500, sin espacios).
-  - Validación de negocio en ProductBuildService.cs: el semver debe coincidir con el padre (l.33-48), no se admite duplicado en la versión
-  (l.61-62, l.99-104), no se cambia de producto (l.123-130).
-  - PUT y PATCH llegan a Update mediante BaseModelODataControllerPut.cs:74 y BaseModelODataControllerPatch.cs:84. No confirmé qué servicio
-  se inyecta como PutService/PatchService.
-  - Permisos: no encontré [Authorize] ni políticas en el servicio. El control es solo por segmento de ruta. Si la autenticación se hace en
-  el gateway, no lo verifiqué.
-  - Lo que dijo Eli: el CRUD base sí existe. Lo que añade AB#509998 es el bloqueo por estado.
-  
-  3. Restricciones en Released y Deprecated: implementado en servidor
-  
-  - ProductVersionLock.cs:136: IsLocked es cualquier estado distinto de InDevelopment. Incluye Removed, lo que no pide el PBI. El propio
-  comentario (l.11-12) lo justifica como decisión de diseño.
-  - Crear: ProductBuildService.cs:59, bajo bloqueo de fila.
-  - Modificar: ProductBuildService.cs:95-97, para la versión actual y la de destino. Además congela IsActive del release Build (comentario
-  l.73).
-  - Eliminar: ProductBuildService.cs:206, y además bloquea si hay referencias (l.221-230).
-  - Cubre todas las escrituras de Build, no solo las del PBI. Por eso DockerImageTag, Version e IsActive también quedan bloqueados.
-  
-  4. Release: implementado
-  
-  - Endpoint: ProductVersionsController.cs:76-88, POST OData/ProductVersions({key})/Release. Body ReleaseProductVersionDto.ProductBuildId
-  (Dto/ReleaseProductVersionDto.cs).
-  - Validación en ProductVersionService.cs:212-239: bloqueo de la versión (l.15), el Build debe pertenecer a la versión (l.23-24, 422),
-  debe estar activo (l.26-28, 422).
-  - Persistencia: TryTransitionAsync en ProductVersionRepository.cs:74-100 escribe Status y ReleaseProductBuildId en una sola actualización
-  condicionada por el estado de origen.
-  - Pendiente de decidir: el body se llama ProductBuildId, y la propiedad persistida se llama ReleaseProductBuildId. Es un nombre de API,
-  no un error.
-  
-  5. Product Registration: implementado
-  
-  - Ruta api/product-registration/RegisterProductBuild (ProductRegistrationController.cs:11, 23-26).
-  - ProductRegistrationService.cs: si ya existe un Build con ese tag de producto, devuelve el existente (l.91-105). Si la versión está
-  bloqueada y no hay Build previo, 422 (l.124-137). Inserta con RegisteredAt (l.108-114). Maneja la carrera 23505 (l.156-165).
-  - Nuevas claves de settings en una versión bloqueada: 422, en LinkSettingsAsync (l.346-352).
-  - Hallazgo: en el re-registro de un tag existente, DockerImageTag y HelmChartTag del request se ignoran sin aviso (l.91-105).
-  
-  6. DockerImageTag y Version Tag
-  
-  DockerImageTag
-  - Columna nullable VARCHAR(500) (ProductBuildConfiguration.cs:19-20, product_builds.yaml, changeset de ampliación).
-  - Escritores: ProductRegistrationService.cs:112 y ProductBuildDto vía DtoMapper.
-  - Lectores: DeploymentRequestManifestService.cs:109 (valor por build) y l.194-200, donde la clave docker_image_tag solo se emite si tiene
-  valor. También RegisterProductBuildResponse.cs:31, TenantDeploymentDto.cs:31.
-  - Opcional, como indica ADR-004 y como pide el PBI.
-  
-  Version Tag
-  - ProductBuild.Version, VARCHAR(100) (ProductBuildConfiguration.cs:15-17).
-  - Escritores: ParseVersionTag (ProductBuildService.cs:141-161) solo parsea, no guarda Major/Minor/Patch. También
-  ProductRegistrationService.cs:111.
-  - Lectores: manifiesto (DeploymentRequestManifestService.cs:107), búsqueda por producto y tag en registro
-  (ProductRegistrationService.cs:181-183), respuesta de registro.
-  
-  Requisitos pendientes para AB#494910
-  
-  Hallazgos que el PBI o el ADR no cubren y que conviene decidir:
-  
-  1. Builds inactivos en el listado OData. ProductBuildRepository.GetAllActive() (ProductBuildRepository.cs:17-20) existe, pero nadie lo
-  usa. ProductBuildService no sobrescribe ReadAll. product_builds.yaml dice que un filtro global de EF excluye los inactivos, pero no hay
-  ningún HasQueryFilter en src/. El comentario está desactualizado. Un Build inactivo sí sale en GET /ProductBuilds.
-  2. Orden por RegisteredAt descendente. No hay ningún OrderBy por RegisteredAt en el backend. El orden tendría que venir del cliente en
-  $orderby.
-  3. Re-registro con DockerImageTag distinto. Se ignora en silencio (ProductRegistrationService.cs:91-105).
-  4. Removed bloqueado. El código bloquea Removed además de Released y Deprecated. Confirmar que el PBI lo acepta.
-  5. Autenticación. No hay control de permisos en el servicio. Confirmar que el gateway cubre escrituras en /admin.
-  
-  Existencia de pruebas (no ejecutadas)
-  
-  Hay pruebas en devPortalService/test/, por ejemplo Domain.Services.Test/ProductBuildServiceTests.cs, ProductVersionServiceTests.cs,
-  ProductVersionRowLockPostgresTests.cs, Api.Test/Controllers/OData/ProductBuildsControllersTests.cs y
-  Infrastructure.Repositories.Test/ProductBuildRepositoryTests.cs. No las abrí ni las ejecuté, así que no tengo evidencia de que pasen.
-  
-  Espero instrucciones para el siguiente paso.
- 
-▸ Credits: turn 2.44 • session 2.60 | Time: 2m 52s
+Continúa con la investigación de AB#494910.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◔ 15%                                                      /workspaces/dev-portal · (develop)
+Conserva el contexto y los hallazgos anteriores del backend. No modifiques ninguno de los comportamientos adicionales encontrados; todavía no hemos autorizado cambios.
 
-›  ask a question or describe a task ↵
+Ahora investiga exclusivamente el frontend de Product Management en develop.
+
+Revisa primero adminUi/README.md.
+
+Localiza los componentes, store, modelos y servicios que participan en la pantalla y verifica:
+
+1. Implementación actual de la pestaña Builds.
+2. Si utiliza datos mock o datos reales de la API.
+3. Cómo carga los Builds al seleccionar o cambiar una Product Version.
+4. Cómo muestra Timestamp y Version Tag.
+5. Si existe orden descendente por RegisteredAt y soporte de paginación.
+6. Qué muestra la tabla en InDevelopment, Released y Deprecated.
+7. Si existen controles para crear, editar o eliminar Builds.
+8. Implementación actual del botón Release y selección del Release Build.
+9. Comportamiento del release cuando no existen Builds o no hay Builds activos.
+10. Tratamiento de estados de carga, error y lista vacía.
+11. Servicios y componentes compartidos que podemos reutilizar.
+
+Para cada punto indica el estado actual, ruta del archivo, líneas relevantes y evidencia concreta.
+
+Distingue lo implementado de lo pendiente. No asumas que falta una funcionalidad solo porque no la encontraste en el primer componente.
+
+No investigues nuevamente el backend ni revises todavía las pruebas E2E en profundidad.
+
+Limita la búsqueda a archivos relevantes para reducir el consumo de créditos. Entrega un resumen conciso.
+
+No modifiques archivos, no ejecutes pruebas, no crees ramas y no delegues tareas a otros agentes. Espera instrucciones.
