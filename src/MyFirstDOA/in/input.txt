@@ -1,46 +1,30 @@
-• Estoy de acuerdo con la mayoría de los puntos de Eli. Según el código, hay tres cosas que conviene corregir en el texto del PBI.
-  
-  1. Docker Image Tag. Eli tiene razón. DockerImageTag está en ProductBuild (ProductBuild.cs:20) y no en ProductVersion, así que "removed
-  from the Product Version definition" ya se cumple. Pero "no longer used by the system" es falso: el manifiesto lo lee en
-  DeploymentRequestManifestService.cs:109 y :197-200. Propongo: "Removed from Product Version; kept on Build as an optional override
-  (ADR-004)".
-  
-  2. Bloqueo después de release. Está implementado: ProductBuildService.cs bloquea create (l.59), update (l.95-97) y delete (l.206). La
-  prueba que cubre POST, PATCH, PUT y DELETE sobre Released y Deprecated ya existe: api/tests/ProductVersionReleaseLock.test.ts, "creating,
-  updating or deleting a build of a ${status} version through ProductBuilds returns 422" (@pbi-509998). Eli dice que la añadirá, pero ya
-  está. El bloqueo también cubre Removed (LOCKED en l.23), y el AC solo nombra Released y Deprecated. Conviene que el AC diga lo que hace
-  el código, o que se decida lo contrario.
-  
-  3. Release sin Builds. La lógica está en 509998: ProductVersionService.cs:212-231 exige un productBuildId que pertenezca a la versión y
-  esté activo. Con cero Builds, cualquier id se rechaza con 422. Pero no hay prueba para "release de versión sin Builds". Propongo añadirla
-  en E2E de API.
-  
-  Puntos de Eli que confirmo:
-  - Timestamp = RegisteredAt. Coincide: se asigna en el servidor (ProductBuildService.cs:172, ProductRegistrationService.cs:114) y es
-  obligatorio en base de datos (ProductBuildConfiguration.cs:25-27). El AC debería decir que lo asigna el servidor, porque no se puede
-  editar.
-  - Orden descendente por defecto. Falta: useClientTable.ts:19 arranca sin columna, y el mock tiene orden ascendente. Además, el orden
-  tiene que aplicarse a la carga real de la API.
-  
-  Dependencia con AB#511336. Puede no ser necesaria. e2e/README.md ya documenta el Admin UI en el puerto 8083 y el proyecto admin-ui. No he
-  comprobado docker-compose-testing.yml, así que lo verifico antes de aceptar la dependencia.
-  
-  Redacción que sugiero añadir:
-  - "Build records are persisted as Product Version data" es ambiguo. Propongo: "Builds are persisted with a reference to their Product
-  Version".
-  - "Authorized users or systems" no es comprobable. El servicio no tiene [Authorize] (no hay coincidencias en src/), y el control es solo
-  por ruta. Hay que decidir si la autorización la hace el gateway o si el servicio debe comprobarla.
-  
-  Pendiente:
-  1. ¿Removed queda bloqueada? Si sí, el AC debe decirlo.
-  2. ¿Qué significa "authorized" en este PBI?
-  3. ¿Confirmas que AB#511336 es necesario?
-  4. No he visto la imagen "Build added". Si la columna o el detalle cambian respecto a lo implementado, necesito verla para ajustar la
-  tabla.
- 
-▸ Credits: turn 0.28 • session 14.03 | Time: 25s
+Ahora que tienes los criterios originales de AB#494910 y el comentario correcto de Eli, actualiza el plan de implementación y la matriz de trazabilidad.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◑ 25%                                                      /workspaces/dev-portal · (develop)
+Considera las siguientes recomendaciones:
 
-›  ask a question or describe a task ↵
+- Conservar DockerImageTag como atributo opcional de ProductBuild, según Eli y ADR-004.
+- Mantener el bloqueo existente en Removed. No modificar ese comportamiento.
+- No cambiar el comportamiento del re-registro de Builds sin un requisito que lo justifique.
+- Utilizar RegisteredAt como Timestamp.
+- Distinguir los Builds visibles en la tabla de los Builds activos elegibles para Release.
+- Verificar la autorización existente antes de proponer cambios de seguridad.
+- No modificar ADR ni README sin una necesidad demostrada.
+- No excluir ningún criterio de aceptación de AB#494910 por su solapamiento con AB#494906.
+
+Corrige las omisiones del plan anterior:
+
+- Prueba E2E de eliminación individual de un Build.
+- Validación de Version Tag obligatorio.
+- Estados de carga, error y lista vacía.
+- Paginación OData completa.
+- Protección contra respuestas tardías al cambiar de versión.
+- Selección deliberada de un Build que no sea el más reciente para comprobar que el Release Build se persiste correctamente.
+- Documentación requerida.
+
+Genera una matriz numerada utilizando literalmente cada criterio de aceptación original, seguida de un plan de implementación concreto.
+
+Distingue requisitos obligatorios, recomendaciones técnicas y bloqueos reales.
+
+Utiliza formato Markdown con secciones numeradas. Evita tablas ASCII anchas.
+
+No repitas investigaciones, no modifiques archivos, no crees ramas y no ejecutes pruebas. Espera autorización.
