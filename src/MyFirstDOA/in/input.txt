@@ -1,7 +1,14 @@
-• Recibido. Esperaré a que pegues la descripción, las reglas de negocio, los criterios de aceptación y el comentario de Eli. No haré
-  investigaciones ni cambios hasta entonces.
+• Recibí la descripción, las reglas de negocio y los criterios de aceptación originales de AB#494910. Los tengo como referencia principal.
+  
+  Falta el comentario de Eli. Envíamelo cuando puedas.
+  
+  Hay una contradicción que tendremos que resolver antes de planificar R9. El criterio "The Docker Image Tag field is removed from the
+  Product Version data structure" choca con lo que me indicaste antes: DockerImageTag debe conservarse como atributo opcional de
+  ProductBuild, según ADR-004 y el comentario de Eli. En el código, DockerImageTag vive en ProductBuild, no en ProductVersion.
+  Probablemente el criterio usa el nombre previo al rename, cuando la fila de build se llamaba ProductVersion. No lo voy a interpretar por
+  mi cuenta. Lo dejo como punto a confirmar contigo.
  
-▸ Credits: turn 1.38 • session 10.66 | Time: 3s
+▸ Credits: turn 1.42 • session 12.08 | Time: 11s
 
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 sdlc · claude-haiku-5.5 · thinking · medium · ◔ 24%                                                      /workspaces/dev-portal · (develop)
