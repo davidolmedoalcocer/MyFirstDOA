@@ -1,16 +1,81 @@
-Atiende los últimos hallazgos de la auditoría de AB#494910.
+• Ya tengo la evidencia para las tres partes que puedo resolver sin tocar el drawer. Corrijo el título y el comentario.
+    ▸ 3 steps · edited 2 files, ran 1 command                                                                                          3.5s
 
-1. Corrige el título de la prueba API que comienza con mayúscula.
-2. Actualiza el comentario obsoleto de ProductManagementDashboard.vue.
-3. Prepara la justificación de los nuevos data-testid para la descripción del PR.
-4. Respecto al drawer, presenta el comentario original completo y verifica si la instrucción de usar un único drawer con mode aplica específicamente a New Version y From Version, o también a Release.
+• Resultado
+  
+  Atendí los cuatro puntos sin tocar el drawer, sin suprimir advertencias de ESLint y sin corregir problemas preexistentes. No hice commit
+  ni push. Verifiqué el título sin ejecutar la prueba.
+  
+  1. Título de la prueba API
+  
+  e2e/api/tests/ProductBuilds.test.ts:254 pasó de "Builds of…" a "builds of a version list newest first by registeredAt, active and
+  inactive alike, and no other version's". Prettier y checkTags pasan. playwright --list la muestra con el nuevo título.
+  
+  2. Comentario obsoleto de ProductManagementDashboard.vue
+  
+  Actualicé ProductManagementDashboard.vue:218-222. Dice que 494910 añade la pestaña Builds y Release, y que Remove y Deprecate todavía no
+  están implementados. No indica a qué PBI pertenecen, porque no lo he confirmado.
+  
+  3. Justificación de los data-testid para la descripción del PR
+  
+  Uso en el repositorio, comprobado con grep:
+  
+  - product-release-drawer (ProductReleaseDrawer.vue:9). Lo usan ReleaseDrawer.wrapper.ts y los tests unitarios. Justificación: sigue el
+  mismo patrón que product-version-drawer de ProductVersionDrawer.vue:9. Alternativa: infios-drawer[label="Release Version"], que funciona
+  porque el tag es distinto del infios-dialog.
+  - product-release-version (ProductReleaseDrawer.vue:14). Solo lo usan los tests unitarios. Justificación débil. Puede quitarse sin perder
+  cobertura E2E.
+  - product-release-build (ProductReleaseDrawer.vue:22). Lo usan E2E y unitarios. Justificación: infios-select no tiene un atributo propio
+  que identifique el campo, y infios-form-field no lleva testid. Alternativa mejor: añadir accessible-name="Release Build", que el propio
+  dashboard ya usa en accessible-name="Select product" (l.40). Eso también mejora la accesibilidad.
+  - product-release-cancel (l.36) y product-release-submit (l.41). Justificación: el texto "Release" aparece también en el botón del
+  dashboard y en la confirmación, y "Cancel" se repite en otros diálogos. Sin testid, el locator sería ambiguo.
+  - release-version-dialog (ProductManagementDashboard.vue:30). Solo lo usa el test unitario. E2E localiza el diálogo por label con
+  ConfirmationDialogPage. Precedente: remove-product-dialog (dashboard l.19). Puede quitarse si el test unitario se adapta.
+  
+  Texto propuesto para el PR:
+  
+  │ New data-testid attributes: product-release-drawer, product-release-build, product-release-cancel, product-release-submit, and
+  release-version-dialog. The drawer follows product-version-drawer in ProductVersionDrawer.vue. The Build select has no UIKit attribute
+  that identifies it, and the Release and Cancel texts repeat across the screen, so they would match more than one element.
+  release-version-dialog follows remove-product-dialog. Accessibility alternative for the select, accessible-name, is pending review.
+  
+  4. Alcance del comentario sobre el drawer
+  
+  Comentario original completo (ProductVersionDrawer.vue:62-63):
+  
+  │ // Add Version drawer of the Product Management screen, one drawer with a mode as TemplateDrawer has.
+  │ // Only 'fromVersion' exists here (PBI 494908); 'New Version' belongs to PBI 494906 and adds its own mode.
+  
+  Respuesta: la instrucción aplica a Add Version, que incluye From Version (494908) y New Version (494906, que añade su propio mode). No
+  menciona Release. Es un drawer de acción de versión, no de alta. Por eso mi hallazgo anterior sobre el drawer separado fue un error de
+  clasificación: no es un incumplimiento documentado para Release. Lo corrijo aquí.
+  
+  Lo que sí queda abierto y es una decisión de equipo: si Release debería reutilizar ProductVersionDrawer como un mode más. Como 494906
+  también modifica ese componente, no lo cambio ahora. Esa decisión corresponde a coordinar con el dueño de 494906.
+  
+  Documentación de UIKit y steering consultada
+  
+  - uikit-patterns.md → "Choosing an overlay" (l.710-721). Para "form controls in a responsive shell" recomienda infios-form-prompt. Para
+  "temporary side content, dismissable" recomienda infios-drawer. ProductReleaseDrawer es un formulario con un select y confirmación. La
+  guía sugiere infios-form-prompt. Es una desviación de la guía, pero coincide con ProductVersionDrawer, que ya usa infios-drawer. Mantengo
+  la consistencia con el repositorio y lo dejo como pendiente para 494906.
+  - uikit-patterns.md → "Form action buttons" (l.636-650). Recomienda infios-button-container para los botones de un formulario. El footer
+  de ProductReleaseDrawer usa un div con grid, igual que ProductVersionDrawer. También es una desviación preexistente compartida, no
+  introducida por esta rama.
+  - uikit-patterns.md → "Three rules" (l.33-35). Exige hoist en los infios-select dentro de drawers. ProductReleaseDrawer.vue:21 lo tiene.
+  Cumple.
+  - uikit-patterns.md → "Confirmation dialog" (l.665-708). Cancel antes que confirm y show()/hide() explícitos. ConfirmationDialog ya lo
+  implementa. Release no es destructivo, así que confirmVariant por defecto es correcto. Cumple.
+  - components/uikit-drawer.md. Confirma que infios-after-hide se emite al terminar la animación. Eso respalda que toBeHidden() es la
+  aserción correcta para cerrar el drawer. Cumple.
+  
+  Steering del repositorio: .kiro/steering no contiene reglas nuevas que apliquen a esta rama. Las convenciones de E2E ya quedaron
+  cubiertas en la auditoría anterior.
+ 
+▸ Credits: turn 3.19 • session 156.76 | Time: 1m 10s
 
-No refactorices el drawer todavía. Otro desarrollador está trabajando en AB#494906 y no queremos generar conflictos innecesarios.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◕ 62%              /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-Consulta la documentación relevante de UIKit y steering que quedó pendiente en la auditoría.
-
-No corrijas problemas preexistentes ni suprimas advertencias de ESLint.
-
-No hagas commit ni push.
-
-Entrega un resultado conciso, con evidencia y sin repetir la auditoría anterior.
+›  ask a question or describe a task ↵
