@@ -1,155 +1,16 @@
-• Revisión técnica final de AB#494910
-  
-  Conclusión: no encontré defectos de código que impidan abrir el PR. Dos puntos de proceso deben resolverse antes de cerrarlo, y ya no hay
-  trabajo de código pendiente: el criterio 13 y la documentación requerida (secciones 5 y 6).
-  
-  No modifiqué el repositorio ni repetí pruebas. Estas comprobaciones fueron solo de lectura y análisis estático. Los archivos temporales
-  están en /tmp.
-  
-  1. Matriz de cumplimiento (14 criterios originales)
-  
-  Todo el cambio es de frontend y de E2E. El backend no cambia (git diff develop no toca devPortalService) y ya cumplía los criterios de
-  API.
-  
-  1. "All associated Builds are loaded and displayed in the Builds table." Cumple.
-    - stores/productManagement.ts:206-233 (fetchBuilds, loadBuildsOf) y services/productBuildService.ts:19-27 (getBuildsOfVersion con
-  getAllPages).
-    - Carga solo los Builds de la versión elegida y descarta respuestas tardías (buildsRequest, l.74, 215, 218).
-    - Pruebas: unitarias de store y servicio; E2E Admin UI "selecting another version…" y "pages ten at a time…".
-  
-  2. "The Builds table displays: Timestamp, Version Tag." Cumple.
-    - ProductBuildsTabPanel.vue columnas timestamp y versionTag, sin cambios de formato.
-    - Prueba: E2E "the Builds table lists a version's Builds newest first…". Compara con el registeredAt de la API.
-  
-  3. "Build records are persisted as Product Version data." Cumple, con redacción ambigua.
-    - FK ProductBuild.ProductVersionId con cascada. E2E de API "a created Build is active by default and is listed under its version".
-  
-  4. "The API allows… to create Builds…" (versión InDevelopment). Cumple, sin cambios de backend.
-    - ProductBuildService.cs:59. Pruebas de API existentes y nuevas.
-  
-  5. "…to update Builds…" Cumple.
-    - ProductBuildService.cs:96-97. E2E "updating a Build of an InDevelopment version…".
-  
-  6. "…to remove Builds…" Cumple.
-    - ProductBuildService.cs:206. E2E "removing a Build deletes only that Build…".
-  
-  7. "The API prevents Build creation, modification, or removal…" (Released o Deprecated). Cumple.
-    - Prueba existente: ProductVersionReleaseLock.test.ts "creating, updating or deleting a build of a ${status} version…".
-  
-  8. "The UI does not provide controls to create, edit, or remove Builds." Cumple.
-    - La pestaña conserva solo la búsqueda. Pruebas: unitaria "offers no create, edit or remove controls" y E2E "the Builds table has no
-  controls…".
-  
-  9. "A Product Version cannot be released unless at least one Build exists." Cumple.
-    - UI: el botón Release solo aparece con al menos un Build activo (ProductManagementDashboard.vue:154, releasableBuilds l.242).
-  Servidor: respaldo con 422 (ProductVersionService.cs:225).
-    - Pruebas: E2E "Release is offered only while…" y E2E de API "releasing a version with no builds returns 422…".
-  
-  10. "…the user is required to select one of the available Builds." Cumple.
-    - ProductReleaseDrawer.vue:80-81 (required y oneOf), sin preselección y con solo Builds activos de la versión.
-    - Pruebas: unitaria del drawer y E2E "the Release drawer offers only the active Builds…".
-  
-  11. "…the selected Build is recorded as the Release Build." Cumple.
-    - stores/productManagement.ts:244-262 y ProductManagementDashboard.vue:362-373. Liberar el más antiguo, comprobado por API y tras
-  recargar: E2E "releasing with a Build that is not the latest…".
-  
-  12. "…only the Release Build is displayed" (Released o Deprecated). Cumple.
-    - loadBuildsOf (l.226-234) consulta solo ese Build por OData. Pruebas: unitarias y E2E "a Released or Deprecated version shows only its
-  release Build…".
-  
-  13. "The Docker Image Tag field is removed from the Product Version data structure and is no longer used by the system." Cumple en la
-  primera mitad. La segunda mitad es incorrecta. Ver sección 6.
-  14. "Version Tag information is sourced from the Build…" Cumple.
-    - ProductBuild.version (ProductBuild.cs:17) y columna versionTag de la tabla. Pruebas: E2E de API de validación de Version Tag (7
-  casos) y la prueba de Admin UI de la tabla.
-  
-  Reglas de negocio:
-  - Timestamp es RegisteredAt, obligatorio y lo asigna el servidor.
-  - Version Tag es obligatorio y se valida.
-  - Orden descendente (propuesto por Eli): ProductBuildsTabPanel.vue:56-57, más $orderby=registeredAt desc (l.19-27). Probado en API y UI.
-  - E2E mergeados con el código (propuesto por Eli): 16 de API y 9 de Admin UI, todas @pbi-494910.
-  - "Authorized users or systems": sin cambios. El control de acceso está en el gateway (kong-plugin-authorization-*, k8s/) y por ruta
-  (customer solo lee, probado). El stack de pruebas no tiene Kong, así que no hay prueba E2E de permisos.
-  
-  2. Alcance y regresiones
-  
-  - 23 archivos modificados y 4 nuevos, todos en sharedUIComponents, e2e y sus pruebas. Cero cambios en backend, ADR, README, configuración
-  ni migraciones.
-  - Cambios secundarios necesarios, no ajenos:
-    - isActive obligatorio añade isActive: true a mocks y fixtures tipados en 7 archivos de prueba.
-    - mocks/productManagementMockData.ts ya no alimenta el store: ahora solo alimenta pruebas del dashboard.
-    - adminUi y tenantUi no usan el tipo ProductBuild, así que no hay impacto cruzado.
-  
-  - git diff develop --check limpio. Sin .only, console.log, debugger ni TODO añadidos.
-  - Rama basada en develop actual (merge-base igual al HEAD de develop). No existe una rama de AB#494906, así que el solape sigue siendo un
-  riesgo potencial, no un conflicto real.
-  
-  3. Convenciones
-  
-  - ADR-005: @pbi-494910 en todos los tests, un área por describe, pnpm check en e2e sin errores (tsc, ESLint, Prettier y checkTags: 288
-  tests).
-  - ESLint pasó de 148 a 153 advertencias, 0 errores. Las nuevas siguen patrones que ya existían (count con toBe, test con aserciones en
-  funciones auxiliares).
-  - Page Objects: ReleaseDrawer se llama por lo que es, el archivo coincide con la clase y está exportado desde index.ts. Los waits están
-  dentro de las acciones y usa expectDisabled.
-  - data-testid nuevos (product-release-*): siguen el patrón de ProductVersionDrawer. El README de UI pide justificarlos en el PR, así que
-  hay que incluirlo en la descripción.
-  
-  4. vue-tsc: 126 errores contra develop
-  
-  - Base (git archive develop sharedUIComponents con los mismos node_modules) y rama actual: 126 contra 126, comando pnpm exec vue-tsc
-  --noEmit -p tsconfig.json en sharedUIComponents.
-  - Comparando por archivo, código TS y mensaje, sin los números de línea: 0 nuevos y 0 corregidos. Los dos conjuntos son idénticos.
-  - Los errores que vi son de entorno, como Cannot find name 'process' (src/test-setup.ts) y namespace NodeJS (src/util/utils.ts). Esta
-  rama no añade ninguno.
-  - Resultados guardados en /tmp/vuetsc-current.txt y /tmp/vuetsc-base.txt.
-  
-  5. Documentación requerida
-  
-  - Dentro del repo: el servidor ya documenta lo que cambia para API. ProductBuildDocs.cs cubre crear Builds (CreateDescription), el
-  bloqueo (ReleaseLockDescription) y Release (ReleaseVersionDescription). No hace falta tocar nada ahí. ADR-004 ya incluye AB#494910.
-  - Fuera del repo (pendiente): la documentación de usuario está en docs.pd.infios.com/dev-portal/admin-portal/, que menciona Product
-  Management. Su fuente no está en este repositorio. Ese destino debe recibir la pestaña Builds y el flujo de Release, y necesita
-  responsable y tarea propios. Esto no lo resuelve este PR.
-  - Propuesta: dejar el enlace a esa tarea en la descripción del PR.
-  
-  6. Criterio 13 frente a ADR-004 y Eli
-  
-  - DockerImageTag no está en ProductVersion: ni en el modelo del servidor, ni en el DTO, ni en el modelo del frontend (búsqueda sin
-  resultados).
-  - Sí está en ProductBuild: ProductBuild.cs:20, ProductBuildDto.cs, models/productBuild.ts:8 y la columna DockerImageTag de
-  product_builds.yaml. El manifiesto lo usa (DeploymentRequestManifestService.cs:109, 197-200), así que "no longer used by the system" es
-  falso.
-  - ADR-004 (Decisiones 2 y 7) y el punto 1 de Eli lo mantienen en el Build como atributo opcional. No hay cambios de código ni de ADR que
-  hacer.
-  - Prueba que lo respalda: E2E de API "a ProductVersion has no dockerImageTag, which stays on its Builds".
-  - Corrección documental pendiente en ADO. Texto propuesto para el criterio: "The Docker Image Tag is not part of the Product Version data
-  structure. It remains an optional attribute of the Build, per ADR-004. The Version Tag is the Build's version."
-  
-  7. Qué impide entregar y qué es opcional
-  
-  Impiden cerrar el PBI (ninguno del código):
-  1. Cambiar el criterio 13 en ADO. Sin eso, un revisor lo leerá como incumplido.
-  2. Documentación de usuario del Admin Portal: dueño y destino fuera del repo.
-  
-  Opcionales:
-  1. Comentario de cabecera desactualizado en ProductManagementDashboard.vue (l.218-222): dice que las transiciones y la gestión de Builds
-  llegan en PBI posteriores.
-  2. Ordenar con Date.parse en lugar de comparar texto en ProductBuildsTabPanel.vue:56-57.
-    - Evidencia: el servidor recorta ceros finales, por ejemplo …42.00875Z.
-    - Hoy solo falla si dos Builds comparten prefijo de fracción, algo prácticamente imposible, y no se observó en las pruebas.
-  
-  3. La propiedad releaseDialog del Page Object no sigue la regla "nombre de clase en camelCase". Hay precedente (removeDialog).
-  4. Completar pruebas manuales de Release, de las vistas Released y Deprecated, y comparar con la imagen "Build added" del PBI, que nunca
-  vi. Las manuales aprobadas cubren búsqueda, orden y paginación.
-  5. Si lo prefieres, resolver las 5 advertencias nuevas de ESLint.
-  
-  Para la descripción del PR: [AB#494910] …, Closes AB#494910, la nota del criterio 13, la justificación de los data-testid y el enlace a
-  la tarea de documentación. Espero tus instrucciones.
- 
-▸ Credits: turn 18.43 • session 141.16 | Time: 4m 4s
+Corrige exclusivamente el hallazgo de ordenamiento cronológico de Timestamp identificado durante la revisión final de AB#494910.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-sonnet-5.5 · medium · ◑ 54%                        /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
+- Reproduce el problema mediante una prueba unitaria con timestamps cuyas fracciones de segundo tengan diferentes longitudes.
+- Corrige la comparación en ProductBuildsTabPanel.vue.
+- Conserva la precisión de RegisteredAt entregada por la API. No utilices Date.parse como única solución si implica perder precisión relevante.
+- Verifica que el orden descendente inicial, la búsqueda y la paginación sigan funcionando.
+- Ejecuta las pruebas unitarias afectadas.
+- Mantén el diseño y comportamiento aprobados.
 
-›  ask a question or describe a task ↵
+Eli confirmó que la tabla debe mantenerse como está especificada. No agregues la columna Active ni indicadores adicionales.
+
+No modifiques el backend, New Version, el flujo de Release ni funcionalidades ajenas a esta corrección.
+
+No hagas commit ni push.
+
+Reporta la causa, la corrección y los resultados de las pruebas.
