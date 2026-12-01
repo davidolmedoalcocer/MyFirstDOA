@@ -1,22 +1,63 @@
-Continúa con la implementación de AB#494910.
+• Integré el store productManagement con la API real de Builds. No ejecuté pruebas, tsc ni vue-tsc, no hice commit ni push, y no toqué
+  backend, componentes ni el flujo de Release.
+  
+  Cambios en stores/productManagement.ts
+  
+  - Datos nuevos: buildsLoading, buildsError y un contador buildsRequest, con el mismo patrón que Configurations. Los dos estados se
+  exponen en el retorno del store.
+  - fetchVersionDetails(versionId): ya no lee mockBuilds. Ahora lanza fetchBuilds y fetchConfigurations en paralelo con Promise.all. Una
+  falla en una no afecta a la otra. Los secretos siguen saliendo del mock, como antes.
+  - fetchBuilds(versionId):
+    - Limpia la lista y el error, y marca buildsLoading.
+    - Si el resultado llega cuando ya se pidió otra versión, lo descarta. Esto aplica tanto al éxito como al error y a buildsLoading.
+    - Si falla, deja buildsError con el motivo del servidor (utils.odataErrorMessage) o el mensaje genérico "Failed to load builds. Please
+  try again.". No lo confunde con una lista vacía.
+  
+  - loadBuildsOf(version):
+    - InDevelopment: getBuildsOfVersion(version.id), que trae todos los Builds.
+    - Released y Deprecated: getProductBuilds con $filter=id eq {releaseProductBuildId} and productVersionId eq {id}. Así la consulta al
+  servidor solo pide el Release Build y no se descarga la lista completa.
+    - Released o Deprecated sin releaseProductBuildId: lista vacía, sin petición.
+  
+  - clearVersionDetails: invalida las peticiones en vuelo de Builds y limpia lista, carga y error.
+  
+  Pruebas actualizadas
+  
+  - stores/__tests__/productManagement.spec.ts:
+    - Reemplacé la prueba que leía Builds del mock por una de secretos.
+    - Nuevo bloque "builds of a version" con 11 pruebas: InDevelopment trae todos y en el orden del servicio; Released y Deprecated
+  consultan solo el Release Build (con it.each); sin id de release no hay petición; versión desconocida; lista vacía sin error; no se
+  muestran filas de la versión anterior mientras carga; respuestas fuera de orden; fallo tardío ignorado; error con el motivo del servidor;
+  mensaje genérico y recuperación; una falla de Builds no borra las Configurations.
+    - Una prueba nueva en "clearing" para la respuesta pendiente al limpiar.
+    - Actualicé "starts empty" y la prueba de clearVersions.
+    - Ampliado el helper deferred con reject.
+  
+  - components/__tests__/ProductManagementDashboard.spec.ts: las pruebas existentes dependían del mock dentro del store, así que ahora
+  simulan getBuildsOfVersion y getProductBuilds con mockBuilds. Añadí una prueba de integración con la versión 2.1.0 de Warehouse: tiene 20
+  Builds y solo se muestra el Release Build (build-wms-210-20).
+  - mocks/productManagementMockData.ts: mockVersion acepta releaseProductBuildId. Lo asigné a las dos versiones Released (build-new-100-1 y
+  build-wms-210-20). Actualicé el comentario de cabecera: los mocks de Builds y versiones solo alimentan las pruebas del dashboard.
+  
+  Puntos a tener en cuenta (no son impedimentos)
+  
+  1. El store obtiene el estado de la versión de versions.value. Evité cambiar la firma de fetchVersionDetails para no tocar el componente.
+  El dashboard siempre selecciona desde esa lista, así que funciona. Un id que no esté en la lista no muestra Builds ni hace petición.
+  2. La tabla aún no muestra carga ni error. ProductBuildsTabPanel.vue recibe solo builds, así que buildsLoading y buildsError quedan
+  listos en el store pero sin consumir. Es el siguiente paso, en componentes, que no autorizaste todavía.
+  3. El orden descendente de la tabla sigue pendiente. getBuildsOfVersion pide registeredAt desc, pero ProductBuildsTabPanel no define
+  orden inicial y useClientTable sin columna devuelve la lista tal cual. Como el servidor ya la entrega ordenada, hoy el orden se respeta
+  mientras no se pulse un encabezado. Queda por confirmar contra el backend real (T1.1) que $orderby y $filter funcionan.
+  4. getProductBuilds no pagina. Para Released y Deprecated la consulta devuelve a lo sumo una fila, así que no hace falta.
+  
+  Comando para ejecutar las pruebas afectadas
+  
+  cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run src/stores/__tests__/productManagement.spec.ts
+  src/components/__tests__/ProductManagementDashboard.spec.ts src/services/__tests__/productBuildService.spec.ts
+ 
+▸ Credits: turn 12.17 • session 43.48 | Time: 2m 35s
 
-Las 1161 pruebas unitarias pasaron correctamente. La validación independiente de vue-tsc queda pendiente para la etapa de validación integral.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-sonnet-5.5 · medium · ◑ 31%                        /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-Implementa la integración del store productManagement con la API real de Builds.
-
-Respeta las decisiones aprobadas:
-
-- InDevelopment: recuperar todos los Builds de la versión seleccionada mediante getBuildsOfVersion.
-- Released y Deprecated: consultar únicamente el Release Build mediante OData.
-- Incorporar estados de carga, error y lista vacía.
-- Evitar que respuestas tardías sobrescriban los datos de la versión seleccionada.
-- Reutilizar los patrones existentes de Configurations.
-- Actualizar las pruebas unitarias correspondientes.
-
-No implementes todavía el botón Release ni su diálogo.
-
-No modifiques el backend ni refactorices código ajeno al PBI.
-
-No ejecutes pruebas, no hagas commit ni push.
-
-Reporta los cambios realizados y cualquier impedimento real.
+›  ask a question or describe a task ↵
