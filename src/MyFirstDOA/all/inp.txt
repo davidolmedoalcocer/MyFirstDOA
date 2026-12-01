@@ -1,7 +1,13 @@
-**Collaborate:** I worked closely with team members across SSO API, CSAR, and Loss Draft Services, contributing to development, testing, defect resolution, and deployment activities.
+Throughout 2026, I contributed to several key initiatives within Loss Draft Services, focusing on application modernization, software quality, reliability, and collaboration.
 
-**Challenge Ideas:** I evaluated alternative technical solutions, considering maintainability, reliability, security, and business requirements before implementation.
+**SSO API:** I contributed to defect resolution, unit testing, deployment validation, and application monitoring, supporting application stability and reliability.
 
-**Provide Clarity:** I communicated technical findings, clarified requirements, documented proposed solutions, and shared progress, dependencies, and potential risks with the team.
+**CSAR UI and API:** I contributed to the modernization efforts using .NET 10, feature development, automated testing, and improvements to user identification and audit tracking.
 
-**Give Feedback:** I shared technical observations and recommendations during team discussions, actively sought feedback from colleagues, and incorporated their suggestions into my work to support continuous improvement.
+**Kubernetes Migration:** I supported application migration, deployment, troubleshooting, and environment validation activities.
+
+**Loss Draft Services:** I contributed to the review of MSP Notes processing, requirements analysis, and validation of business acceptance criteria.
+
+Throughout these initiatives, I demonstrated Our Shared Purpose Behaviors by collaborating with colleagues, evaluating alternative technical solutions, clarifying requirements, and incorporating feedback into my work.
+
+Moving forward, I aim to continue strengthening my technical expertise, expanding automated test coverage, and contributing to reliable, maintainable solutions that support business needs.
