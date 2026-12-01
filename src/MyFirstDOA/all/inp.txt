@@ -1,13 +1,12 @@
-Throughout 2026, I contributed to several key initiatives within Loss Draft Services, focusing on application modernization, software quality, reliability, and collaboration.
+Working with Charles has been a valuable experience. I appreciate his organized approach to work, his technical expertise, and his ability to provide objective and constructive feedback. His guidance has been very helpful in my work and professional development.
 
-**SSO API:** I contributed to defect resolution, unit testing, deployment validation, and application monitoring, supporting application stability and reliability.
+One opportunity for improvement would be to strengthen communication and knowledge sharing within the team. Providing more context about his implementations and technical decisions would help team members better understand the solutions being developed.
 
-**CSAR UI and API:** I contributed to the modernization efforts using .NET 10, feature development, automated testing, and improvements to user identification and audit tracking.
+Moving forward, I would encourage Charles to continue sharing his technical expertise while creating more opportunities for knowledge transfer and team collaboration.
 
-**Kubernetes Migration:** I supported application migration, deployment, troubleshooting, and environment validation activities.
 
-**Loss Draft Services:** I contributed to the review of MSP Notes processing, requirements analysis, and validation of business acceptance criteria.
+Although I have had limited opportunities to work directly with Luis, I appreciate his positive attitude and constructive contributions to team discussions.
 
-Throughout these initiatives, I demonstrated Our Shared Purpose Behaviors by collaborating with colleagues, evaluating alternative technical solutions, clarifying requirements, and incorporating feedback into my work.
+I particularly value his presentations and initiatives focused on team improvements. One of his strengths is his ability to move beyond proposing ideas and make progress toward turning them into actionable initiatives.
 
-Moving forward, I aim to continue strengthening my technical expertise, expanding automated test coverage, and contributing to reliable, maintainable solutions that support business needs.
+Given our limited direct collaboration, I have not identified a specific area for improvement. Moving forward, I would encourage Luis to continue developing these initiatives and sharing their progress with the team to promote collaboration and continuous improvement.
