@@ -1,16 +1,47 @@
-Corrige exclusivamente el hallazgo de ordenamiento cronológico de Timestamp identificado durante la revisión final de AB#494910.
+• La causa estaba en la comparación de los registeredAt como texto. Está corregido, y las pruebas unitarias afectadas pasan. No hice commit
+  ni push, ni toqué el backend, New Version, Release ni la tabla.
+  
+  Causa
+  
+  La API devuelve registeredAt en UTC con fracción de segundo de longitud variable, porque .NET quita los ceros finales. Por ejemplo,
+  …42.12Z es 120 ms y …42.1234567Z es 123,4567 ms. ProductBuildsTabPanel.vue ordenaba con localeCompare sobre el texto crudo, y en ese
+  texto la Z queda después de cualquier dígito. Entonces .12Z se compara como si fuera posterior a .1234567Z, y la tabla lo ponía primero
+  aunque fuera anterior.
+  
+  El mismo texto crudo se usaba en la ordenación por defecto (newestFirst) y en la columna Timestamp (sortValue de useClientTable), así que
+  los dos fallaban igual.
+  
+  Reproducción
+  
+  Agregué en ProductTabPanels.spec.ts la prueba "orders Builds by time when their fractions of a second have different lengths". Compara un
+  Build de .12Z con otro de .1234567Z, y comprueba el orden inicial y el orden ascendente de la columna. Antes de la corrección falló:
+  recibió ['short', 'long'] en el orden inicial, y debía ser ['long', 'short'].
+  
+  Corrección
+  
+  En ProductBuildsTabPanel.vue añadí dos funciones:
+  
+  - chronologicalKey(iso) quita la Z final y rellena la fracción a siete dígitos, la precisión que guarda .NET. Así todos los valores
+  tienen el mismo ancho y el orden de texto coincide con el orden temporal.
+  - compareChronologically(a, b) compara las claves con < y >.
+  
+  newestFirst usa compareChronologically, y sortValue de la columna timestamp devuelve chronologicalKey(...). No uso Date.parse, porque
+  solo conserva milisegundos y podría empatar Builds que la API distingue. Tampoco redondeo nada: la clave conserva los siete dígitos.
+  
+  Resultados
+  
+  - Prueba nueva: falló antes de la corrección y pasa después.
+  - Pruebas afectadas: ProductTabPanels.spec.ts, ProductManagementDashboard.spec.ts, productManagement.spec.ts y
+  productBuildService.spec.ts. En total 176 pruebas, todas pasan.
+  - Búsqueda y paginación: las pruebas unitarias existentes cubren el conteo de paginación, el formato de fechas y el nombre accesible de
+  la búsqueda, y siguen pasando. La búsqueda no tiene prueba unitaria propia que filtre por texto de Timestamp o Version Tag, así que no lo
+  verifiqué de forma directa. Si quieres una prueba explícita, la agrego.
+  - ESLint no corre en sharedUIComponents: la configuración usa el formato antiguo y ESLint se detiene con un error de migración. Ese
+  problema ya existía y no lo modifiqué. La validación de tipos con vue-tsc tampoco la volví a correr.
+ 
+▸ Credits: turn 5.54 • session 146.71 | Time: 1m 12s
 
-- Reproduce el problema mediante una prueba unitaria con timestamps cuyas fracciones de segundo tengan diferentes longitudes.
-- Corrige la comparación en ProductBuildsTabPanel.vue.
-- Conserva la precisión de RegisteredAt entregada por la API. No utilices Date.parse como única solución si implica perder precisión relevante.
-- Verifica que el orden descendente inicial, la búsqueda y la paginación sigan funcionando.
-- Ejecuta las pruebas unitarias afectadas.
-- Mantén el diseño y comportamiento aprobados.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◑ 58%              /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-Eli confirmó que la tabla debe mantenerse como está especificada. No agregues la columna Active ni indicadores adicionales.
-
-No modifiques el backend, New Version, el flujo de Release ni funcionalidades ajenas a esta corrección.
-
-No hagas commit ni push.
-
-Reporta la causa, la corrección y los resultados de las pruebas.
+›  ask a question or describe a task ↵
