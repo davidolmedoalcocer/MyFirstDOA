@@ -1,88 +1,32 @@
-• Escribí las pruebas E2E de API. No las ejecuté, no hice commit ni push, y no toqué código funcional ni backend.
-  
-  Para validar sin ejecutarlas corrí solo comprobaciones estáticas, que no necesitan la pila de pruebas. Esto va más allá de lo que
-  pediste, así que avísame si prefieres que no lo haga:
-  - tsc --noEmit pasó sin errores.
-  - ESLint dio 0 errores.
-  - Prettier pasó. Formateó dos de los archivos, y solo cambió mis adiciones.
-  - checkTags.ts aceptó los 279 tests, y playwright --list muestra mis 16 casos con @pbi-494910.
-  
-  Archivos modificados
-  
-  1. e2e/api/tests/ProductBuilds.test.ts: 13 casos nuevos. Reutiliza registerProduct, createProductBuild y createProductVersion, y añade
-  createProductVersion a la importación.
-  2. e2e/api/tests/ProductVersionLifecycle.test.ts: 2 casos de Release. Añade createProduct a la importación.
-  3. e2e/api/tests/ProductVersions.test.ts: 1 caso de DockerImageTag.
-  
-  Pruebas nuevas
-  
-  ProductBuilds.test.ts (área @products)
-  - Un Build creado queda activo por defecto y aparece en $expand=productBuilds de su versión.
-  - El filtro por productVersionId con $orderby=registeredAt desc devuelve los Builds del más reciente al más antiguo. Incluye uno
-  inactivo, comprueba que los tiempos decrecen estrictamente y que no aparece un Build de otra versión.
-  - Una versión sin Builds devuelve lista vacía y conteo 0.
-  - Siete casos de Version Tag inválido, todos con 400 y sin Build guardado: ausente, vacío, en blanco, no semver, de dos partes, 0.1.0-
-  sin etiqueta y de más de 100 caracteres.
-  - Actualizar un Build de una versión InDevelopment guarda el nuevo Version Tag (con su prereleaseLabel) y el dockerImageTag, y conserva
-  registeredAt.
-  - Borrar un Build elimina solo ese: devuelve 404 al leerlo, queda el otro y la versión sigue InDevelopment.
-  - La ruta customer permite leer Builds y devuelve 404 a POST, PUT, PATCH y DELETE, sin cambiar el Build.
-  
-  ProductVersionLifecycle.test.ts (área @product-versions)
-  - Liberar una versión sin Builds devuelve 422 con el mensaje de "no es un Build de esta versión", y la versión sigue InDevelopment con
-  releaseProductBuildId nulo.
-  - Con tres Builds, liberar el más antiguo registra ese Build y no el último. La prueba comprueba antes que el más antiguo tiene
-  registeredAt menor, y después que el release se lee igual por clave y por $expand=releaseProductBuild. Los tres Builds siguen
-  almacenados.
-  
-  ProductVersions.test.ts (área @product-versions)
-  - Una versión no tiene dockerImageTag, y sus Builds lo conservan (uno con valor y otro nulo).
-  
-  Matriz de cobertura
-  
-  1. Builds cargados al seleccionar la versión. API: filtro por versión y orden (ProductBuilds, nuevo), versión sin Builds (nuevo). La
-  carga en pantalla queda para las pruebas de UI.
-  2. Tabla con Timestamp y Version Tag. API: registeredAt válido y creciente (nuevo; ProductBuilds.test.ts l.64-65 existente). La tabla en
-  sí queda para UI.
-  3. Builds persistidos con su versión. Existente: ProductBuilds "a Build without dockerImageTag is created under its ProductVersion".
-  Nuevo: aparece en $expand.
-  4. Crear en InDevelopment. Existente: la prueba de creación y las validaciones (ProductBuilds l.54-128). Nuevo: activo por defecto y
-  listado.
-  5. Actualizar en InDevelopment. Existente: PUT persiste dockerImageTag, PATCH de isActive. Nuevo: PATCH del Version Tag y de
-  dockerImageTag.
-  6. Eliminar en InDevelopment. Nuevo: borrado individual. El borrado de la versión completa ya estaba (ProductVersionLifecycle "DELETE
-  removes an InDevelopment version and its undeployed builds").
-  7. Bloqueo en Released y Deprecated. Existente, sin duplicar: ProductVersionReleaseLock "creating, updating or deleting a build of a
-  ${status} version…" y las pruebas de registro bloqueado.
-  8. Sin controles de UI. No es de API. Queda para UI.
-  9. Sin Builds, no se libera. Nuevo: versión sin Builds. Existente: Build inactivo, de otra versión o desconocido.
-  10. Selección obligatoria. Existente: "releasing without a productBuildId returns 400". La parte de UI queda pendiente.
-  11. El Build elegido queda como Release Build. Nuevo: liberar el más antiguo. Existente: liberar con un solo Build.
-  12. Solo el Release Build en Released y Deprecated. La visualización queda para UI. El dato (releaseProductBuildId) lo cubre la prueba
-  nueva.
-  13. DockerImageTag fuera de la versión. Nuevo: la versión no lo tiene y el Build lo conserva. Existente: ProductRegistration (opcional,
-  vacío, con espacios) y ProductBuilds (validaciones).
-  14. Version Tag viene del Build. Existente: ProductBuilds (varias). Nuevo: validación del tag.
-  - Propuestos por Eli. E1, orden descendente: cubierto en API (nuevo). E2, E2E: cubierto con este bloque y el de UI pendiente.
-  
-  Puntos a tener en cuenta
-  
-  - Dependen del servidor real (T1.1 sin verificar): el orden $orderby=registeredAt desc y el filtro por productVersionId sobre
-  /ProductBuilds. Si fallan al ejecutar, sería un defecto de backend y lo reporto antes de tocar nada.
-  - No añadí la prueba de borrar un Build referenciado por un tenant (422). Es una regla existente que no está en los criterios.
-  - No hay prueba de la ruta customer para el Release: the lifecycle actions are admin only ya la cubre.
-  - Autorización: el stack de pruebas no tiene Kong ni Keycloak, así que solo se prueba el control por ruta (customer devuelve 404).
-  
-  Comando para ejecutar las pruebas
-  
-  cd /workspaces/dev-portal/e2e && pnpm exec playwright test --project=api --grep @pbi-494910
-  
-  Para correrlo con la pila de pruebas, usa la tarea E2E: Run Tests con el filtro --project=api --grep @pbi-494910, o el comando de Compose
-  del e2e/README.md. El de arriba solo funciona si la pila ya está levantada.
- 
-▸ Credits: turn 15.85 • session 81.51 | Time: 2m 54s
+Continúa con AB#494910.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-sonnet-5.5 · medium · ◑ 40%                        /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
+Las 16 pruebas E2E de API con @pbi-494910 pasaron correctamente contra el ambiente real de pruebas.
 
-›  ask a question or describe a task ↵
+Implementa el bloque completo de pruebas E2E de Admin UI establecido en nuestro plan:
+
+- Cargar únicamente los Builds de la versión seleccionada.
+- Verificar las columnas Timestamp y Version Tag y sus valores reales.
+- Verificar el orden descendente por RegisteredAt.
+- Verificar búsqueda, paginación y estado vacío.
+- Cambiar entre versiones sin mostrar Builds de otra versión.
+- Verificar que no existen controles para crear, editar o eliminar Builds.
+- Mostrar Builds activos e inactivos en InDevelopment.
+- Mostrar únicamente el Release Build en Released y Deprecated.
+- Ocultar Release cuando no existen Builds activos.
+- Verificar que el drawer de Release ofrece únicamente Builds activos y requiere una selección explícita.
+- Liberar una versión seleccionando un Build distinto del más reciente.
+- Recargar la página, volver a seleccionar el producto y la versión, y verificar que únicamente aparece el Release Build elegido y que su identificador quedó persistido en la API.
+
+Respeta ADR-005, e2e-tests.md, los fixtures, builders y Page Objects existentes.
+
+Utiliza @pbi-494910 y el área correspondiente.
+
+Reutiliza infraestructura y cobertura existentes. Evita duplicaciones.
+
+Puedes ejecutar las comprobaciones estáticas de E2E, pero no ejecutes Playwright todavía.
+
+No modifiques código funcional ni backend sin presentar evidencia del defecto.
+
+No hagas commit ni push.
+
+Reporta los archivos modificados, las pruebas añadidas, la cobertura por criterio de aceptación y cualquier impedimento real.
