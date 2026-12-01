@@ -1,1 +1,1 @@
-cd /workspaces/dev-portal/sharedUIComponents && pnpm test
+cd /workspaces/dev-portal && git --no-pager diff HEAD -- sharedUIComponents/src/components/ProductManagementDashboard.vue
