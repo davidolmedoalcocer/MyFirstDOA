@@ -1,62 +1,22 @@
-• Los datos quedaron registrados y verificados contra la API. Creé los datos solo con los endpoints OData del ambiente de desarrollo. No
-  toqué la base de datos, otros productos, código, configuración ni el ambiente E2E.
-  
-  Acceso a la API
-  
-  Desde esta sandbox, localhost:35000 devuelve "connection refused". El contenedor dev-portal-service (puerto 35000 del host) responde en
-  http://172.18.0.5:8080, que es el mismo servicio. Usé esa dirección y el prefijo /admin/OData, el mismo que usa el cliente E2E. El
-  servicio está en modo Development, así que no hace falta cabecera de sesión.
-  
-  El producto PBI 494910 Manual Test tiene Id 9a52b8f4-41a5-4a8c-92c0-df2db2cba518, Name y Namespace pbi-494910-manual-test, y estaba vacío
-  al empezar. Los ids de cada versión y Build están en /tmp/pbi494910-manual-seed.json, y el script en /tmp/pbi494910_seed.py. Ambos están
-  fuera del repositorio.
-  
-  Datos creados
-  
-  ┌─────────┬───────────────┬────────────────────────────┬─────────────────────────┬─────────────────────────────────────────────────┐
-  │ Versión │ Estado        │ Builds (más reciente       │ Release Build           │ Resultado esperado en la interfaz               │
-  │         │               │ primero)                   │                         │                                                 │
-  ├─────────┼───────────────┼────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────┤
-  │ 2.1.0   │ Deprecated    │ 2.1.0-20261101.3-manual,   │ 2.1.0-20261101.2-manual │ Estado "Deprecated". Una sola fila,             │
-  │         │               │ .2-manual, .1-manual       │                         │ 2.1.0-20261101.2-manual. Sin botones de acción  │
-  │         │               │                            │                         │ de versión. Configurations y Secrets sin Add.   │
-  ├─────────┼───────────────┼────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────┤
-  │ 2.0.0   │ Released      │ 2.0.0-20261001.3-manual,   │ 2.0.0-20261001.1-manual │ Estado "Released". Una sola fila,               │
-  │         │               │ .2-manual, .1-manual       │                         │ 2.0.0-20261001.1-manual, que es la más antigua. │
-  │         │               │                            │                         │ Botón Deprecate visible, Release oculto.        │
-  ├─────────┼───────────────┼────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────┤
-  │ 1.2.0   │ InDevelopment │ 1.2.0-20261201.2-manual,   │ ninguno                 │ Dos filas. Release oculto, porque no hay Builds │
-  │         │               │ .1-manual (ambos           │                         │ activos. Remove visible.                        │
-  │         │               │ inactivos)                 │                         │                                                 │
-  ├─────────┼───────────────┼────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────┤
-  │ 1.1.0   │ InDevelopment │ 13 Builds, de              │ ninguno                 │ Paginación de 10 y 3 filas. Página 1: .13 a     │
-  │         │               │ 1.1.0-20261101.13-manual a │                         │ .04, con .07 incluido. Release visible. El      │
-  │         │               │ .01-manual. Inactivo:      │                         │ drawer ofrece 12 opciones, sin .07.             │
-  │         │               │ .07-manual                 │                         │                                                 │
-  ├─────────┼───────────────┼────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────┤
-  │ 1.0.0   │ InDevelopment │ ninguno                    │ ninguno                 │ Estado vacío "No builds" / "No builds have been │
-  │         │               │                            │                         │ registered yet.". Release oculto.               │
-  └─────────┴───────────────┴────────────────────────────┴─────────────────────────┴─────────────────────────────────────────────────┘
-  
-  La interfaz abre por defecto la versión más reciente, 2.1.0. Como la tabla no marca los Builds inactivos (la especificación no pide
-  indicador), el .07 de 1.1.0 aparece como una fila normal.
-  
-  Verificación en la API
-  
-  - Todos los estados coinciden: 2.1.0 Deprecated, 2.0.0 Released, 1.2.0 y 1.1.0 InDevelopment, 1.0.0 sin Builds.
-  - Los conteos coinciden: 13 Builds en 1.1.0 con 12 activos, 2 en 1.2.0 ambos inactivos, 3 en 2.0.0 y 3 en 2.1.0.
-  - releaseProductBuildId de 2.0.0 y 2.1.0 coincide con el Build que se eligió en cada caso (el más antiguo en 2.0.0, el del medio en
-  2.1.0).
-  - Los registeredAt aumentan en el orden de creación, así que el orden descendente de la tabla sigue el orden de registro.
-  
-  Pendiente de confirmar en Admin UI
-  
-  - Verificar que la Admin UI en localhost:35001 apunta a este mismo servicio de desarrollo. Desde la sandbox no lo pude comprobar.
-  - Las horas de la columna Timestamp se muestran en la zona horaria del navegador, así que pueden diferir de registeredAt en UTC.
- 
-▸ Credits: turn 7.11 • session 122.72 | Time: 1m 54s
+Realiza la revisión técnica final de AB#494910 antes de preparar el Pull Request.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◑ 54%              /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
+Resultados confirmados:
+- 1206 pruebas unitarias aprobadas.
+- 16 pruebas E2E de API aprobadas.
+- 9 pruebas E2E de Admin UI aprobadas.
+- Pruebas manuales de búsqueda, ordenamiento y paginación aprobadas.
 
-›  ask a question or describe a task ↵
+Revisa el diff completo respecto a develop y verifica:
+
+1. Cumplimiento individual de los 14 criterios de aceptación originales y las reglas de negocio.
+2. Ausencia de cambios innecesarios, regresiones o modificaciones fuera del alcance.
+3. Cumplimiento de las convenciones del repositorio.
+4. Comparación de los 126 errores de vue-tsc contra la versión original, sin alterar ni descartar nuestros cambios.
+5. Documentación requerida por el PBI y ubicación donde debe incorporarse.
+6. Discrepancia del criterio 13 respecto a ADR-004 y el comentario de Eli.
+
+Entrega evidencia concreta, referencias a archivos y líneas, y una matriz de cumplimiento.
+
+Distingue los defectos que impiden entregar de las mejoras opcionales.
+
+No modifiques código, no repitas pruebas ya aprobadas, no hagas commit ni push.
