@@ -1,1 +1,28 @@
-pbi/494910_register-builds-for-product-versions
+Comenzamos la implementación de AB#494910.
+
+La rama de trabajo ya fue creada: pbi/494910_register-builds-for-product-versions.
+
+La validación base de develop mediante pnpm check terminó correctamente: 0 errores, 148 warnings preexistentes y 263 tests registrados.
+
+Decisiones aprobadas:
+- En InDevelopment se consultan todos los Builds.
+- En Released y Deprecated se consulta únicamente el Release Build mediante OData.
+- El botón Release se oculta cuando no existen Builds activos.
+
+Para esta primera tarea, autorizo exclusivamente:
+
+1. Añadir isActive al modelo productBuild.ts, respetando el contrato existente de la API.
+2. Implementar en productBuildService.ts la consulta de Builds por ProductVersionId, con orden descendente por RegisteredAt y paginación completa mediante getAllPages.
+3. Añadir o actualizar las pruebas unitarias correspondientes en productBuildService.spec.ts.
+
+Antes de modificar archivos, verifica que estás en la rama correcta y que el árbol de trabajo está limpio.
+
+Conserva la compatibilidad con los consumidores actuales del servicio.
+
+No modifiques el backend, store, componentes visuales ni otros servicios. No implementes todavía el flujo de Release.
+
+Si encuentras una incompatibilidad que requiera una decisión de diseño, detente y explícala.
+
+Al terminar, informa los archivos modificados, los cambios realizados y el comando exacto para ejecutar las pruebas correspondientes.
+
+No hagas commit, push ni ejecutes pruebas todavía. No delegues a otros agentes.
