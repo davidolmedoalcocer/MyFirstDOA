@@ -1,24 +1,51 @@
-Las 16 pruebas E2E de API y 8 de las 9 pruebas E2E de Admin UI pasaron correctamente.
+• Causa raíz
+  
+  Es un defecto de la prueba, en el Page Object getBuildRows. La aplicación muestra la fila correcta en el estado final.
+  
+  Evidencia
+  
+  - El fallo es un toPass de 5000 ms que agotó su tiempo mientras esperaba el predicado. Las aserciones anteriores de la misma prueba
+  (líneas 135, 138 y 140) pasaron, con paginación de 10 y 2 filas.
+  - En test.trace (la llamada 143 es la búsqueda) la secuencia es: Fill "066c3674.b07", luego Query count sobre tbody tr, luego lectura por
+  índice nth(0), nth(1) y nth(2). El tercer índice existía en el momento del conteo y desapareció antes de su lectura.
+  - La lectura de nth(2).locator('td').first() esperó hasta el final de la prueba (locator.textContent: Test ended). Ese textContent usa el
+  timeout por defecto de acción, 5000 ms, así que una sola lectura consumió todo el presupuesto del toPass.
+  - En el snapshot final del DOM hay una sola fila, 1.0.0-066c3674.b07, con la fecha correcta. El estado correcto llegó, pero la lectura lo
+  pilló en medio de una actualización.
+  - El guard if (!timestamp || !versionTag) continue no protegía nada: un Locator siempre es truthy, aunque no exista el elemento.
+  
+  Dónde está el defecto
+  
+  - El Page Object leía las filas de forma no atómica: contaba y después leía cada celda por separado. Si la tabla cambia entre ambos
+  pasos, la lectura espera un elemento que ya no existe.
+  - La aplicación sí re-renderiza filas durante el filtro: en ese momento el DOM tiene más filas que al final. No he encontrado un defecto
+  visible para el usuario, y el estado final es el correcto. Mi conclusión es que el fallo está en cómo la prueba lee el estado, no en la
+  aplicación.
+  
+  No cambié aserciones, timeouts ni pruebas aprobadas.
+  
+  Corrección realizada
+  
+  En e2e/ui/src/pages/ProductManagementPage.wrapper.ts, getBuildRows ahora lee todas las filas en una sola llamada dentro de la página
+  (evaluateAll sobre tbody tr) y devuelve las que tienen exactamente dos celdas. Así no se puede leer una celda que ya desapareció. Eliminé
+  el guard ineficaz.
+  
+  Este cambio se ejecuta en las 9 pruebas de la tabla de Builds, así que las 8 que ya pasaban también lo usan. Su resultado debe ser el
+  mismo, pero conviene volver a correrlas para confirmarlo.
+  
+  Verificación
+  
+  No verificado por ejecución. Intenté correr la prueba aquí y el navegador no arrancó por una librería del sistema ausente (libnspr4.so,
+  código de salida 127). Es un problema del entorno de esta sesión, no de la prueba. Las comprobaciones estáticas pasan: tsc --noEmit,
+  ESLint y Prettier sobre el archivo modificado.
+  
+  Para confirmar en tu entorno:
+  
+  cd /workspaces/dev-portal/e2e && pnpm exec playwright test --project=admin-ui --grep @pbi-494910
+ 
+▸ Credits: turn 7.86 • session 115.61 | Time: 2m 18s
 
-La única prueba fallida es "the Builds table pages ten at a time, newest first, and searches by Version Tag".
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◑ 52%              /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-Error: Timeout 5000ms exceeded while waiting on the predicate.
-
-ProductVersionBuilds.test.ts:48:6
-ProductVersionBuilds.test.ts:143:13
-
-Investiga exclusivamente esta prueba.
-
-Revisa la instrucción de la línea 143, los Page Objects involucrados y los artefactos disponibles en e2e/playwright-report.
-
-Determina con evidencia si el problema está en la prueba o en la aplicación.
-
-Si el defecto está en la prueba, corrígelo sin debilitar las aserciones ni aumentar arbitrariamente el timeout.
-
-Si el defecto está en la aplicación, presenta la evidencia antes de modificar código funcional.
-
-No modifiques las pruebas aprobadas ni investigues funcionalidades ajenas al problema.
-
-No hagas commit ni push.
-
-Reporta la causa raíz, la evidencia y la corrección realizada.
+›  ask a question or describe a task ↵
