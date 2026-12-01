@@ -1,289 +1,34 @@
-• 1. Matriz de trazabilidad
-  
-  Cada criterio aparece con su texto original. Estado: Impl. (implementado en código), Parcial, Falta. Las pruebas existentes se citan por
-  archivo y nombre, sin ejecutar.
-  
-  1. "When a Product Version is selected, all associated Builds are loaded and displayed in the Builds table."
-  - Estado: Parcial. La UI lee un mock (productManagement.ts:186). La API no tiene carga por versión con paginación completa.
-  - Reutilizar: getAllPages (services/odataPaging.ts:19), useClientTable.
-  - Archivos: productBuildService.ts, productManagement.ts, productBuild.ts.
-  - Pruebas existentes: ninguna que liste Builds por versión.
-  - Pruebas nuevas: API, filtro por productVersionId que devuelve todos los Builds de la versión (inactivos incluidos). Admin UI, ver
-  sección 4. Unit, paginación con @odata.nextLink.
-  
-  2. "The Builds table displays:"
-  - 2a. Timestamp. Parcial. La columna existe (ProductBuildsTabPanel.vue:16-17), con valor del mock y formato local
-  (buildTimestamp.ts:27-36).
-    - Pruebas nuevas: Admin UI, el valor mostrado coincide con registeredAt de la API.
-  
-  - 2b. Version Tag. Parcial. La columna existe (ProductBuildsTabPanel.vue:20-21).
-    - Pruebas nuevas: Admin UI, muestra el tag del Build, no el de la versión.
-  
-  3. "Build records are persisted as Product Version data."
-  - Estado: Impl. ProductBuild.ProductVersionId con FK y cascada (ProductBuildConfiguration.cs:12-13, 35-38).
-  - Pruebas existentes: api/tests/ProductBuilds.test.ts, "a Build without dockerImageTag is created under its ProductVersion"
-  (@pbi-509997).
-  - Pruebas nuevas: API, el Build aparece al expandir la versión ($expand=productBuilds).
-  - Nota: el texto es ambiguo (ver D1).
-  
-  4. "The API allows authorized users or systems to create Builds for Product Versions whose status is In Development."
-  - Estado: Impl. ProductBuildService.Create (:163-186), con el bloqueo de versión (:59).
-  - Pruebas existentes: ProductBuilds.test.ts, "a Build without dockerImageTag is created under its ProductVersion" (@pbi-509997).
-  - Pruebas nuevas: API, creación en InDevelopment devuelve 201.
-  - "Authorized": ver sección 6 (autorización).
-  
-  5. "The API allows authorized users or systems to update Builds for Product Versions whose status is In Development."
-  - Estado: Impl. ProductBuildService.Update (:78-112).
-  - Pruebas existentes: ProductBuilds.test.ts, "a PATCH of a Build keeps its helmChartTag" (@pbi-509997), "a PUT of a Build keeps its
-  helmChartTag" (@pbi-509997), y las de mover Builds (@pbi-509997).
-  - Pruebas nuevas: API, PATCH de dockerImageTag y de version en InDevelopment devuelve 204 y persiste el cambio. IsActive=false ya se
-  prueba en ProductVersionLifecycle.test.ts (l.99).
-  
-  6. "The API allows authorized users or systems to remove Builds from Product Versions whose status is In Development."
-  - Estado: Impl. ProductBuildService.Delete (:188-219) y ValidateDelete (:221-230, bloquea si hay referencias).
-  - Pruebas existentes: solo el borrado de la versión en cascada, "DELETE removes an InDevelopment version and its undeployed builds"
-  (ProductVersionLifecycle.test.ts, @pbi-509998). No hay prueba de borrado individual de un Build.
-  - Pruebas nuevas: API, DELETE ProductBuilds(id) en InDevelopment devuelve 204 y el Build ya no aparece. Borrado de un Build usado por un
-  tenant devuelve 422.
-  
-  7. "The API prevents Build creation, modification, or removal when the associated Product Version status is Released or Deprecated."
-  - Estado: Impl. ProductBuildService.cs:59 (crear), :95-97 (modificar), :206 (borrar). Bloquea también Removed, según la decisión
-  existente que se mantiene.
-  - Pruebas existentes: ProductVersionReleaseLock.test.ts, "creating, updating or deleting a build of a ${status} version through
-  ProductBuilds returns 422" (@pbi-509998), para Released, Deprecated y Removed. Registro de Build nuevo: "registering a new build tag of a
-  ${status} version returns 422 and creates no build" (@pbi-509998).
-  - Pruebas nuevas: ninguna obligatoria.
-  
-  8. "The UI does not provide controls to create, edit, or remove Builds."
-  - Estado: Impl. ProductBuildsTabPanel.vue:39-40 (solo lectura), con búsqueda como único control.
-  - Pruebas existentes: ninguna.
-  - Pruebas nuevas: Admin UI, la pestaña Builds no tiene botones de crear, editar ni borrar (aserción negativa sobre el page object).
-  
-  9. "A Product Version cannot be released unless at least one Build exists."
-  - Estado: Impl en backend. Sin Build activo de la versión, Release devuelve 422 (ProductVersionService.cs:212-231). UI: Falta (ver punto
-  10).
-  - Pruebas existentes: ProductVersionLifecycle.test.ts, "releasing with an inactive build, another version's build or an unknown build
-  returns 422 and changes nothing" (@pbi-509998). Sin prueba para una versión sin Builds.
-  - Pruebas nuevas: API, release de versión sin Builds devuelve 422 y la versión sigue InDevelopment. UI, el botón Release de confirmación
-  queda deshabilitado sin Builds activos.
-  
-  10. "During the Product Version release process, the user is required to select one of the available Builds."
-  - Estado: backend Impl (ReleaseProductVersionDto.ProductBuildId es obligatorio). UI Falta: el botón Release no tiene handler
-  (ProductManagementDashboard.vue:132-135).
-  - Pruebas existentes: "releasing without a productBuildId returns 400 and changes nothing" (ProductVersionLifecycle.test.ts,
-  @pbi-509998).
-  - Pruebas nuevas: Admin UI, el diálogo exige elegir un Build activo antes de confirmar. Solapa con AB#494906 (ver D2).
-  
-  11. "When a Product Version is released, the selected Build is recorded as the Release Build."
-  - Estado: backend Impl (ProductVersionRepository.cs:74-100).
-  - Pruebas existentes: "releasing an InDevelopment version with its active build sets Released and the release build"
-  (ProductVersionLifecycle.test.ts, @pbi-509998). Problema: la prueba de dos Builds (l.181) acepta cualquiera de los dos, así que no
-  demuestra que se guarde el elegido.
-  - Pruebas nuevas, obligatorias: API, liberar explícitamente el Build más antiguo de dos y comprobar que releaseProductBuildId es ese
-  Build. UI, liberar el Build antiguo y ver que la versión muestra ese Build.
-  
-  12. "When a Product Version is in the Released or Deprecated status, only the Release Build is displayed in the Builds table."
-  - Estado: Falta en UI. Ningún código filtra por estado.
-  - Pruebas existentes: ninguna.
-  - Pruebas nuevas: Admin UI, InDevelopment muestra todos los Builds, Released y Deprecated muestran solo el Release Build.
-  
-  13. "The Docker Image Tag field is removed from the Product Version data structure and is no longer used by the system."
-  - Estado: conflicto. DockerImageTag no está en ProductVersion (cumple la primera parte), pero el manifiesto lo usa
-  (DeploymentRequestManifestService.cs:109, 197-200). Eli pide conservarlo en el Build (ver D1).
-  - Pruebas existentes: ProductRegistration.test.ts l.111, l.124, l.134, l.158, l.173; ProductBuilds.test.ts l.54, l.115.
-  - Pruebas nuevas: API, la respuesta de ProductVersions no contiene dockerImageTag. Esto cubre la primera parte.
-  
-  14. "Version Tag information is sourced from the Build associated with the Product Version."
-  - Estado: Impl. ProductBuild.Version (ProductBuild.cs:17), build.version en la UI, y el manifiesto usa tpv.ProductBuild.Version.
-  - Pruebas existentes: ProductBuilds.test.ts (varias); unit DeploymentRequestManifestServiceTests.cs (no revisada).
-  - Pruebas nuevas: Admin UI, la columna Version Tag coincide con el tag del Build de la API.
-  
-  Criterios propuestos por Eli (no están en la lista original)
-  
-  E1. Orden por defecto, más reciente primero. Estado: Falta. useClientTable.ts:19 arranca sin columna, y el mock es ascendente.
-  - Pruebas nuevas: Admin UI, el primer Build es el de registeredAt más reciente. API, $orderby=registeredAt desc devuelve ese orden.
-  
-  E2. E2E de este comportamiento en el mismo PR o en uno posterior bajo este PBI. Depende de AB#511336 (ver D5).
-  
-  Requisitos de la descripción sin criterio propio
-  
-  - Version Tag obligatorio. Estado: Impl. AddProductBuildDtoValidator.cs:39-42 (NotEmpty). Pruebas: falta. Nueva: API, version ausente o
-  vacío devuelve 400.
-  - Timestamp (RegisteredAt) obligatorio. Estado: Impl. ProductBuildConfiguration.cs:25-27. Pruebas existentes: ProductBuilds.test.ts
-  l.64-65. Nueva: ninguna obligatoria.
-  - Re-registro sin cambios. No se modifica. Pruebas existentes: ProductRegistration.test.ts, "re-running the same registration answers
-  200…" (@pbi-509997), y ProductVersionReleaseLock.test.ts l.253 y l.284.
-  
-  2. Plan de implementación
-  
-  Ninguna tarea empieza sin tu autorización. Las dependencias aparecen en cada tarea.
-  
-  Fase 0. Bloqueos y verificaciones (sin código)
-  - T0.1. Confirmar con Eli la redacción del criterio 13 y de los criterios propuestos E1 y E2. Bloquea la redacción final, no el código.
-  - T0.2. Verificar la autorización existente en modo lectura: rutas de Kong en k8s/ y configuración del gateway. Hoy solo hay control por
-  segmento de ruta (RoutePrefixFilter.cs) y ninguna política [Authorize] en src/. Bloquea cualquier cambio de seguridad (ver sección 6).
-  - T0.3. Verificar si docker-compose-testing.yml ya incluye el Admin UI (e2e/README.md lo documenta en el puerto 8083). Bloquea solo las
-  pruebas Admin UI si falta.
-  - T0.4. Acordar con AB#494906 quién implementa el flujo de Release en la UI (criterios 10 y 11, y la parte de UI del 12). Bloquea solo la
-  Fase 4.
-  - T0.5. Ejecutar pnpm check en develop para saber si ya falla. Obligatorio antes del PR.
-  - T0.6. Revisar la imagen "Admin - Product Management - Build added". Bloquea solo el ajuste final de la tabla.
-  
-  Fase 1. Backend (mayormente sin cambios)
-  - T1.1. Verificar que $orderby=registeredAt desc funciona sobre /ProductBuilds. Si falla, habilitarlo. Requisito de E1 en la API.
-  - T1.2. Verificar que $filter=productVersionId eq {id} funciona sobre /ProductBuilds. Requisito de criterio 1.
-  - T1.3. Mantener DockerImageTag en ProductBuild. No tocar la lógica del manifiesto.
-  - T1.4. No cambiar el re-registro ni el bloqueo de Removed.
-  - T1.5. Sin cambios de autorización hasta cerrar T0.2.
-  
-  Fase 2. Datos en la UI (depende de Fase 1)
-  - T2.1. models/productBuild.ts: añadir isActive.
-  - T2.2. services/productBuildService.ts: getBuildsOfVersion(versionId) con filtro, orden registeredAt desc y getAllPages. Criterio 1.
-  - T2.3. stores/productManagement.ts: reemplazar mockBuilds (l.186) por la carga real. Añadir estados buildsLoading y buildsError.
-  Criterio 1 y estados de la sección 3.
-  - T2.4. Protección contra respuestas tardías: mismo patrón de request que fetchVersions y fetchConfigurations
-  (productManagement.ts:169-211). Si el usuario cambia de versión, la respuesta anterior no reemplaza la tabla. Recomendación técnica con
-  prueba obligatoria.
-  - T2.5. Vista por estado: InDevelopment muestra todos los Builds. Released y Deprecated muestran solo el Release Build. Criterio 12.
-  - T2.6. Retirar mockBuilds y las fixtures de Builds si ya no tienen uso. Verificar antes qué otros specs los importan.
-  
-  Fase 3. Tabla (depende de Fase 2)
-  - T3.1. ProductBuildsTabPanel.vue: orden inicial timestamp desc con useClientTable (E1).
-  - T3.2. Estados vacío, carga y error (recomendación técnica, con prueba).
-  - T3.3. Confirmar que no hay controles de crear, editar ni borrar (criterio 8).
-  - T3.4. Zona horaria del Timestamp (ver D3).
-  
-  Fase 4. Release en la UI (depende de T0.4 y Fase 2)
-  - T4.1. services/productVersionService.ts: releaseProductVersion(id, productBuildId), POST a ProductVersions({key})/Release.
-  - T4.2. productManagement.ts: acción releaseVersion. Muestra el 422 con utils.odataErrorMessage.
-  - T4.3. ProductManagementDashboard.vue: el botón Release (l.132-135) abre un diálogo con los Builds activos. Confirmación con
-  ConfirmationDialog. Sin Builds activos, el botón queda deshabilitado (criterio 9). Sin selección, no se confirma (criterio 10).
-  - T4.4. Tras liberar, recargar la versión y mostrar el Release Build (criterios 11 y 12).
-  
-  Fase 5. Pruebas (sección 3)
-  
-  Fase 6. Documentación (sección 5)
-  
-  Dependencias: T0.1 antes de cerrar la redacción del criterio 13. Fase 1 antes de Fase 2. Fase 2 antes de Fase 3 y Fase 4. T0.4 antes de
-  Fase 4. T0.3 antes de las pruebas Admin UI.
-  
-  3. Plan de pruebas
-  
-  Convenciones de ADR-005: etiqueta @pbi-494910, un área por describe, sin ID en el título, sin waitForTimeout, expectDisabled para estados
-  habilitados, test desde los fixtures.
-  
-  E2E de API (archivos existentes, ya cubren el mismo describe):
-  - api/tests/ProductBuilds.test.ts:
-    - borrado individual de un Build en InDevelopment (criterio 6);
-    - borrado de un Build con referencia de tenant devuelve 422 (criterio 6);
-    - Version Tag ausente o vacío devuelve 400 (requisito de descripción);
-    - filtro por productVersionId devuelve todos los Builds, inactivos incluidos (criterio 1);
-    - orden registeredAt desc (E1).
-  
-  - api/tests/ProductVersionLifecycle.test.ts:
-    - release sin Builds devuelve 422 y la versión sigue InDevelopment (criterio 9);
-    - release explícito del Build más antiguo de dos, y el registrado es ese (criterio 11). Recomendación: endurecer la aserción de l.181
-  para que no acepte cualquiera de los dos.
-  
-  - api/tests/ProductVersions.test.ts:
-    - la respuesta de ProductVersions no incluye dockerImageTag (criterio 13).
-  
-  E2E de Admin UI (nuevo ui/tests/adminUi/ProductVersionBuilds.test.ts, área @product-versions, a partir de
-  ui/tests/tenantUi/Starter.test.ts):
-  - la tabla lista todos los Builds de la versión con Timestamp y Version Tag (criterios 1, 2a, 2b);
-  - orden más reciente primero por defecto (E1);
-  - paginación con más de 10 Builds (criterio 1);
-  - estado vacío para una versión sin Builds;
-  - al cambiar de versión solo aparecen los Builds de la nueva versión;
-  - sin controles de crear, editar ni borrar (criterio 8);
-  - InDevelopment muestra todos los Builds; Released y Deprecated muestran solo el Release Build (criterio 12);
-  - release sin Builds: botón deshabilitado (criterio 9);
-  - release exige seleccionar un Build (criterio 10);
-  - release del Build antiguo: la versión queda Released y muestra ese Build (criterio 11).
-  
-  Datos: ApiHelpers.createProductVersion (ui/src/utils/ApiHelpers.ts:276), addProductBuild (l.319), releaseProductVersion (l.331),
-  registerProductBuild (l.182). Page object: añadir localizadores de la pestaña Builds y del diálogo de release a
-  ProductManagementPage.wrapper.ts.
-  
-  Unit (sharedUIComponents, Vitest):
-  - src/components/__tests__/ProductBuildsTabPanel.spec.ts (nuevo): orden por defecto, búsqueda, vacío, carga, error, paginación.
-  - src/stores/__tests__/productManagement.spec.ts (actualizar): carga real, paginación completa, guarda contra respuestas tardías (la
-  respuesta de la versión A llega después de la B y no la reemplaza), filtro Released.
-  - src/services/__tests__/productBuildService.spec.ts (actualizar): filtro, orden y getAllPages con @odata.nextLink.
-  - src/helpers/__tests__/buildTimestamp.spec.ts (actualizar si cambia la zona horaria).
-  - Backend: devPortalService/test/Domain.Services.Test/ProductBuildServiceTests.cs, borrado con referencias. El comando de pruebas del
-  servicio no está documentado en devPortalService/readme; confirmarlo antes de ejecutar.
-  
-  Validación manual: después de E2E, en http://localhost:35001/: revisar la pestaña Builds, la zona horaria y el flujo de release con un
-  Build antiguo.
-  
-  4. Clasificación
-  
-  Obligatorios
-  - Criterios 1 a 14 con sus pruebas, según el texto original.
-  - Version Tag obligatorio (test de validación).
-  - Eliminación individual de un Build (criterio 6).
-  - Selección de un Build no reciente para comprobar que se persiste el Release Build (criterio 11).
-  - Paginación OData completa (criterio 1).
-  - Documentación requerida (sección 5).
-  
-  Recomendaciones técnicas
-  - Protección contra respuestas tardías (T2.4).
-  - Estados de carga, error y lista vacía (T3.2).
-  - Endurecer la aserción de ProductVersionLifecycle.test.ts l.181.
-  - Mostrar un indicador de Build inactivo. El criterio 1 pide mostrar todos los Builds, pero no dice cómo señalar los inactivos.
-  - Prueba unitaria de paginación con más de 100 filas, en lugar de crear 101 Builds en E2E.
-  
-  Bloqueos reales
-  - Criterio 13: el texto original ("no longer used by the system") contradice el comentario de Eli. Bloquea el cierre del criterio, no el
-  código del Build.
-  - "Authorized": sin definición no se puede verificar el criterio 4, 5 y 6. Bloquea cualquier cambio de seguridad.
-  - Flujo de Release en la UI: solapa con AB#494906. Bloquea la Fase 4.
-  - AB#511336: bloquea solo las pruebas Admin UI si falta el Admin UI en el stack de pruebas.
-  - Documentación requerida: falta el destino. Bloquea el cierre del PBI, no el código.
-  
-  Nota: el bloqueo por Removed no existe. Se mantiene el comportamiento actual.
-  
-  5. Documentación
-  
-  Requerida (Doc Required):
-  - Destino de la documentación del PBI. El manual público de Dev Portal está fuera del repositorio (docs.pd.infios.com/dev-portal, según
-  README.md). Pendiente: quién es el responsable de publicarla.
-  - devPortalService: las descripciones de Swagger en ProductBuildDocs.cs ya existen. Actualizarlas solo si cambia un comportamiento
-  documentado.
-  
-  Sin cambios salvo necesidad demostrada:
-  - docs/adrs/adr-004-product-version-and-build-model.md: no tocar.
-  - e2e/README.md y e2e/ui/README.md: solo si aparece una convención nueva, como el helper de borrado de Build.
-  - adminUi/README.md: es la plantilla de Vite y no contiene nada de producto. No tocar.
-  
-  6. Autorización (verificación previa)
-  
-  Evidencia actual:
-  - No hay [Authorize] ni políticas de autorización en devPortalService/src/ salvo la política CORS de Program.cs:78.
-  - El control de acceso es el segmento de ruta. RoutePrefixFilter.cs responde 404 a las escrituras que llegan por customer.
-  
-  Lo que falta verificar (T0.2): la configuración de Kong en k8s/. Si el gateway no restringe las escrituras, la brecha es real y se
-  propone a Eli antes de tocar el código.
-  
-  7. Decisiones pendientes
-  
-  Solo las que tienen evidencia que las justifica.
-  
-  - D1. Criterio 13. Eli pide conservar DockerImageTag en el Build, y el criterio original dice lo contrario. Hay que cambiar el texto del
-  criterio.
-  - D2. Reparto con AB#494906 para la UI de Release (T0.4).
-  - D3. Zona horaria del Timestamp. buildTimestamp.ts:27-36 muestra la hora local del navegador. El servidor guarda UTC
-  (ProductBuildService.cs:172). Recomiendo mostrar la hora local con la zona en el encabezado o usar UTC de forma explícita. Es elección de
-  diseño.
-  - D4. Definición de "authorized" (sección 6).
-  - D5. Estado de AB#511336 (T0.3).
-  
-  No hay cambios de código ni de archivos. Espero autorización para comenzar, en orden: primero T0.1 a T0.6.
- 
-▸ Credits: turn 2.01 • session 16.05 | Time: 1m 21s
+Actúa como revisor técnico senior del plan de implementación de AB#494910 — Register Builds for Product Versions.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◑ 27%                                                      /workspaces/dev-portal · (develop)
+Aprovecha todo el contexto de esta sesión, incluyendo los 14 criterios originales, las aclaraciones de Eli, ADR-004, ADR-005, los README y las investigaciones realizadas anteriormente.
 
-›  ask a question or describe a task ↵
+No repitas la investigación completa. Consulta únicamente el código necesario para verificar los siguientes puntos.
+
+Hemos identificado estas observaciones sobre el último plan:
+
+1. No modifiques la prueba de releases concurrentes para exigir que gane un Build específico. Verifica su propósito. Para nuestro PBI, utiliza una prueba independiente que seleccione deliberadamente el Build más antiguo.
+2. La matriz contempla pruebas de actualización y persistencia de Builds, pero el plan final de pruebas las omite. Corrige esa inconsistencia.
+3. Revisa la disponibilidad del botón Release según los requisitos y las referencias de AB#494906. Distingue entre ocultar y deshabilitar.
+4. La prueba de selección del Release Build debe incluir recargar la página y verificar que sigue mostrando únicamente el Build seleccionado.
+5. Verifica el mecanismo de autorización existente antes de proponer cambios de seguridad. La ausencia de [Authorize] no demuestra por sí sola una brecha.
+6. Conserva el formato existente del Timestamp salvo que exista evidencia de un incumplimiento.
+7. No modifiques DockerImageTag en ProductBuild. Identifica expresamente la discrepancia del criterio 13 con el comentario de Eli como una corrección documental pendiente.
+8. Mantén el comportamiento existente de Removed y del re-registro de Builds.
+9. No excluyas criterios por el solapamiento con AB#494906. Identifica cualquier dependencia real, diferenciándola de un riesgo potencial.
+10. Verifica que el stack de pruebas E2E incluye Admin UI.
+11. Identifica el destino de la documentación requerida, utilizando evidencia del repositorio.
+12. Verifica que cada criterio tenga una implementación y una estrategia de prueba correspondiente.
+
+Entrega únicamente:
+
+- Correcciones necesarias al plan anterior.
+- Matriz de trazabilidad definitiva de los 14 criterios.
+- Secuencia concreta de implementación.
+- Archivos que se modificarían y justificación.
+- Pruebas existentes que reutilizaremos y pruebas nuevas.
+- Bloqueos reales, si existen, con evidencia.
+- Recomendación sobre qué tareas pueden delegarse a Haiku y cuáles requieren Sonnet.
+
+No inventes requisitos, no modifiques archivos, no crees ramas, no ejecutes pruebas ni delegues tareas a otros agentes.
+
+Responde en español y espera mi autorización.
