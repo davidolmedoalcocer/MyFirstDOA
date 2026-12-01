@@ -1,34 +1,311 @@
-Actúa como revisor técnico senior del plan de implementación de AB#494910 — Register Builds for Product Versions.
+• Verifiqué solo los puntos que dependían de código. No modifiqué archivos ni ejecuté pruebas. "Existente" significa que el archivo existe,
+  no que pase.
+  
+  1. Correcciones al plan anterior
+  
+  1. Prueba de releases concurrentes: retiro mi recomendación.
+    - ProductVersionLifecycle.test.ts l.162-190 comprueba que exactamente una de dos liberaciones simultáneas devuelve 200 y la otra 422.
+    - Acepta cualquiera de los dos ganadores a propósito (expect([a, b]).toContain(winner)), porque la carrera no es determinista. Exigir
+  un ganador la volvería inestable.
+    - No se toca. El criterio 11 se cubre con una prueba independiente que libera el Build más antiguo.
+  
+  2. Pruebas de actualización y persistencia. Estaban en la matriz y faltaban en el plan de pruebas. Se incorporan como A4, A5 y A6
+  (sección 5).
+  3. Botón Release: ocultar por estado y deshabilitar por falta de datos son dos reglas distintas.
+    - Ocultar por estado es la convención actual y ya tiene pruebas unitarias. ProductManagementDashboard.vue:132-141 muestra Release y
+  Remove solo en InDevelopment, y Deprecate solo en Released. ProductManagementDashboard.spec.ts l.202-204, 297 y 514-532 lo verifican. Se
+  conserva.
+    - Sin Builds activos, mi recomendación es deshabilitarlo, no ocultarlo. Esto es una recomendación técnica, no un requisito. Ningún
+  criterio exige cómo se presenta; el criterio 9 solo dice que no se puede liberar.
+      - Ocultarlo rompería la prueba de l.514-521, que espera que Release exista en InDevelopment.
+      - Deshabilitar sigue la convención de la pantalla para "faltan datos": :disabled="versions.length === 0" en l.90 y
+  :disabled="!selectedProduct" en l.82.
+      - El servidor sigue devolviendo 422 como respaldo (ProductVersionService.cs:23-28).
+  
+    - No encontré el texto de AB#494906 en el repositorio, así que no puedo confirmar qué dice sobre esto (ver sección 6, C1).
+  
+  4. Prueba de selección del Release Build. Debe recargar la página, y la pantalla no conserva la selección al recargar
+  (ProductManagementDashboard.vue:204-207: "Nothing is selected on load"). La prueba tiene que volver a elegir producto y versión antes de
+  comprobar la tabla.
+  5. Autorización: retiro la idea de "brecha potencial". La evidencia está en el punto 5.1.
+  6. Timestamp: elimino D3. El formato 9/1/2026 10:15:00 está fijado a propósito para coincidir con los mockups, con prueba en
+  buildTimestamp.spec.ts:7. No hay evidencia de incumplimiento, así que no se cambia.
+    - Las pruebas E2E no pueden comparar el texto literal, porque depende de la zona horaria del navegador. Deben verificar el patrón del
+  texto (^\d{1,2}/\d{1,2}/\d{4} \d{2}:\d{2}:\d{2}$) y el orden con los registeredAt de la API.
+  
+  7. No añadir indicador de Build inactivo. El criterio 2 define solo dos columnas (Timestamp y Version Tag). Retiro esa recomendación.
+  8. AB#511336 no bloquea. Evidencia en 5.2.
+  9. Se eliminan T0.2 y T0.3 del plan. Ya están resueltas con esta lectura.
+  
+  5.1 Autorización, evidencia
+  
+  - k8s/dev-portal-service-admin-kong-ingress.yaml:11 aplica a /devportal/service/admin los plugins kong-publicapi-auth-platform y
+  kong-plugin-authorization-admin-portal.
+  - Ese plugin (k8s/dev-portal-auth-plugin-admin-portal.yaml) consulta el servicio de seguridad de la plataforma
+  (.../CustomPermissions/PermissionStatesByTags) y el de sesión, con applicationId: Infios Admin Portal.
+  - La ruta customer tiene su propio plugin (dev-portal-auth-plugin-customer-portal.yaml). La lista de plugins de ese ingress me salió
+  truncada, así que no la leí completa.
+  - En el servicio, RoutePrefixFilter y [ODataRoutePrefix("customer", Methods = {"GET"})] (ProductBuildsController.cs:13) limitan customer
+  a lectura.
+  - Conclusión: la autorización por usuario o sistema vive en el gateway. No hay una brecha demostrada y no propongo cambios de seguridad.
+  - Lo que el repo no permite verificar: qué permisos exige el plugin por método HTTP. Eso está en la configuración de la plataforma.
+  - Limitación de E2E: el stack de pruebas no tiene Kong ni Keycloak (e2e/README.md). Solo se puede probar a nivel de ruta.
+  
+  5.2 Stack de pruebas con Admin UI
+  
+  - Existe el servicio dev-portal-admin-ui en docker-compose-testing.yml:110-131, puerto 8083.
+  - Existe el proyecto admin-ui en e2e/playwright.config.ts:51-54.
+  - El CI lo ejecuta en .github/workflows/ci.yml:432-434.
+  - Ya hay pruebas de Admin UI (ProductManagement.test.ts, ProductVersionConfigurations.test.ts).
+  - No sé si el PBI AB#511336 está formalmente cerrado. Para este plan no es un bloqueo.
+  
+  2. Matriz de trazabilidad definitiva (14 criterios)
+  
+  Notación: Impl. es el estado actual en el código. "Falta" indica trabajo nuevo. Los códigos A y U remiten a la sección 5.
+  
+  1. "When a Product Version is selected, all associated Builds are loaded and displayed in the Builds table."
+    - Impl.: Parcial. La UI lee mockBuilds (productManagement.ts:186).
+    - Reutiliza: getAllPages, useClientTable, el patrón de petición de fetchVersions.
+    - Pruebas existentes: ninguna del listado por versión.
+    - Pruebas nuevas: A6, U1, U3, U4, U5, U8, unitarias de store y servicio.
+  
+  2. "The Builds table displays: Timestamp, Version Tag."
+    - Impl.: Parcial. Las columnas existen (ProductBuildsTabPanel.vue:16-23) con datos mock.
+    - Existentes: buildTimestamp.spec.ts:7.
+    - Nuevas: U1, U2, unitaria del panel.
+  
+  3. "Build records are persisted as Product Version data."
+    - Impl.: Sí. ProductBuild.ProductVersionId con FK (ProductBuildConfiguration.cs:12-13, 35-38).
+    - Existentes: ProductBuilds.test.ts "a Build without dockerImageTag is created under its ProductVersion".
+    - Nuevas: A4 (el Build se lee por clave y por $expand).
+    - La frase es ambigua. Propongo leerla como "el Build se guarda con referencia a su versión", tal como lo describe ADR-004 Decisión 2.
+  
+  4. "The API allows authorized users or systems to create Builds for Product Versions whose status is In Development."
+    - Impl.: Sí (ProductBuildService.cs:163-186). Autorización por gateway (5.1).
+    - Existentes: ProductBuilds.test.ts l.54 (creación) y l.71, l.85, l.99, l.105 (validaciones).
+    - Nuevas: A4, A7.
+  
+  5. "The API allows authorized users or systems to update Builds for Product Versions whose status is In Development."
+    - Impl.: Sí (ProductBuildService.cs:78-112).
+    - Existentes: ProductBuilds.test.ts l.158 (mover con tag válido, 204), l.180 y l.197 (PATCH y PUT conservan helmChartTag);
+  ProductVersionLifecycle.test.ts l.99 (isActive: false).
+    - Nuevas: A5 (leer el valor nuevo después de actualizar). Primero hay que revisar l.180-213 para no duplicar.
+  
+  6. "The API allows authorized users or systems to remove Builds from Product Versions whose status is In Development."
+    - Impl.: Sí (ProductBuildService.cs:188-219).
+    - Existentes: solo borrado en cascada (ProductVersionLifecycle.test.ts l.407). No hay borrado individual.
+    - Nuevas: A1.
+  
+  7. "The API prevents Build creation, modification, or removal when the associated Product Version status is Released or Deprecated."
+    - Impl.: Sí (ProductBuildService.cs:59, 95-97, 206). Incluye Removed, y se conserva.
+    - Existentes: ProductVersionReleaseLock.test.ts l.185 ("creating, updating or deleting a build of a ${status} version…"), l.239, l.253,
+  l.284.
+    - Nuevas: ninguna.
+  
+  8. "The UI does not provide controls to create, edit, or remove Builds."
+    - Impl.: Sí (ProductBuildsTabPanel.vue:39-40, solo búsqueda).
+    - Existentes: ninguna.
+    - Nuevas: U6, unitaria del panel.
+  
+  9. "A Product Version cannot be released unless at least one Build exists."
+    - Impl.: Backend sí (ProductVersionService.cs:23-28). UI falta.
+    - Existentes: l.94, que cubre Build inactivo, de otra versión o desconocido.
+    - Nuevas: A8, U10, unitaria del Dashboard.
+  
+  10. "During the Product Version release process, the user is required to select one of the available Builds."
+    - Impl.: Backend sí (ReleaseProductVersionDto.ProductBuildId obligatorio). UI falta (ProductManagementDashboard.vue:132-135 sin
+  handler).
+    - Existentes: l.191 ("releasing without a productBuildId returns 400").
+    - Nuevas: U9, unitarias.
+  
+  11. "When a Product Version is released, the selected Build is recorded as the Release Build."
+    - Impl.: Backend sí (ProductVersionRepository.cs:74-100).
+    - Existentes: l.70 (un solo Build, no demuestra la elección).
+    - Nuevas: A9 y U9 (libera el Build más antiguo, recarga y vuelve a comprobar).
+  
+  12. "When a Product Version is in the Released or Deprecated status, only the Release Build is displayed in the Builds table."
+    - Impl.: Falta. Ningún código filtra por estado.
+    - Existentes: ninguna.
+    - Nuevas: U7, U9, unitarias.
+  
+  13. "The Docker Image Tag field is removed from the Product Version data structure and is no longer used by the system."
+    - Impl.: Primera mitad sí. ProductVersion.cs no tiene DockerImageTag. Segunda mitad no se cumple, ni debe cumplirse: el manifiesto lo
+  usa (DeploymentRequestManifestService.cs:109, 197-200).
+    - Discrepancia con Eli, corrección documental pendiente: su comentario dice que DockerImageTag se queda como atributo opcional del
+  Build (ADR-004 Decisión 2 y 7). El texto del criterio debe cambiar. El código no se toca.
+    - Existentes: ProductRegistration.test.ts l.111, 124, 134, 158, 173; ProductBuilds.test.ts l.54, 115.
+    - Nuevas: A10, solo si no existe ya una prueba de forma de ProductVersions.
+  
+  14. "Version Tag information is sourced from the Build associated with the Product Version."
+    - Impl.: Sí. ProductBuild.Version (ProductBuild.cs:17), build.version en la tabla, y el manifiesto usa ProductBuild.Version.
+    - Existentes: ProductBuilds.test.ts (varias).
+    - Nuevas: U1, A3 (Version Tag obligatorio).
+  
+  Criterios propuestos por Eli, no están en la lista original:
+  - E1, orden por defecto del más reciente al más antiguo: Falta (useClientTable.ts:19). Pruebas A6, U2.
+  - E2, E2E en el mismo PR o en uno posterior: se cumple con las secciones 5.
+  
+  Verificación del punto 12: los 14 criterios tienen implementación y estrategia de prueba. Los criterios 7 y 14 ya están cubiertos. Los
+  criterios 1, 2, 8, 9, 10, 11, 12 requieren trabajo de UI. Los criterios 3 a 6 requieren pruebas nuevas de API.
+  
+  3. Dependencias con AB#494906
+  
+  Dependencias reales (con evidencia):
+  - Hoy no existe en la UI ninguna acción de Release.
+    - productVersionService.ts solo tiene getProductVersions y createProductVersion (l.34-53).
+    - El botón no tiene handler (ProductManagementDashboard.vue:130-135).
+    - El código atribuye a AB#494906 el estado y "New Version": ProductManagementDashboard.vue:81 y ProductVersionDrawer.vue:63; ADR-004
+  l.19.
+    - Los criterios 9, 10, 11 y 12 de AB#494910 necesitan esa acción para demostrarse en la UI. Se implementan aquí, sin excluirlos.
+  
+  - Los criterios 1 y 12 dependen de nuestra carga real de Builds. Es trabajo propio, sin dependencia externa.
+  
+  Riesgos potenciales (no demostrados):
+  - Conflicto de fusión si AB#494906 modifica ProductManagementDashboard.vue y productManagement.ts a la vez.
+  - Duplicar el diálogo de selección de Build.
+  - Antes de empezar, una comprobación de solo lectura de ramas y PR abiertos del repo (git branch -r, y gh pr list si hay acceso) lo
+  despeja. No pude ver el estado de AB#494906 en ADO.
+  
+  4. Secuencia de implementación
+  
+  0. Preparación (lectura): nombre de rama con .kiro/helpers/branch-naming.cjs name --flow feature --id 494910 --desc "...". Revisar PR de
+  AB#494906. pnpm check en e2e/ para conocer el estado base (ADR-005 menciona un error de tsc en ProductVersionReleaseLock.test.ts, que no
+  he comprobado).
+  1. Verificación de backend sin cambios: probar con A6 que $filter=productVersionId eq … y $orderby=registeredAt desc funcionan en
+  /ProductBuilds. Si fallan, volver a consultarte antes de tocar el backend.
+  2. Datos de UI: isActive en el modelo, servicio de Builds de una versión con getAllPages, y el store con carga real. El store necesita
+  estados de carga y error, y la protección contra respuestas tardías (mismo patrón que fetchVersions).
+  3. Tabla: orden inicial timestamp desc, estados de carga, error y vacío, y filtro a solo el Release Build en Released y Deprecated.
+  4. Release en la UI: servicio, acción del store, diálogo con los Builds activos, y botón deshabilitado sin Builds activos.
+  5. Pruebas unitarias junto a cada paso.
+  6. E2E de API, luego E2E de Admin UI.
+  7. Documentación (sección 7).
+  8. Antes del último commit: node .kiro/helpers/orch-lanes.cjs review-trigger --base develop, y pnpm check.
+  
+  Decisión de implementación que necesito confirmar contigo (no la tomo yo): para Released y Deprecated, filtrar al Release Build en el
+  cliente (cargar todos y mostrar uno) o pedir solo ese Build al servidor. Recomiendo el filtro en el cliente: usa una sola petición y
+  reutiliza la carga del criterio 1.
+  
+  5. Archivos y pruebas
+  
+  Archivos a modificar (sharedUIComponents/src)
+  - models/productBuild.ts: añadir isActive. No existe hoy.
+  - services/productBuildService.ts: lectura de Builds de una versión con filtro, orden y paginación completa.
+  - services/productVersionService.ts: acción Release (POST ProductVersions({key})/Release, cuerpo { productBuildId }).
+  - stores/productManagement.ts: sustituir mockBuilds (l.186). Estados de carga y error, guarda de respuestas tardías, acción de Release.
+  - components/ProductBuildsTabPanel.vue: orden inicial, estados y filtro por estado.
+  - components/ProductManagementDashboard.vue: pasar estados al panel y enlazar Release.
+  - Componente nuevo para el diálogo de selección. No he verificado si ConfirmationDialog.vue admite un selector; si lo admite, se
+  reutiliza.
+  - mocks/productManagementMockData.ts: retirar mockBuilds solo si ningún otro archivo lo importa (no lo comprobé).
+  - Sin cambios: buildTimestamp.ts, backend, ADR-004, ADR-005, README.
+  
+  Archivos de E2E
+  - e2e/api/tests/ProductBuilds.test.ts y ProductVersionLifecycle.test.ts: pruebas nuevas en los describes existentes.
+  - e2e/ui/tests/adminUi/ProductVersionBuilds.test.ts (nuevo, área @product-versions, a partir del starter
+  ui/tests/tenantUi/Starter.test.ts). Un archivo nuevo es lo que pide e2e/README.md cuando ningún describe cubre el comportamiento.
+  - e2e/ui/src/pages/ProductManagementPage.wrapper.ts: localizadores de la pestaña Builds y del diálogo de Release. No existen hoy.
+  
+  Pruebas existentes que reutilizamos
+  - API: ProductVersionReleaseLock.test.ts l.185, 239, 253, 284; ProductVersionLifecycle.test.ts l.70, 94, 127, 191; ProductBuilds.test.ts
+  (validaciones); ProductRegistration.test.ts (DockerImageTag).
+  - Helpers: createProductBuild, createProductVersion, TestProduct.register, ApiHelpers.addProductBuild, releaseProductVersion,
+  deprecateProductVersion, registerProductBuild.
+  - Unitarias: ProductManagementDashboard.spec.ts l.514-532 (se actualizan, no se descartan), productBuildService.spec.ts,
+  buildTimestamp.spec.ts.
+  
+  Pruebas nuevas, todas con @pbi-494910
+  
+  API
+  - A1. DELETE de un Build suelto en InDevelopment devuelve 204 y desaparece, sin afectar a otros Builds.
+  - A3. version ausente o vacío devuelve 400.
+  - A4. Crear y luego leer por clave y por $expand=productBuilds de la versión: version, productVersionId, isActive, registeredAt y
+  dockerImageTag vacío.
+  - A5. PATCH del tag (mismo Major.Minor.Patch) y de dockerImageTag, y la lectura posterior muestra el valor nuevo con registeredAt
+  intacto. Revisar l.180-213 antes de escribirla.
+  - A6. Filtro por productVersionId (incluye inactivos), orden registeredAt desc, y lista vacía en una versión sin Builds.
+  - A7. La ruta customer puede leer Builds y no puede hacer POST, PATCH ni DELETE. Patrón de ProductVersions.test.ts l.281.
+  - A8. Liberar una versión sin Builds devuelve 422 y sigue InDevelopment.
+  - A9. Prueba independiente: dos Builds creados en secuencia, se libera el más antiguo, y releaseProductBuildId es ese Build
+  ($expand=releaseProductBuild). La prueba de concurrencia no se toca.
+  - A10. La respuesta de ProductVersions no incluye dockerImageTag (solo si falta una prueba de forma).
+  
+  Admin UI
+  - U1. Encabezados Timestamp y Version Tag, tag del Build y timestamp con el patrón esperado.
+  - U2. El primer Build es el de registeredAt más reciente.
+  - U3. Paginación con más de 10 Builds.
+  - U4. Estado vacío en una versión sin Builds.
+  - U5. Cambiar de versión muestra solo los Builds de la nueva.
+  - U6. La pestaña no tiene botones de crear, editar ni borrar.
+  - U7. Released y Deprecated muestran solo el Release Build, aunque existan otros.
+  - U8. InDevelopment muestra todos los Builds, activos e inactivos.
+  - U9. Release: el diálogo lista solo Builds activos, no confirma sin selección, se elige el más antiguo, la versión queda Released. Luego
+  se recarga, se vuelve a elegir producto y versión, y la tabla muestra una sola fila con ese tag. Se contrasta con releaseProductBuildId
+  por API.
+  - U10. Release deshabilitado sin Builds activos, con TestHelpers.expectDisabled.
+  
+  Unitarias
+  - ProductBuildsTabPanel.spec.ts (nuevo): orden, vacío, carga, error, paginación, sin controles.
+  - productManagement.spec.ts: carga real, páginas múltiples, respuesta tardía de la versión anterior que no reemplaza a la actual, error,
+  Release.
+  - productBuildService.spec.ts: filtro, orden y @odata.nextLink. productVersionService.spec.ts: llamada de Release.
+  - ProductManagementDashboard.spec.ts: Release visible en InDevelopment, deshabilitado sin Builds activos, oculto en otros estados.
+  
+  Validación manual (http://localhost:35001/, con las tareas Dev: Start Services y Start UI): revisar la tabla frente a la imagen "Build
+  added" y el flujo de Release con un Build que no sea el último.
+  
+  6. Bloqueos reales
+  
+  Ninguno impide empezar el código. Pendientes con evidencia:
+  
+  - C1. Texto de AB#494906. No está en el repositorio. Necesito que confirmes si define qué ocurre en Release sin Builds activos
+  (deshabilitado, mensaje o ninguno). Mientras tanto, deshabilitado es la recomendación.
+  - C2. Imagen "Admin - Product Management - Build added.jpg". No la vi. Afecta solo al ajuste visual de la tabla.
+  - C3. Documentación requerida, destino. Ver sección 7. Bloquea el cierre del PBI, no el código.
+  - C4. Corrección documental del criterio 13. Pendiente de que tú o Eli actualicen el texto en ADO.
+  
+  7. Documentación (Doc Required)
+  
+  Evidencia del repositorio:
+  - docs/ solo contiene adrs/ y design/.
+  - README.md señala que la documentación oficial está en docs.pd.infios.com/dev-portal, y no hay su fuente en el repositorio. Ningún
+  workflow de .github/ la publica (la búsqueda de "docs.pd.infios" y "documentation" solo coincidió con README.md).
+  - Como la gestión de Builds es solo por API, la referencia natural en el repo es Swagger:
+  devPortalService/src/Api/Constants/ProductBuildDocs.cs ya tiene resumen y descripción de creación (CreateSummary, CreateDescription). No
+  leí si Update y Delete están documentados.
+  
+  Propuesta:
+  - Revisar ProductBuildDocs.cs y completarlo solo si falta algo (obligatorio si Update o Delete no están descritos).
+  - El manual público del Admin Portal requiere que me indiques quién lo mantiene y dónde. No puedo asumirlo.
+  - Opcional, no exigido por el PBI: un diseño en docs/design/pbi-494910-*.md, como el precedente de
+  pbi-509998-product-version-lifecycle.md.
+  - ADR y README no se tocan.
+  
+  8. Delegación
+  
+  El steering del framework indica que los subagentes sdlc-* corren en Sonnet. No verifiqué que haya un subagente Haiku disponible, así que
+  esta división vale si tu entorno lo permite.
+  
+  Adecuado para Haiku (mecánico y bien acotado):
+  - Añadir isActive al modelo.
+  - Función de servicio de Builds de una versión, siguiendo getAllPages, y su prueba unitaria.
+  - Pruebas A1, A3, A4, A6, A7 y A8, partiendo del starter de API.
+  - Localizadores nuevos del page object.
+  
+  Requiere Sonnet (criterio de diseño o riesgo de regresión):
+  - Refactor del store con guarda de respuestas tardías.
+  - Estados y filtro por estado del panel de Builds.
+  - Diálogo y flujo de Release, y el cableado en el Dashboard.
+  - A5 y A9, U7, U9 y U10 (recarga, reselección, expectDisabled).
+  - Actualizar ProductManagementDashboard.spec.ts sin romper l.514-532.
+  - Revisión final del diff y la decisión de revisión previa al PR.
+  
+  Espero tu autorización. Para empezar necesito dos respuestas: la decisión sobre el filtro del Release Build (cliente o servidor) y si C1
+  tiene un texto de AB#494906 que deba respetar.
+ 
+▸ Credits: turn 4.13 • session 22.07 | Time: 2m 32s
 
-Aprovecha todo el contexto de esta sesión, incluyendo los 14 criterios originales, las aclaraciones de Eli, ADR-004, ADR-005, los README y las investigaciones realizadas anteriormente.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-sonnet-5.5 · medium · ◔ 24%                                                                /workspaces/dev-portal · (develop)
 
-No repitas la investigación completa. Consulta únicamente el código necesario para verificar los siguientes puntos.
-
-Hemos identificado estas observaciones sobre el último plan:
-
-1. No modifiques la prueba de releases concurrentes para exigir que gane un Build específico. Verifica su propósito. Para nuestro PBI, utiliza una prueba independiente que seleccione deliberadamente el Build más antiguo.
-2. La matriz contempla pruebas de actualización y persistencia de Builds, pero el plan final de pruebas las omite. Corrige esa inconsistencia.
-3. Revisa la disponibilidad del botón Release según los requisitos y las referencias de AB#494906. Distingue entre ocultar y deshabilitar.
-4. La prueba de selección del Release Build debe incluir recargar la página y verificar que sigue mostrando únicamente el Build seleccionado.
-5. Verifica el mecanismo de autorización existente antes de proponer cambios de seguridad. La ausencia de [Authorize] no demuestra por sí sola una brecha.
-6. Conserva el formato existente del Timestamp salvo que exista evidencia de un incumplimiento.
-7. No modifiques DockerImageTag en ProductBuild. Identifica expresamente la discrepancia del criterio 13 con el comentario de Eli como una corrección documental pendiente.
-8. Mantén el comportamiento existente de Removed y del re-registro de Builds.
-9. No excluyas criterios por el solapamiento con AB#494906. Identifica cualquier dependencia real, diferenciándola de un riesgo potencial.
-10. Verifica que el stack de pruebas E2E incluye Admin UI.
-11. Identifica el destino de la documentación requerida, utilizando evidencia del repositorio.
-12. Verifica que cada criterio tenga una implementación y una estrategia de prueba correspondiente.
-
-Entrega únicamente:
-
-- Correcciones necesarias al plan anterior.
-- Matriz de trazabilidad definitiva de los 14 criterios.
-- Secuencia concreta de implementación.
-- Archivos que se modificarían y justificación.
-- Pruebas existentes que reutilizaremos y pruebas nuevas.
-- Bloqueos reales, si existen, con evidencia.
-- Recomendación sobre qué tareas pueden delegarse a Haiku y cuáles requieren Sonnet.
-
-No inventes requisitos, no modifiques archivos, no crees ramas, no ejecutes pruebas ni delegues tareas a otros agentes.
-
-Responde en español y espera mi autorización.
+›  ask a question or describe a task ↵
