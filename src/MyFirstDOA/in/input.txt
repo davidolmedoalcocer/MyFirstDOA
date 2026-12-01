@@ -1,22 +1,3 @@
-Realiza la revisión técnica final de AB#494910 antes de preparar el Pull Request.
+Hey Eli, during manual testing of PBI 494910, I noticed that users can see inactive Builds in the Builds table but cannot distinguish them from active ones. This could be confusing when Builds are listed but the Release button is not available.
 
-Resultados confirmados:
-- 1206 pruebas unitarias aprobadas.
-- 16 pruebas E2E de API aprobadas.
-- 9 pruebas E2E de Admin UI aprobadas.
-- Pruebas manuales de búsqueda, ordenamiento y paginación aprobadas.
-
-Revisa el diff completo respecto a develop y verifica:
-
-1. Cumplimiento individual de los 14 criterios de aceptación originales y las reglas de negocio.
-2. Ausencia de cambios innecesarios, regresiones o modificaciones fuera del alcance.
-3. Cumplimiento de las convenciones del repositorio.
-4. Comparación de los 126 errores de vue-tsc contra la versión original, sin alterar ni descartar nuestros cambios.
-5. Documentación requerida por el PBI y ubicación donde debe incorporarse.
-6. Discrepancia del criterio 13 respecto a ADR-004 y el comentario de Eli.
-
-Entrega evidencia concreta, referencias a archivos y líneas, y una matriz de cumplimiento.
-
-Distingue los defectos que impiden entregar de las mejoras opcionales.
-
-No modifiques código, no repitas pruebas ya aprobadas, no hagas commit ni push.
+Would it make sense to add an Active column, or would you prefer to keep the table as currently specified?
