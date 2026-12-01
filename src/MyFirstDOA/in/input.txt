@@ -1,1 +1,152 @@
-cd /workspaces/dev-portal && git --no-pager diff HEAD -- sharedUIComponents/src/components/ProductManagementDashboard.vue
+node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ cd /workspaces/dev-portal && git --no-pager diff HEAD -- sharedUIComponents/src/components/ProductManagementDashboard.vue
+diff --git a/sharedUIComponents/src/components/ProductManagementDashboard.vue b/sharedUIComponents/src/components/ProductManagementDashboard.vue
+index 9932a2b7..dd0da703 100644
+--- a/sharedUIComponents/src/components/ProductManagementDashboard.vue
++++ b/sharedUIComponents/src/components/ProductManagementDashboard.vue
+@@ -19,6 +19,17 @@
+     data-testid="remove-product-dialog"
+     @cancel="showRemoveConfirm = false"
+     @confirm="onRemoveConfirmed" />
++  <ConfirmationDialog
++    :open="!!pendingReleaseBuild"
++    label="Release Version"
++    message="Once released, the version and its Builds can't be changed."
++    :name-line="releaseConfirmLine"
++    cancel-label="Cancel"
++    confirm-label="Release"
++    :confirm-disabled="releasing"
++    data-testid="release-version-dialog"
++    @cancel="pendingReleaseBuildId = undefined"
++    @confirm="onReleaseConfirmed" />
+   <infios-page-header>
+     Product Management
+     <div slot="actions" class="infios-flex infios-gap-sm infios-align-items-center">
+@@ -45,6 +56,13 @@
+       :versions="versions"
+       @close="showVersionDrawer = false"
+       @confirm="onCreateVersion" />
++    <ProductReleaseDrawer
++      v-if="showReleaseDrawer && selectedVersion"
++      :builds="releasableBuilds"
++      :version-label="selectedVersion.version"
++      :saving="releasing"
++      @close="closeReleaseDrawer"
++      @confirm="pendingReleaseBuildId = $event" />
+     <div slot="sidebar-header" class="infios-flex infios-justify-between infios-align-items-center">
+       <div class="infios-flex infios-align-items-center infios-gap-xs wrap-anywhere">
+         <infios-text-block data-testid="product-heading" weight="bold" size="comfortable" class="wrap-anywhere">
+@@ -127,11 +145,18 @@
+         <infios-text-block data-testid="version-heading" weight="bold" size="comfortable">
+           Version:{{ selectedVersion ? ` ${selectedVersion.version}` : '' }}
+         </infios-text-block>
+-        <!-- Status transitions are out of scope for PBI 495005; buttons render without behavior. -->
++        <!-- Release works (PBI 494910). Remove and Deprecate are out of scope for PBI 495005 and render without behavior. -->
+         <div class="infios-flex infios-gap-sm">
+           <template v-if="selectedVersion?.status === ProductVersionStatus.InDevelopment">
+             <infios-button data-testid="remove-version" variant="secondary-danger">Remove</infios-button>
+-            <infios-button data-testid="release-version" variant="primary">Release</infios-button>
++            <!-- Offered only when the version has an active Build to release (PBI 494910). -->
++            <infios-button
++              v-if="releasableBuilds.length > 0"
++              data-testid="release-version"
++              variant="primary"
++              @click="showReleaseDrawer = true">
++              Release
++            </infios-button>
+           </template>
+           <infios-button
+             v-else-if="selectedVersion?.status === ProductVersionStatus.Released"
+@@ -148,7 +173,7 @@
+       <infios-tab-group size="standard" mode="default">
+         <infios-tab slot="nav" panel="builds">Builds</infios-tab>
+         <infios-tab-panel name="builds">
+-          <ProductBuildsTabPanel :builds="builds" :key="'builds-' + versionKey" />
++          <ProductBuildsTabPanel :builds="builds" :loading="buildsLoading" :error="buildsError" :key="'builds-' + versionKey" />
+         </infios-tab-panel>
+         <infios-tab slot="nav" panel="configurations">Configurations</infios-tab>
+         <infios-tab-panel name="configurations">
+@@ -185,6 +210,7 @@ import ConfirmationDialog from './ConfirmationDialog.vue'
+ import ProductFormDrawer, { type ProductDrawerMode } from './ProductFormDrawer.vue'
+ import ProductBuildsTabPanel from './ProductBuildsTabPanel.vue'
+ import ProductConfigurationsTabPanel from './ProductConfigurationsTabPanel.vue'
++import ProductReleaseDrawer from './ProductReleaseDrawer.vue'
+ import ProductSecretsTabPanel from './ProductSecretsTabPanel.vue'
+ import ProductVersionDrawer, { type NewVersionValues } from './ProductVersionDrawer.vue'
+ import type { SettingVersionFields } from './SettingDrawer.vue'
+@@ -195,7 +221,7 @@ import type { SettingVersionFields } from './SettingDrawer.vue'
+ // later PBIs.
+ const store = useProductManagementStore()
+ const {
+-  products, loading, referenceStatus, versions, versionsError, builds, configurations, configurationsLoading, configurationsError, secrets,
++  products, loading, referenceStatus, versions, versionsError, builds, buildsLoading, buildsError, releasing, configurations, configurationsLoading, configurationsError, secrets,
+ } = storeToRefs(store)
+ 
+ // Keeps the Name/Namespace lock and the Remove button current while the screen is open.
+@@ -211,6 +237,14 @@ const selectedVersion = ref<ProductVersion | undefined>()
+ // Only a version still in development can take new Configurations.
+ const canEditVersion = computed(() => selectedVersion.value?.status === ProductVersionStatus.InDevelopment)
+ 
++// The Builds Release can choose from (PBI 494910): the active ones of the selected In Development version.
++// A Released or Deprecated version shows only its release Build, and none of them is offered.
++const releasableBuilds = computed(() => {
++  const version = selectedVersion.value
++  if (version?.status !== ProductVersionStatus.InDevelopment) return []
++  return builds.value.filter(b => b.isActive && b.productVersionId === version.id)
++})
++
+ // An unknown status counts as locked, matching the Remove button rule. The backend rejects a
+ // locked change with 422 regardless.
+ const isLocked = computed(() => !!selectedProduct.value && referenceStatus.value[selectedProduct.value.id] !== false)
+@@ -251,6 +285,7 @@ async function onProductChange(event: Event) {
+ async function selectProduct(productId: string | undefined) {
+   selectedProductId.value = productId
+   selectedVersion.value = undefined
++  closeReleaseDrawer()
+   versionQuery.value = ''
+   // Drop the previous product's versions and rows right away, so they can't be picked while loading.
+   store.clearVersions()
+@@ -309,6 +344,35 @@ async function editConfiguration(settingId: string, version: SettingVersionField
+   return true
+ }
+ 
++// Release: the drawer picks the Build, the dialog confirms it, then the store releases the version. The
++// store ignores a second request while one is in flight, and the dialog's button is disabled meanwhile. A
++// refusal keeps the drawer open with the server's reason toasted; a success closes both and shows the version
++// as the server stored it, with only its release Build in the table.
++const showReleaseDrawer = ref(false)
++const pendingReleaseBuildId = ref<string | undefined>()
++const pendingReleaseBuild = computed(() => releasableBuilds.value.find(b => b.id === pendingReleaseBuildId.value))
++const releaseConfirmLine = computed(() =>
++  pendingReleaseBuild.value ? `Version ${selectedVersion.value?.version} · Build ${pendingReleaseBuild.value.version}` : undefined)
++
++function closeReleaseDrawer() {
++  showReleaseDrawer.value = false
++  pendingReleaseBuildId.value = undefined
++}
++
++async function onReleaseConfirmed() {
++  const version = selectedVersion.value
++  const productBuildId = pendingReleaseBuildId.value
++  if (!version || !productBuildId || releasing.value) return
++  const released = await store.releaseVersion(version.id, productBuildId)
++  pendingReleaseBuildId.value = undefined
++  if (!released) return
++  showReleaseDrawer.value = false
++  // The version on screen is the one the store now holds, so its status and release Build are the new ones.
++  if (selectedVersion.value?.id === version.id) {
++    selectedVersion.value = versions.value.find(v => v.id === version.id) ?? selectedVersion.value
++  }
++}
++
+ async function onDrawerConfirm(fields: Partial<ProductFields>) {
+   if (drawerMode.value === 'Add') {
+     const created = await store.addProduct(fields as ProductFields)
+@@ -345,6 +409,7 @@ async function onRemoveConfirmed() {
+ 
+ async function selectVersion(version: ProductVersion) {
+   selectedVersion.value = version
++  closeReleaseDrawer()
+   await store.fetchVersionDetails(version.id)
+ }
+ </script>
+node ➜ /workspaces/dev-portal (pbi/494910_register-builds-for-product-versions) $ 
