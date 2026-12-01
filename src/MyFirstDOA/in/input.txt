@@ -1,28 +1,46 @@
-Comenzamos la implementación de AB#494910.
+• Terminé la primera tarea. No hice commit, push ni ejecuté pruebas.
+  
+  Verificación previa: la rama es pbi/494910_register-builds-for-product-versions y el árbol estaba limpio.
+  
+  Archivos modificados (3):
+  
+  1. sharedUIComponents/src/models/productBuild.ts
+    - Añadí isActive?: boolean, con un comentario que explica el contrato.
+    - Lo declaré opcional a propósito. La API siempre lo envía, pero mockBuild en mocks/productManagementMockData.ts:34-37 construye Builds
+  sin ese campo. Si lo hacía obligatorio, tsc fallaría en el mock. Si prefieres obligatorio, habrá que añadir isActive a ese mock.
+  
+  2. sharedUIComponents/src/services/productBuildService.ts
+    - getProductBuilds queda igual.
+    - Nueva función getBuildsOfVersion(productVersionId, config?). Llama a getAllPages sobre /productBuilds con $filter=productVersionId eq
+  {id} y $orderby=registeredAt desc. Los parámetros de quien llama se combinan después, igual que en getProductVersions.
+    - Devuelve todos los Builds de la versión, inactivos incluidos, porque en InDevelopment se consultan todos.
+    - El filtro usa el GUID sin comillas, como en productVersionService.ts. Los ids vienen de la API, no del usuario.
+  
+  3. sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
+    - Los tests de getProductBuilds no cambian.
+    - Nuevo bloque getBuildsOfVersion con cuatro pruebas:
+      - filtro y orden enviados a la API;
+      - lectura de todas las páginas con @odata.nextLink, en orden;
+      - parámetros del llamador combinados después del filtro;
+      - propagación de errores.
+  
+  Compatibilidad: la función nueva es aditiva. Los consumidores actuales (ProductTabPanel.vue:173 y TemplateProductTabPanel.vue:124) no
+  cambian.
+  
+  Pendiente para la siguiente tarea, no es una incompatibilidad: la decisión aprobada dice que en Released y Deprecated se consulta solo el
+  Release Build mediante OData. getBuildsOfVersion no hace eso todavía. Esa restricción debe implementarse en la tarea siguiente, en el
+  store o en la consulta, y no aquí.
+  
+  Comando para ejecutar la prueba unitaria (cuando lo autorices):
+  
+  cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run src/services/__tests__/productBuildService.spec.ts
+  
+  Verificación pendiente de backend: la prueba de $orderby=registeredAt desc y $filter=productVersionId contra el servicio real sigue
+  pendiente (tarea T1.1 del plan). Esta tarea no la verifica.
+ 
+▸ Credits: turn 4.55 • session 26.62 | Time: 13m 20s
 
-La rama de trabajo ya fue creada: pbi/494910_register-builds-for-product-versions.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◑ 30%              /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-La validación base de develop mediante pnpm check terminó correctamente: 0 errores, 148 warnings preexistentes y 263 tests registrados.
-
-Decisiones aprobadas:
-- En InDevelopment se consultan todos los Builds.
-- En Released y Deprecated se consulta únicamente el Release Build mediante OData.
-- El botón Release se oculta cuando no existen Builds activos.
-
-Para esta primera tarea, autorizo exclusivamente:
-
-1. Añadir isActive al modelo productBuild.ts, respetando el contrato existente de la API.
-2. Implementar en productBuildService.ts la consulta de Builds por ProductVersionId, con orden descendente por RegisteredAt y paginación completa mediante getAllPages.
-3. Añadir o actualizar las pruebas unitarias correspondientes en productBuildService.spec.ts.
-
-Antes de modificar archivos, verifica que estás en la rama correcta y que el árbol de trabajo está limpio.
-
-Conserva la compatibilidad con los consumidores actuales del servicio.
-
-No modifiques el backend, store, componentes visuales ni otros servicios. No implementes todavía el flujo de Release.
-
-Si encuentras una incompatibilidad que requiera una decisión de diseño, detente y explícala.
-
-Al terminar, informa los archivos modificados, los cambios realizados y el comando exacto para ejecutar las pruebas correspondientes.
-
-No hagas commit, push ni ejecutes pruebas todavía. No delegues a otros agentes.
+›  ask a question or describe a task ↵
