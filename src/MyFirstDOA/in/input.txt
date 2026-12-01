@@ -1,46 +1,110 @@
-• Terminé la primera tarea. No hice commit, push ni ejecuté pruebas.
-  
-  Verificación previa: la rama es pbi/494910_register-builds-for-product-versions y el árbol estaba limpio.
-  
-  Archivos modificados (3):
-  
-  1. sharedUIComponents/src/models/productBuild.ts
-    - Añadí isActive?: boolean, con un comentario que explica el contrato.
-    - Lo declaré opcional a propósito. La API siempre lo envía, pero mockBuild en mocks/productManagementMockData.ts:34-37 construye Builds
-  sin ese campo. Si lo hacía obligatorio, tsc fallaría en el mock. Si prefieres obligatorio, habrá que añadir isActive a ese mock.
-  
-  2. sharedUIComponents/src/services/productBuildService.ts
-    - getProductBuilds queda igual.
-    - Nueva función getBuildsOfVersion(productVersionId, config?). Llama a getAllPages sobre /productBuilds con $filter=productVersionId eq
-  {id} y $orderby=registeredAt desc. Los parámetros de quien llama se combinan después, igual que en getProductVersions.
-    - Devuelve todos los Builds de la versión, inactivos incluidos, porque en InDevelopment se consultan todos.
-    - El filtro usa el GUID sin comillas, como en productVersionService.ts. Los ids vienen de la API, no del usuario.
-  
-  3. sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
-    - Los tests de getProductBuilds no cambian.
-    - Nuevo bloque getBuildsOfVersion con cuatro pruebas:
-      - filtro y orden enviados a la API;
-      - lectura de todas las páginas con @odata.nextLink, en orden;
-      - parámetros del llamador combinados después del filtro;
-      - propagación de errores.
-  
-  Compatibilidad: la función nueva es aditiva. Los consumidores actuales (ProductTabPanel.vue:173 y TemplateProductTabPanel.vue:124) no
-  cambian.
-  
-  Pendiente para la siguiente tarea, no es una incompatibilidad: la decisión aprobada dice que en Released y Deprecated se consulta solo el
-  Release Build mediante OData. getBuildsOfVersion no hace eso todavía. Esa restricción debe implementarse en la tarea siguiente, en el
-  store o en la consulta, y no aquí.
-  
-  Comando para ejecutar la prueba unitaria (cuando lo autorices):
-  
-  cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run src/services/__tests__/productBuildService.spec.ts
-  
-  Verificación pendiente de backend: la prueba de $orderby=registeredAt desc y $filter=productVersionId contra el servicio real sigue
-  pendiente (tarea T1.1 del plan). Esta tarea no la verifica.
+node ➜ /workspaces/dev-portal (pbi/494910_register-builds-for-product-versions) $ git --no-pager diff HEAD
+diff --git a/sharedUIComponents/src/models/productBuild.ts b/sharedUIComponents/src/models/productBuild.ts
+index 510b4603..d981d23a 100644
+--- a/sharedUIComponents/src/models/productBuild.ts
++++ b/sharedUIComponents/src/models/productBuild.ts
+@@ -7,6 +7,9 @@ export interface ProductBuild {
+     // Optional image override; most products deploy the image matching `version`.
+     dockerImageTag?: string | null
+     prereleaseLabel?: string
++    // The API always sends IsActive (default true). Optional here so Builds built without it, such
++    // as the mock data, still type-check. An inactive Build can't be chosen as the release Build.
++    isActive?: boolean
+     productVersionId: string
+     registeredAt: string
+     // PBI 509997 (ADR-004 Decision 2): the Build reaches its Product (productVersion.productId) and
+diff --git a/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts b/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
+index 04795eff..7b178dd3 100644
+--- a/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
++++ b/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
+@@ -1,5 +1,5 @@
+ import { describe, it, expect, vi, beforeEach } from 'vitest'
+-import { getProductBuilds } from '../productBuildService'
++import { getBuildsOfVersion, getProductBuilds } from '../productBuildService'
  
-▸ Credits: turn 4.55 • session 26.62 | Time: 13m 20s
-
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◑ 30%              /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
-
-›  ask a question or describe a task ↵
+ vi.mock('../../api', () => ({
+   odataClient: {
+@@ -42,4 +42,50 @@ describe('productBuildService', () => {
+       await expect(getProductBuilds()).rejects.toThrow('Server error')
+     })
+   })
++
++  describe('getBuildsOfVersion', () => {
++    it('filters on the parent version and orders newest first by RegisteredAt', async () => {
++      mockGet.mockResolvedValue({ value: [] })
++
++      await getBuildsOfVersion('v1')
++
++      expect(mockGet).toHaveBeenCalledWith('/productBuilds', {
++        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc' },
++      })
++    })
++
++    it('returns the rows of every page, in the order the service sent them', async () => {
++      const first = { id: 'b2', productVersionId: 'v1', version: '1.0.0-2', registeredAt: '2026-09-02T10:00:00Z', isActive: true }
++      const second = { id: 'b1', productVersionId: 'v1', version: '1.0.0-1', registeredAt: '2026-09-01T10:00:00Z', isActive: false }
++      const next = new URL('https://service.example/OData/ProductBuilds')
++      next.searchParams.set('$filter', 'productVersionId eq v1')
++      next.searchParams.set('$orderby', 'registeredAt desc')
++      next.searchParams.set('$skip', '1')
++      mockGet.mockResolvedValueOnce({ value: [first], '@odata.nextLink': next.toString() })
++      mockGet.mockResolvedValueOnce({ value: [second] })
++
++      const result = await getBuildsOfVersion('v1')
++
++      expect(result).toEqual([first, second])
++      expect(mockGet).toHaveBeenNthCalledWith(2, '/productBuilds', {
++        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc', $skip: '1' },
++      })
++    })
++
++    it('merges the caller params after the filter and order', async () => {
++      mockGet.mockResolvedValue({ value: [] })
++
++      await getBuildsOfVersion('v1', { params: { $select: 'id' } })
++
++      expect(mockGet).toHaveBeenCalledWith('/productBuilds', {
++        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc', $select: 'id' },
++      })
++    })
++
++    it('propagates errors from the client', async () => {
++      mockGet.mockRejectedValue(new Error('Server error'))
++
++      await expect(getBuildsOfVersion('v1')).rejects.toThrow('Server error')
++    })
++  })
+ })
+diff --git a/sharedUIComponents/src/services/productBuildService.ts b/sharedUIComponents/src/services/productBuildService.ts
+index f5709228..fbf7ce5e 100644
+--- a/sharedUIComponents/src/services/productBuildService.ts
++++ b/sharedUIComponents/src/services/productBuildService.ts
+@@ -1,8 +1,27 @@
+ import { odataClient, type RequestConfig } from '../api'
+ import type { ProductBuild } from '../models'
++import { getAllPages } from './odataPaging'
+ 
+ const endpoint = '/productBuilds'
+ 
+ export function getProductBuilds(config?: RequestConfig): Promise<ProductBuild[]> {
+     return odataClient.get<{ value: ProductBuild[] }>(endpoint, config).then(res => res.value)
+ }
++
++/**
++ * Returns every Build of one Product Version, newest first by registration time (`RegisteredAt`), with
++ * every page read. Inactive Builds are included: the Builds table shows all of them, and only the
++ * release choice filters on `isActive`.
++ * @param productVersionId - The parent ProductVersion's id.
++ * @param config - Extra request options; its params are merged after the filter and order.
++ */
++export function getBuildsOfVersion(productVersionId: string, config?: RequestConfig): Promise<ProductBuild[]> {
++    return getAllPages<ProductBuild>(endpoint, {
++        ...config,
++        params: {
++            $filter: `productVersionId eq ${productVersionId}`,
++            $orderby: 'registeredAt desc',
++            ...(config?.params as Record<string, string> ?? {}),
++        },
++    })
++}
+node ➜ /workspaces/dev-portal (pbi/494910_register-builds-for-product-versions) $ 
