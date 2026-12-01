@@ -1,1 +1,20 @@
-cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run src/stores/__tests__/productManagement.spec.ts src/components/__tests__/ProductManagementDashboard.spec.ts src/services/__tests__/productBuildService.spec.ts
+Continúa con la implementación de AB#494910.
+
+Las 119 pruebas unitarias del store, servicio y dashboard pasaron correctamente.
+
+Implementa el bloque de interfaz visual de Builds:
+
+- Conectar buildsLoading y buildsError del store con ProductBuildsTabPanel.vue.
+- Mostrar correctamente los estados de carga, error y lista vacía, siguiendo los patrones existentes de Configurations y UIKit.
+- Establecer Timestamp descendente como orden inicial de la tabla, utilizando los mecanismos existentes de useClientTable.
+- Conservar las columnas Timestamp y Version Tag, la búsqueda y la paginación.
+- Mantener la tabla de Builds en modo de solo lectura.
+- Añadir o actualizar las pruebas unitarias correspondientes.
+
+No implementes todavía el flujo de Release.
+
+No modifiques el backend ni refactorices funcionalidades ajenas al PBI.
+
+No ejecutes pruebas, no hagas commit ni push.
+
+Reporta los archivos modificados y el comando para ejecutar las pruebas afectadas.
