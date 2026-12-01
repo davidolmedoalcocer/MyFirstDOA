@@ -1,110 +1,15 @@
-node ➜ /workspaces/dev-portal (pbi/494910_register-builds-for-product-versions) $ git --no-pager diff HEAD
-diff --git a/sharedUIComponents/src/models/productBuild.ts b/sharedUIComponents/src/models/productBuild.ts
-index 510b4603..d981d23a 100644
---- a/sharedUIComponents/src/models/productBuild.ts
-+++ b/sharedUIComponents/src/models/productBuild.ts
-@@ -7,6 +7,9 @@ export interface ProductBuild {
-     // Optional image override; most products deploy the image matching `version`.
-     dockerImageTag?: string | null
-     prereleaseLabel?: string
-+    // The API always sends IsActive (default true). Optional here so Builds built without it, such
-+    // as the mock data, still type-check. An inactive Build can't be chosen as the release Build.
-+    isActive?: boolean
-     productVersionId: string
-     registeredAt: string
-     // PBI 509997 (ADR-004 Decision 2): the Build reaches its Product (productVersion.productId) and
-diff --git a/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts b/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
-index 04795eff..7b178dd3 100644
---- a/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
-+++ b/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
-@@ -1,5 +1,5 @@
- import { describe, it, expect, vi, beforeEach } from 'vitest'
--import { getProductBuilds } from '../productBuildService'
-+import { getBuildsOfVersion, getProductBuilds } from '../productBuildService'
- 
- vi.mock('../../api', () => ({
-   odataClient: {
-@@ -42,4 +42,50 @@ describe('productBuildService', () => {
-       await expect(getProductBuilds()).rejects.toThrow('Server error')
-     })
-   })
-+
-+  describe('getBuildsOfVersion', () => {
-+    it('filters on the parent version and orders newest first by RegisteredAt', async () => {
-+      mockGet.mockResolvedValue({ value: [] })
-+
-+      await getBuildsOfVersion('v1')
-+
-+      expect(mockGet).toHaveBeenCalledWith('/productBuilds', {
-+        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc' },
-+      })
-+    })
-+
-+    it('returns the rows of every page, in the order the service sent them', async () => {
-+      const first = { id: 'b2', productVersionId: 'v1', version: '1.0.0-2', registeredAt: '2026-09-02T10:00:00Z', isActive: true }
-+      const second = { id: 'b1', productVersionId: 'v1', version: '1.0.0-1', registeredAt: '2026-09-01T10:00:00Z', isActive: false }
-+      const next = new URL('https://service.example/OData/ProductBuilds')
-+      next.searchParams.set('$filter', 'productVersionId eq v1')
-+      next.searchParams.set('$orderby', 'registeredAt desc')
-+      next.searchParams.set('$skip', '1')
-+      mockGet.mockResolvedValueOnce({ value: [first], '@odata.nextLink': next.toString() })
-+      mockGet.mockResolvedValueOnce({ value: [second] })
-+
-+      const result = await getBuildsOfVersion('v1')
-+
-+      expect(result).toEqual([first, second])
-+      expect(mockGet).toHaveBeenNthCalledWith(2, '/productBuilds', {
-+        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc', $skip: '1' },
-+      })
-+    })
-+
-+    it('merges the caller params after the filter and order', async () => {
-+      mockGet.mockResolvedValue({ value: [] })
-+
-+      await getBuildsOfVersion('v1', { params: { $select: 'id' } })
-+
-+      expect(mockGet).toHaveBeenCalledWith('/productBuilds', {
-+        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc', $select: 'id' },
-+      })
-+    })
-+
-+    it('propagates errors from the client', async () => {
-+      mockGet.mockRejectedValue(new Error('Server error'))
-+
-+      await expect(getBuildsOfVersion('v1')).rejects.toThrow('Server error')
-+    })
-+  })
- })
-diff --git a/sharedUIComponents/src/services/productBuildService.ts b/sharedUIComponents/src/services/productBuildService.ts
-index f5709228..fbf7ce5e 100644
---- a/sharedUIComponents/src/services/productBuildService.ts
-+++ b/sharedUIComponents/src/services/productBuildService.ts
-@@ -1,8 +1,27 @@
- import { odataClient, type RequestConfig } from '../api'
- import type { ProductBuild } from '../models'
-+import { getAllPages } from './odataPaging'
- 
- const endpoint = '/productBuilds'
- 
- export function getProductBuilds(config?: RequestConfig): Promise<ProductBuild[]> {
-     return odataClient.get<{ value: ProductBuild[] }>(endpoint, config).then(res => res.value)
- }
-+
-+/**
-+ * Returns every Build of one Product Version, newest first by registration time (`RegisteredAt`), with
-+ * every page read. Inactive Builds are included: the Builds table shows all of them, and only the
-+ * release choice filters on `isActive`.
-+ * @param productVersionId - The parent ProductVersion's id.
-+ * @param config - Extra request options; its params are merged after the filter and order.
-+ */
-+export function getBuildsOfVersion(productVersionId: string, config?: RequestConfig): Promise<ProductBuild[]> {
-+    return getAllPages<ProductBuild>(endpoint, {
-+        ...config,
-+        params: {
-+            $filter: `productVersionId eq ${productVersionId}`,
-+            $orderby: 'registeredAt desc',
-+            ...(config?.params as Record<string, string> ?? {}),
-+        },
-+    })
-+}
-node ➜ /workspaces/dev-portal (pbi/494910_register-builds-for-product-versions) $ 
+Revisamos el git diff de tu primera implementación de AB#494910.
+
+Autorizo exclusivamente las siguientes correcciones:
+
+1. En getBuildsOfVersion, protege el filtro por productVersionId y el orden registeredAt desc para que config.params no pueda sobrescribirlos. Conserva los demás parámetros compatibles. Agrega una prueba unitaria que intente sobrescribir el filtro y el orden y compruebe que se mantienen los valores correctos.
+
+2. Declara isActive como boolean obligatorio en ProductBuild, siempre que confirmes que ese es el contrato de la API. Actualiza únicamente los mocks, fixtures y objetos tipados que necesiten ese atributo para mantener la compatibilidad. Si descubres que algún consumidor legítimo recibe Builds sin isActive, detente y presenta la evidencia antes de cambiar el contrato.
+
+No modifiques el store, componentes visuales, backend ni flujo de Release.
+
+No refactorices código ajeno a estas correcciones.
+
+Al terminar, reporta los archivos modificados y su justificación.
+
+No ejecutes pruebas, no hagas commit ni push y no delegues a otros agentes.
