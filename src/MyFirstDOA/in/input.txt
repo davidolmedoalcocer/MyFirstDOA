@@ -1,1 +1,35 @@
-cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run src/services/__tests__/productVersionService.spec.ts src/stores/__tests__/productManagement.spec.ts src/components/__tests__/ProductReleaseDrawer.spec.ts src/components/__tests__/ProductManagementDashboard.spec.ts
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/__tests__/ProductManagementDashboard.spec.ts > ProductManagementDashboard > release > releases the chosen Build, notthe latest, and then shows the version Released with only that Build
+ReferenceError: ProductVersionStatus is not defined
+ ❯ released src/components/__tests__/ProductManagementDashboard.spec.ts:574:15
+    572|     const released = (): ProductVersion => ({
+    573|       ...mockVersions.find(v => v.id === 'ver-new-110')!,
+    574|       status: ProductVersionStatus.Released,
+       |               ^
+    575|       releaseProductBuildId: 'build-new-110-1',
+    576|     })
+ ❯ src/components/__tests__/ProductManagementDashboard.spec.ts:646:58
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/components/__tests__/ProductManagementDashboard.spec.ts > ProductManagementDashboard > release > sends the release once when itis confirmed twice before the server answers
+ReferenceError: ProductVersionStatus is not defined
+ ❯ released src/components/__tests__/ProductManagementDashboard.spec.ts:574:15
+    572|     const released = (): ProductVersion => ({
+    573|       ...mockVersions.find(v => v.id === 'ver-new-110')!,
+    574|       status: ProductVersionStatus.Released,
+       |               ^
+    575|       releaseProductBuildId: 'build-new-110-1',
+    576|     })
+ ❯ src/components/__tests__/ProductManagementDashboard.spec.ts:692:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  2 failed | 143 passed (145)
+   Start at  20:19:45
+   Duration  1.96s (setup 36%, tests 20%, environment 18%, transform 18%, import 7%)
+
+node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ 
