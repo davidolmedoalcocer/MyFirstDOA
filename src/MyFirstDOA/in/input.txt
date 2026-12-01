@@ -1,740 +1,243 @@
-node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ pnpm exec vue-tsc --noEmit
-src/api/__tests__/httpClient.spec.ts:4:29 - error TS2304: Cannot find name 'global'.
-
-4 const mockFetch = vi.mocked(global.fetch)
-                              ~~~~~~
-
-src/api/__tests__/httpClient.spec.ts:218:33 - error TS2304: Cannot find name 'global'.
-
-218       const clearSpy = vi.spyOn(global, 'clearTimeout')
-                                    ~~~~~~
-
-src/auth/__tests__/auth.spec.ts:61:19 - error TS2339: Property 'env' does not exist on type 'ImportMeta'.
-
-61       import.meta.env.VITE_TESTING = 'true'
-                     ~~~
-
-src/auth/__tests__/auth.spec.ts:68:26 - error TS2339: Property 'env' does not exist on type 'ImportMeta'.
-
-68       delete import.meta.env.VITE_TESTING
-                            ~~~
-
-src/auth/auth.ts:22:9 - error TS2353: Object literal may only specify known properties, and 'refreshIntervalMs' does not exist in type 'AuthConfig'.
-
-22         refreshIntervalMs: 30000,
-           ~~~~~~~~~~~~~~~~~
-
-src/auth/auth.ts:33:21 - error TS2339: Property 'env' does not exist on type 'ImportMeta'.
-
-33     if (import.meta.env.VITE_TESTING === 'true') {
-                       ~~~
-
-src/auth/auth.ts:102:15 - error TS2339: Property 'refreshIntervalMs' does not exist on type 'AuthConfig'.
-
-102     }, config.refreshIntervalMs)
-                  ~~~~~~~~~~~~~~~~~
-
-src/components/CustomerDrawer.vue:7:10 - error TS2322: Type '(values: CustomerType) => void' is not assignable to type 'SubmissionHandler<GenericObject, GenericObject, unknown>'.
-  Types of parameters 'values' and 'values' are incompatible.
-    Type 'GenericObject' is missing the following properties from type 'CustomerType': name, gitHubOrganization
-
-7         @submit="onConfirm">
-           ~~~~~~
-
-  node_modules/.pnpm/vee-validate@4.15.1_vue@3.5.45_typescript@5.9.3_/node_modules/vee-validate/dist/vee-validate.d.ts:1110:9
-    1110         onSubmit: SubmissionHandler<GenericObject>;
-                 ~~~~~~~~
-    The expected type comes from property 'onSubmit' which is declared here on type '__VLS_NormalizeComponentEvent<NonNullable<Partial<{ name: string; onSubmit: SubmissionHandler<GenericObject, GenericObject, unknown>; as: string; initialValues: Record<string, any>; ... 5 more...; keepValues: boolean; }> & Omit<...> & Record<...>>, { ...; }, "onSubmit", "submit", "submit">'
-
-src/components/__tests__/ConfigurationTabPanel.spec.ts:26:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-26   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/ConfigurationTabPanel.spec.ts:49:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-49     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/ConfigurationTabPanel.spec.ts:66:26 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-66     const { computed } = require('vue')
-                            ~~~~~~~
-
-src/components/__tests__/CustomerDrawer.spec.ts:109:28 - error TS7053: Element implicitly has an 'any' type because expression of type '0'can't be used to index type '{}'.
-  Property '0' does not exist on type '{}'.
-
-109     const confirmPayload = emitted().confirm?.[0]?.[0] as any
-                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-src/components/__tests__/ProductDrawer.spec.ts:10:21 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-10     const { ref } = require('vue')
-                       ~~~~~~~
-
-src/components/__tests__/ProductTabPanel.spec.ts:49:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-49   const { ref } = require('vue')
-                     ~~~~~~~
-
-src/components/__tests__/ProductTabPanel.spec.ts:70:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-70     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/ProductTabPanel.spec.ts:87:26 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-87     const { computed } = require('vue')
-                            ~~~~~~~
-
-src/components/__tests__/SecretsTabPanel.spec.ts:26:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-26   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/SecretsTabPanel.spec.ts:49:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-49     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/SecretsTabPanel.spec.ts:66:26 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-66     const { computed } = require('vue')
-                            ~~~~~~~
-
-src/components/__tests__/SettingConfigTabPanel.spec.ts:38:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-38     storeLoading: require('vue').ref(false),
-                     ~~~~~~~
-
-src/components/__tests__/SettingConfigTabPanel.spec.ts:39:17 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-39     storeError: require('vue').ref(undefined as string | undefined),
-                   ~~~~~~~
-
-src/components/__tests__/SettingConfigTabPanel.spec.ts:40:32 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-40     storeReferencedSettingIds: require('vue').ref(new Set<string>()),
-                                  ~~~~~~~
-
-src/components/__tests__/SettingConfigTabPanel.spec.ts:45:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-45   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/SettingConfigTabPanel.spec.ts:61:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-61     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/SettingDashboard.spec.ts:8:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-8   const { ref } = require('vue')
-                    ~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:87:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-87       expect(findFormField(container, 'Key')).toBeTruthy()
-                              ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:104:38 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-104       const keyField = findFormField(container, 'Key') as any
-                                         ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:150:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-150       expect(findFormField(container, 'Vault Key')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:151:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-151       expect(findFormField(container, 'Vault OCID')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:153:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-153       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Secret)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:155:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-155       expect(findFormField(container, 'Vault Key')).toBeTruthy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:156:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-156       expect(findFormField(container, 'Vault OCID')).toBeTruthy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:168:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-168       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Config)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:169:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-169       expect(findFormField(container, 'Vault Key')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:172:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-172       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Secret)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:174:43 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-174       const vaultKeyInput = findFormField(container, 'Vault Key')?.querySelector('infios-input') as any
-                                              ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:176:42 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-176       const vaultIdInput = findFormField(container, 'Vault OCID')?.querySelector('infios-input') as any
-                                             ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:183:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-183       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Secret)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:185:43 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-185       const vaultKeyInput = findFormField(container, 'Vault Key')?.querySelector('infios-input') as any
-                                              ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:199:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-199       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Retrieved)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:200:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-200       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Config)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:202:43 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-202       const strategyGroup = findFormField(container, 'Value Strategy')?.querySelector('infios-radio-group') as any
-                                              ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:204:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-204       expect(findFormField(container, 'Expression')).toBeTruthy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:211:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-211       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:213:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-213       expect(findFormField(container, 'Expression')).toBeTruthy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:214:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-214       expect(findFormField(container, 'Format')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:215:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-215       expect(findFormField(container, 'Length')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:220:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-220       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Generated)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:222:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-222       expect(findFormField(container, 'Format')).toBeTruthy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:223:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-223       expect(findFormField(container, 'Length')).toBeTruthy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:224:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-224       expect(findFormField(container, 'Expression')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:229:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-229       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Secret)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:231:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-231       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Retrieved)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:233:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-233       expect(findFormField(container, 'Expression')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:234:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-234       expect(findFormField(container, 'Format')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:235:28 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-235       expect(findFormField(container, 'Length')).toBeFalsy()
-                               ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:245:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-245       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Generated)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:246:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-246       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:248:45 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-248       const expressionInput = findFormField(container, 'Expression')?.querySelector('infios-input') as any
-                                                ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:259:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-259       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Generated)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:261:41 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-261       const formatGroup = findFormField(container, 'Format')?.querySelector('infios-radio-group') as any
-                                            ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:270:43 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-270       const strategyGroup = findFormField(container, 'Value Strategy')?.querySelector('infios-radio-group') as HTMLElement
-                                              ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:277:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-277       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Secret)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:279:43 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-279       const strategyGroup = findFormField(container, 'Value Strategy')?.querySelector('infios-radio-group') as HTMLElement
-                                              ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:289:38 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-289       const keyInput = findFormField(container, 'Key')?.querySelector('infios-input') as any
-                                         ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:292:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-292       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:304:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-304       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Secret)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:316:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-316       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Generated)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:333:38 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-333       const keyInput = findFormField(container, 'Key')?.querySelector('infios-input') as any
-                                         ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:337:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-337       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:338:45 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-338       const expressionInput = findFormField(container, 'Expression')?.querySelector('infios-input') as any
-                                                ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:347:38 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-347       const keyField = findFormField(container, 'Key') as any
-                                         ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:356:38 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-356       const keyInput = findFormField(container, 'Key')?.querySelector('infios-input') as any
-                                         ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:359:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-359       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:360:45 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-360       const expressionInput = findFormField(container, 'Expression')?.querySelector('infios-input') as any
-                                                ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:368:45 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-368       const expressionField = findFormField(container, 'Expression') as any
-                                                ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:380:41 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-380       await setInputValue(findFormField(container, 'Key')?.querySelector('infios-input') as any, 'NEW_KEY')
-                                            ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:381:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-381       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:382:41 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-382       await setInputValue(findFormField(container, 'Expression')?.querySelector('infios-input') as any, literal)
-                                            ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:395:41 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-395       await setInputValue(findFormField(container, 'Key')?.querySelector('infios-input') as any, 'NEW_KEY')
-                                            ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:396:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-396       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:397:41 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-397       await setInputValue(findFormField(container, 'Expression')?.querySelector('infios-input') as any, 'true-{{Unknown}}')
-                                            ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:402:29 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-402       expect((findFormField(container, 'Expression') as any).errors).toContain("References unsupported token 'Unknown'.")
-                                ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:407:39 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-407       const placement = findFormField(container, 'Placement') as any
-                                          ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:420:38 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-420       const keyInput = findFormField(container, 'Key')?.querySelector('infios-input') as any
-                                         ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:423:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-423       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Expression)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:424:45 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-424       const expressionInput = findFormField(container, 'Expression')?.querySelector('infios-input') as any
-                                                ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:445:38 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-445       const keyInput = findFormField(container, 'Key')?.querySelector('infios-input') as any
-                                         ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:448:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-448       await changeRadioGroup(container, 'Placement', SettingManifestPlacement.Secret)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:449:43 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-449       const vaultKeyInput = findFormField(container, 'Vault Key')?.querySelector('infios-input') as any
-                                              ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:451:42 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-451       const vaultIdInput = findFormField(container, 'Vault OCID')?.querySelector('infios-input') as any
-                                             ~~~~~~~~~
-
-src/components/__tests__/SettingDrawer.spec.ts:454:30 - error TS2345: Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.
-  Type 'Element' is missing the following properties from type 'HTMLElement': accessKey, accessKeyLabel, autocapitalize, autocorrect, and 129 more.
-
-454       await changeRadioGroup(container, 'Value Strategy', SettingValueStrategy.Retrieved)
-                                 ~~~~~~~~~
-
-src/components/__tests__/SettingRevisionView.spec.ts:8:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-8     mockSettings: require('vue').ref([] as any[]),
-                    ~~~~~~~
-
-src/components/__tests__/SettingRevisionView.spec.ts:10:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-10     storeLoading: require('vue').ref(false),
-                     ~~~~~~~
-
-src/components/__tests__/SettingRevisionView.spec.ts:11:17 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-11     storeError: require('vue').ref(undefined as string | undefined),
-                   ~~~~~~~
-
-src/components/__tests__/SettingRevisionView.spec.ts:16:24 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-16   const { reactive } = require('vue')
-                          ~~~~~~~
-
-src/components/__tests__/SettingSecretTabPanel.spec.ts:41:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-41     storeLoading: require('vue').ref(false),
-                     ~~~~~~~
-
-src/components/__tests__/SettingSecretTabPanel.spec.ts:42:17 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-42     storeError: require('vue').ref(undefined as string | undefined),
-                   ~~~~~~~
-
-src/components/__tests__/SettingSecretTabPanel.spec.ts:43:32 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-43     storeReferencedSettingIds: require('vue').ref(new Set<string>()),
-                                  ~~~~~~~
-
-src/components/__tests__/SettingSecretTabPanel.spec.ts:48:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-48   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/SettingSecretTabPanel.spec.ts:64:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-64     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/TemplateConfigDrawer.spec.ts:132:23 - error TS7053: Element implicitly has an 'any' type because expression of type '1' can't be used to index type '{}'.
-  Property '1' does not exist on type '{}'.
-
-132       const payload = emitted().confirm?.[0]?.[1] as any
-                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-src/components/__tests__/TemplateConfigTabPanel.spec.ts:37:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-37     storeLoading: require('vue').ref(false),
-                     ~~~~~~~
-
-src/components/__tests__/TemplateConfigTabPanel.spec.ts:38:17 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-38     storeError: require('vue').ref(undefined as string | undefined),
-                   ~~~~~~~
-
-src/components/__tests__/TemplateConfigTabPanel.spec.ts:43:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-43   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/TemplateConfigTabPanel.spec.ts:66:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-66     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/TemplateDashboard.spec.ts:18:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-18   const { ref } = require('vue')
-                     ~~~~~~~
-
-src/components/__tests__/TemplateDashboard.spec.ts:35:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-35     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/TemplateDrawer.spec.ts:23:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-23   const { ref } = require('vue')
-                     ~~~~~~~
-
-src/components/__tests__/TemplateProductTabPanel.spec.ts:18:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-18   const { ref } = require('vue')
-                     ~~~~~~~
-
-src/components/__tests__/TemplateProductTabPanel.spec.ts:36:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-36     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/TemplateSecretDrawer.spec.ts:136:23 - error TS7053: Element implicitly has an 'any' type because expression of type '0' can't be used to index type '{}'.
-  Property '0' does not exist on type '{}'.
-
-136       const payload = emitted().confirm?.[0]?.[0] as any
-                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-src/components/__tests__/TemplateSecretTabPanel.spec.ts:36:19 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-36     storeLoading: require('vue').ref(false),
-                     ~~~~~~~
-
-src/components/__tests__/TemplateSecretTabPanel.spec.ts:37:17 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-37     storeError: require('vue').ref(undefined as string | undefined),
-                   ~~~~~~~
-
-src/components/__tests__/TemplateSecretTabPanel.spec.ts:42:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-42   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/TemplateSecretTabPanel.spec.ts:62:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-62     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/TenantDashboard.ownership.spec.ts:45:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-45   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/TenantDashboard.ownership.spec.ts:89:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-89     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/TenantDashboard.spec.ts:23:29 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-23   const { ref, reactive } = require('vue')
-                               ~~~~~~~
-
-src/components/__tests__/TenantDashboard.spec.ts:71:38 - error TS2591: Cannot find name 'require'. Do you need to install type definitionsfor node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig.
-
-71     const { ref, computed, isRef } = require('vue')
-                                        ~~~~~~~
-
-src/components/__tests__/TenantDrawer.spec.ts:109:28 - error TS7053: Element implicitly has an 'any' type because expression of type '0' can't be used to index type '{}'.
-  Property '0' does not exist on type '{}'.
-
-109     const confirmPayload = emitted().confirm?.[0]?.[0] as any
-                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-src/test-setup.ts:10:1 - error TS2304: Cannot find name 'global'.
-
-10 global.Element.prototype.getAnimations = () => [];
-   ~~~~~~
-
-src/test-setup.ts:17:1 - error TS2304: Cannot find name 'global'.
-
-17 global.fetch = vi.fn();
-   ~~~~~~
-
-src/test-setup.ts:28:1 - error TS2591: Cannot find name 'process'. Do you need to install type definitions for node? Try `npm i --save-dev@types/node` and then add 'node' to the types field in your tsconfig.
-
-28 process.on('unhandledRejection', (reason) => {
-   ~~~~~~~
-
-src/test-setup.ts:28:35 - error TS7006: Parameter 'reason' implicitly has an 'any' type.
-
-28 process.on('unhandledRejection', (reason) => {
-                                     ~~~~~~
-
-src/util/utils.ts:33:18 - error TS2503: Cannot find namespace 'NodeJS'.
-
-33     let timeout: NodeJS.Timeout
-                    ~~~~~~
-
-
-Found 126 errors in 26 files.
-
-Errors  Files
-     2  src/api/__tests__/httpClient.spec.ts:4
-     2  src/auth/__tests__/auth.spec.ts:61
-     3  src/auth/auth.ts:22
-     1  src/components/CustomerDrawer.vue:7
-     3  src/components/__tests__/ConfigurationTabPanel.spec.ts:26
-     1  src/components/__tests__/CustomerDrawer.spec.ts:109
-     1  src/components/__tests__/ProductDrawer.spec.ts:10
-     3  src/components/__tests__/ProductTabPanel.spec.ts:49
-     3  src/components/__tests__/SecretsTabPanel.spec.ts:26
-     5  src/components/__tests__/SettingConfigTabPanel.spec.ts:38
-     1  src/components/__tests__/SettingDashboard.spec.ts:8
-    67  src/components/__tests__/SettingDrawer.spec.ts:87
-     4  src/components/__tests__/SettingRevisionView.spec.ts:8
-     5  src/components/__tests__/SettingSecretTabPanel.spec.ts:41
-     1  src/components/__tests__/TemplateConfigDrawer.spec.ts:132
-     4  src/components/__tests__/TemplateConfigTabPanel.spec.ts:37
-     2  src/components/__tests__/TemplateDashboard.spec.ts:18
-     1  src/components/__tests__/TemplateDrawer.spec.ts:23
-     2  src/components/__tests__/TemplateProductTabPanel.spec.ts:18
-     1  src/components/__tests__/TemplateSecretDrawer.spec.ts:136
-     4  src/components/__tests__/TemplateSecretTabPanel.spec.ts:36
-     2  src/components/__tests__/TenantDashboard.ownership.spec.ts:45
-     2  src/components/__tests__/TenantDashboard.spec.ts:23
-     1  src/components/__tests__/TenantDrawer.spec.ts:109
-     4  src/test-setup.ts:10
-     1  src/util/utils.ts:33
+node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ git --no-pager diff HEAD
+diff --git a/sharedUIComponents/src/components/__tests__/ProductDrawer.spec.ts b/sharedUIComponents/src/components/__tests__/ProductDrawer.spec.ts
+index 25475ab4..bbc7a3bd 100644
+--- a/sharedUIComponents/src/components/__tests__/ProductDrawer.spec.ts
++++ b/sharedUIComponents/src/components/__tests__/ProductDrawer.spec.ts
+@@ -34,8 +34,8 @@ const mockProducts: TenantProduct[] = [
+     currentVersion: '1.0.0',
+     currentProductBuildId: 'pv-1',
+     productBuilds: [
+-      { id: 'pv-1', version: '1.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '1.0.0', majorVersion: 1, minorVersion: 0, patchVersion: 0 } },
+-      { id: 'pv-2', version: '2.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '2.0.0', majorVersion: 2, minorVersion: 0, patchVersion: 0 } },
++      { id: 'pv-1', version: '1.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', isActive: true, productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '1.0.0', majorVersion: 1, minorVersion: 0, patchVersion: 0 } },
++      { id: 'pv-2', version: '2.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', isActive: true, productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '2.0.0', majorVersion: 2, minorVersion: 0, patchVersion: 0 } },
+     ],
+   },
+   {
+@@ -45,7 +45,7 @@ const mockProducts: TenantProduct[] = [
+     currentVersion: '3.0.0',
+     currentProductBuildId: 'pv-3',
+     productBuilds: [
+-      { id: 'pv-3', version: '3.0.0', productVersionId: 'ver-prod-2', registeredAt: '2026-01-01T00:00:00Z', productVersion: { id: 'ver-prod-2', productId: 'prod-2', version: '3.0.0', majorVersion: 3, minorVersion: 0, patchVersion: 0 } },
++      { id: 'pv-3', version: '3.0.0', productVersionId: 'ver-prod-2', registeredAt: '2026-01-01T00:00:00Z', isActive: true, productVersion: { id: 'ver-prod-2', productId: 'prod-2', version: '3.0.0', majorVersion: 3, minorVersion: 0, patchVersion: 0 } },
+     ],
+   },
+ ]
+@@ -59,8 +59,8 @@ const productsWithOlderVersion: TenantProduct[] = [
+     currentVersion: '2.0.0',
+     currentProductBuildId: 'pv-2',
+     productBuilds: [
+-      { id: 'pv-1', version: '1.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '1.0.0', majorVersion: 1, minorVersion: 0, patchVersion: 0 } },
+-      { id: 'pv-2', version: '2.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '2.0.0', majorVersion: 2, minorVersion: 0, patchVersion: 0 } },
++      { id: 'pv-1', version: '1.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', isActive: true, productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '1.0.0', majorVersion: 1, minorVersion: 0, patchVersion: 0 } },
++      { id: 'pv-2', version: '2.0.0', productVersionId: 'ver-prod-1', registeredAt: '2026-01-01T00:00:00Z', isActive: true, productVersion: { id: 'ver-prod-1', productId: 'prod-1', version: '2.0.0', majorVersion: 2, minorVersion: 0, patchVersion: 0 } },
+     ],
+   },
+ ]
+diff --git a/sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts b/sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts
+index ec616383..c0c8067b 100644
+--- a/sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts
++++ b/sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts
+@@ -294,9 +294,9 @@ describe('ProductTabPanel', () => {
+         id: 'prod-9', productName: 'Product Nine', namespace: 'ns', customerId: 'c',
+         productVersions: [
+           { id: 'v1', productId: 'prod-9', version: '1.0.0', majorVersion: 1, minorVersion: 0, patchVersion: 0,
+-            productBuilds: [{ id: 'b1', productVersionId: 'v1', version: '1.0.0', registeredAt: '2026-01-01T00:00:00Z' }] },
++            productBuilds: [{ id: 'b1', productVersionId: 'v1', version: '1.0.0', registeredAt: '2026-01-01T00:00:00Z', isActive: true }]},
+           { id: 'v2', productId: 'prod-9', version: '1.1.0', majorVersion: 1, minorVersion: 1, patchVersion: 0,
+-            productBuilds: [{ id: 'b2', productVersionId: 'v2', version: '1.1.0', registeredAt: '2026-01-02T00:00:00Z' }] },
++            productBuilds: [{ id: 'b2', productVersionId: 'v2', version: '1.1.0', registeredAt: '2026-01-02T00:00:00Z', isActive: true }]},
+         ],
+       } as never])
+       const wrapper = mountWithStubs()
+@@ -316,9 +316,9 @@ describe('ProductTabPanel', () => {
+       // PBI 509997: the Build has no productId; it's reached through the expanded parent version.
+       const { getProductBuilds } = await import('../../services')
+       vi.mocked(getProductBuilds).mockResolvedValueOnce([
+-        { id: 'b1', productVersionId: 'v1', version: '1.1.0', registeredAt: '2026-01-01T00:00:00Z',
++        { id: 'b1', productVersionId: 'v1', version: '1.1.0', registeredAt: '2026-01-01T00:00:00Z', isActive: true,
+           productVersion: { id: 'v1', productId: 'prod-1', version: '1.1.0', majorVersion: 1, minorVersion: 1, patchVersion: 0 } },
+-        { id: 'b2', productVersionId: 'v9', version: '9.0.0', registeredAt: '2026-01-01T00:00:00Z',
++        { id: 'b2', productVersionId: 'v9', version: '9.0.0', registeredAt: '2026-01-01T00:00:00Z', isActive: true,
+           productVersion: { id: 'v9', productId: 'prod-other', version: '9.0.0', majorVersion: 9, minorVersion: 0, patchVersion: 0 } },
+       ])
+       const wrapper = mountWithStubs()
+diff --git a/sharedUIComponents/src/components/__tests__/ProductTabPanels.spec.ts b/sharedUIComponents/src/components/__tests__/ProductTabPanels.spec.ts
+index b08c6322..00c7b526 100644
+--- a/sharedUIComponents/src/components/__tests__/ProductTabPanels.spec.ts
++++ b/sharedUIComponents/src/components/__tests__/ProductTabPanels.spec.ts
+@@ -55,7 +55,7 @@ function tableChange(wrapper: VueWrapper, detail: Record<string, unknown>) {
+ }
+ 
+ const build = (id: string, registeredAt: string, version: string): ProductBuild => ({
+-  id, productVersionId: 'v', version, registeredAt,
++  id, productVersionId: 'v', version, registeredAt, isActive: true,
+ })
+ 
+ const builds: ProductBuild[] = [
+diff --git a/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts b/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
+index 68bb5c0d..98ad39dd 100644
+--- a/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
++++ b/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
+@@ -142,9 +142,9 @@ describe('TemplateProductTabPanel', () => {
+     // PBI 509997: the Build has no productId; it's reached through the expanded parent version.
+     const { getProductBuilds } = await import('../../services')
+     vi.mocked(getProductBuilds).mockResolvedValueOnce([
+-      { id: 'b1', productVersionId: 'v1', version: '1.1.0', registeredAt: '2026-01-01T00:00:00Z',
++      { id: 'b1', productVersionId: 'v1', version: '1.1.0', registeredAt: '2026-01-01T00:00:00Z', isActive: true,
+         productVersion: { id: 'v1', productId: 'p1', version: '1.1.0', majorVersion: 1, minorVersion: 1, patchVersion: 0 } },
+-      { id: 'b2', productVersionId: 'v2', version: '2.1.0', registeredAt: '2026-01-01T00:00:00Z',
++      { id: 'b2', productVersionId: 'v2', version: '2.1.0', registeredAt: '2026-01-01T00:00:00Z', isActive: true,
+         productVersion: { id: 'v2', productId: 'p2', version: '2.1.0', majorVersion: 2, minorVersion: 1, patchVersion: 0 } },
+     ])
+     const wrapper = mount(TemplateProductTabPanel, {
+diff --git a/sharedUIComponents/src/helpers/__tests__/tenantProductFilters.spec.ts b/sharedUIComponents/src/helpers/__tests__/tenantProductFilters.spec.ts
+index 5a91381a..e6b0a9b3 100644
+--- a/sharedUIComponents/src/helpers/__tests__/tenantProductFilters.spec.ts
++++ b/sharedUIComponents/src/helpers/__tests__/tenantProductFilters.spec.ts
+@@ -158,7 +158,7 @@ describe('tenantProductFilters', () => {
+     })
+ 
+     const build = (id: string): ProductBuild => ({
+-      id, productVersionId: 'v', version: id, registeredAt: '2026-01-01T00:00:00Z',
++      id, productVersionId: 'v', version: id, registeredAt: '2026-01-01T00:00:00Z', isActive: true,
+     })
+     const version = (id: string, productBuilds?: ProductBuild[]): ProductVersion =>
+       ({ id, productId: 'p1', version: id, majorVersion: 1, minorVersion: 0, patchVersion: 0, productBuilds } as ProductVersion)
+diff --git a/sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts b/sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts
+index f628acc2..61895279 100644
+--- a/sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts
++++ b/sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts
+@@ -10,6 +10,7 @@ function makeVersion({ majorVersion = 1, minorVersion = 0, patchVersion = 0, ...
+     id: '1',
+     productVersionId: 'v1',
+     registeredAt: '2026-01-01T00:00:00Z',
++    isActive: true,
+     version: `${majorVersion}.${minorVersion}.${patchVersion}`,
+     productVersion: {
+       id: 'v1', productId: 'p1', version: `${majorVersion}.${minorVersion}.${patchVersion}`,
+diff --git a/sharedUIComponents/src/mocks/productManagementMockData.ts b/sharedUIComponents/src/mocks/productManagementMockData.ts
+index 692c02aa..07ebca79 100644
+--- a/sharedUIComponents/src/mocks/productManagementMockData.ts
++++ b/sharedUIComponents/src/mocks/productManagementMockData.ts
+@@ -33,7 +33,7 @@ export const mockVersions: ProductVersion[] = [
+ // it's an optional override most products don't send.
+ function mockBuild(id: string, productVersionId: string, version: string, registeredAt: string): ProductBuild {
+   const prereleaseLabel = version.includes('-') ? version.slice(version.indexOf('-') + 1) : undefined
+-  return { id, productVersionId, version, prereleaseLabel, registeredAt }
++  return { id, productVersionId, version, prereleaseLabel, isActive: true, registeredAt }
+ }
+ 
+ // 20 builds on Warehouse Service 2.1.0 so the default 10-row page has a second page.
+diff --git a/sharedUIComponents/src/models/productBuild.ts b/sharedUIComponents/src/models/productBuild.ts
+index 510b4603..d4d36df5 100644
+--- a/sharedUIComponents/src/models/productBuild.ts
++++ b/sharedUIComponents/src/models/productBuild.ts
+@@ -7,6 +7,9 @@ export interface ProductBuild {
+     // Optional image override; most products deploy the image matching `version`.
+     dockerImageTag?: string | null
+     prereleaseLabel?: string
++    // The API always sends IsActive: a non-null bool, required by the database, default true. An inactive
++    // Build can't be chosen as the release Build.
++    isActive: boolean
+     productVersionId: string
+     registeredAt: string
+     // PBI 509997 (ADR-004 Decision 2): the Build reaches its Product (productVersion.productId) and
+diff --git a/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts b/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
+index 04795eff..f5248445 100644
+--- a/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
++++ b/sharedUIComponents/src/services/__tests__/productBuildService.spec.ts
+@@ -1,5 +1,5 @@
+ import { describe, it, expect, vi, beforeEach } from 'vitest'
+-import { getProductBuilds } from '../productBuildService'
++import { getBuildsOfVersion, getProductBuilds } from '../productBuildService'
+ 
+ vi.mock('../../api', () => ({
+   odataClient: {
+@@ -42,4 +42,52 @@ describe('productBuildService', () => {
+       await expect(getProductBuilds()).rejects.toThrow('Server error')
+     })
+   })
++
++  describe('getBuildsOfVersion', () => {
++    it('filters on the parent version and orders newest first by RegisteredAt', async () => {
++      mockGet.mockResolvedValue({ value: [] })
++
++      await getBuildsOfVersion('v1')
++
++      expect(mockGet).toHaveBeenCalledWith('/productBuilds', {
++        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc' },
++      })
++    })
++
++    it('returns the rows of every page, in the order the service sent them', async () => {
++      const first = { id: 'b2', productVersionId: 'v1', version: '1.0.0-2', registeredAt: '2026-09-02T10:00:00Z', isActive: true }
++      const second = { id: 'b1', productVersionId: 'v1', version: '1.0.0-1', registeredAt: '2026-09-01T10:00:00Z', isActive: false }
++      const next = new URL('https://service.example/OData/ProductBuilds')
++      next.searchParams.set('$filter', 'productVersionId eq v1')
++      next.searchParams.set('$orderby', 'registeredAt desc')
++      next.searchParams.set('$skip', '1')
++      mockGet.mockResolvedValueOnce({ value: [first], '@odata.nextLink': next.toString() })
++      mockGet.mockResolvedValueOnce({ value: [second] })
++
++      const result = await getBuildsOfVersion('v1')
++
++      expect(result).toEqual([first, second])
++      expect(mockGet).toHaveBeenNthCalledWith(2, '/productBuilds', {
++        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc', $skip: '1' },
++      })
++    })
++
++    it('keeps the other caller params, and the parent filter and newest-first order always win', async () => {
++      mockGet.mockResolvedValue({ value: [] })
++
++      await getBuildsOfVersion('v1', {
++        params: { $filter: 'productVersionId eq other', $orderby: 'version asc', $select: 'id' },
++      })
++
++      expect(mockGet).toHaveBeenCalledWith('/productBuilds', {
++        params: { $filter: 'productVersionId eq v1', $orderby: 'registeredAt desc', $select: 'id' },
++      })
++    })
++
++    it('propagates errors from the client', async () => {
++      mockGet.mockRejectedValue(new Error('Server error'))
++
++      await expect(getBuildsOfVersion('v1')).rejects.toThrow('Server error')
++    })
++  })
+ })
+diff --git a/sharedUIComponents/src/services/productBuildService.ts b/sharedUIComponents/src/services/productBuildService.ts
+index f5709228..17dd6889 100644
+--- a/sharedUIComponents/src/services/productBuildService.ts
++++ b/sharedUIComponents/src/services/productBuildService.ts
+@@ -1,8 +1,28 @@
+ import { odataClient, type RequestConfig } from '../api'
+ import type { ProductBuild } from '../models'
++import { getAllPages } from './odataPaging'
+ 
+ const endpoint = '/productBuilds'
+ 
+ export function getProductBuilds(config?: RequestConfig): Promise<ProductBuild[]> {
+     return odataClient.get<{ value: ProductBuild[] }>(endpoint, config).then(res => res.value)
+ }
++
++/**
++ * Returns every Build of one Product Version, newest first by registration time (`RegisteredAt`), with
++ * every page read. Inactive Builds are included: the Builds table shows all of them, and only the
++ * release choice filters on `isActive`.
++ * @param productVersionId - The parent ProductVersion's id.
++ * @param config - Extra request options. Its params can add others (e.g. `$select`), but the parent filter
++ *   and the newest-first order always win: they are set after the caller's params.
++ */
++export function getBuildsOfVersion(productVersionId: string, config?: RequestConfig): Promise<ProductBuild[]> {
++    return getAllPages<ProductBuild>(endpoint, {
++        ...config,
++        params: {
++            ...(config?.params as Record<string, string> ?? {}),
++            $filter: `productVersionId eq ${productVersionId}`,
++            $orderby: 'registeredAt desc',
++        },
++    })
++}
 node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ 
