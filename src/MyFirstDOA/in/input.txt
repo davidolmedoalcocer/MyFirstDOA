@@ -1,1 +1,8 @@
-sed -i '/^  SettingManifestPlacement,$/i\  ProductVersionStatus,' src/components/__tests__/ProductManagementDashboard.spec.ts && pnpm exec vitest run src/services/__tests__/productVersionService.spec.ts src/stores/__tests__/productManagement.spec.ts src/components/__tests__/ProductReleaseDrawer.spec.ts src/components/__tests__/ProductManagementDashboard.spec.ts
+ ✓ src/components/__tests__/ProductManagementDashboard.spec.ts (68 tests) 735ms
+
+ Test Files  4 passed (4)
+      Tests  145 passed (145)
+   Start at  20:23:14
+   Duration  1.91s (setup 39%, tests 22%, environment 21%, import 9%, transform 8%)
+
+node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ 
