@@ -1,1 +1,42 @@
-head -n 40 src/components/__tests__/ProductManagementDashboard.spec.ts
+node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ head -n 40 src/components/__tests__/ProductManagementDashboard.spec.ts
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import ProductManagementDashboard from '../ProductManagementDashboard.vue'
+import { HttpError } from '../../api'
+import { useProductManagementStore } from '../../stores'
+import { mockBuilds, mockVersions } from '../../mocks/productManagementMockData'
+import {
+  SettingManifestPlacement,
+  SettingValueStrategy,
+  type Product,
+  type ProductBuild,
+  type ProductVersion,
+  type ProductVersionSetting,
+} from '../../models'
+import {
+  checkProductHasReferences,
+  createProduct,
+  createProductVersion,
+  createSettingVersion,
+  deleteProduct,
+  getBuildsOfVersion,
+  getProductBuilds,
+  getProducts,
+  getProductVersions,
+  getProductVersionSettings,
+  getSettings,
+  releaseProductVersion,
+  updateProduct,
+} from '../../services'
+
+vi.mock('../../services')
+
+const { mockReferenceEvents } = vi.hoisted(() => ({ mockReferenceEvents: vi.fn() }))
+vi.mock('../../composables', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../composables')>()),
+  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
+  useProductReferenceEvents: mockReferenceEvents,
+}))
+
+node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ 
