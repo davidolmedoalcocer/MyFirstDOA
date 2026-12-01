@@ -1,8 +1,31 @@
- ✓ src/components/__tests__/ProductManagementDashboard.spec.ts (68 tests) 735ms
+Continúa con AB#494910.
 
- Test Files  4 passed (4)
-      Tests  145 passed (145)
-   Start at  20:23:14
-   Duration  1.91s (setup 39%, tests 22%, environment 21%, import 9%, transform 8%)
+Las 145 pruebas unitarias del último bloque pasaron correctamente después de agregar la importación faltante de ProductVersionStatus.
 
-node ➜ /workspaces/dev-portal/sharedUIComponents (pbi/494910_register-builds-for-product-versions) $ 
+Implementa el bloque completo de pruebas E2E de API establecido en nuestro plan.
+
+Cubre los siguientes comportamientos:
+
+- Persistencia, creación, lectura, actualización y eliminación de Builds en InDevelopment.
+- Filtrado por ProductVersionId, incluyendo Builds activos e inactivos.
+- Orden descendente por RegisteredAt.
+- Versiones sin Builds.
+- Validación de Version Tag.
+- Restricciones de modificación en Released y Deprecated.
+- Restricciones de escritura desde la API de clientes.
+- Impedir Release sin Builds elegibles.
+- Liberar una versión seleccionando explícitamente un Build que no sea necesariamente el más reciente.
+- Persistencia de ReleaseProductBuildId.
+- Ausencia de DockerImageTag en ProductVersion, conservando su uso en ProductBuild según ADR-004.
+
+Reutiliza las pruebas existentes cuando ya cubran un comportamiento. No dupliques cobertura innecesariamente.
+
+Respeta ADR-005, e2e-tests.md, los fixtures, builders y convenciones existentes. Utiliza @pbi-494910 según las reglas del repositorio.
+
+No implementes todavía las pruebas E2E de UI.
+
+No modifiques código funcional ni backend sin presentar evidencia de que existe un defecto.
+
+No ejecutes pruebas, no hagas commit ni push.
+
+Entrega los archivos modificados, una matriz de cobertura por criterio de aceptación y el comando para ejecutar las pruebas E2E de API.
