@@ -1,1 +1,24 @@
-cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run src/components/__tests__/ProductTabPanels.spec.ts src/components/__tests__/ProductManagementDashboard.spec.ts src/stores/__tests__/productManagement.spec.ts
+Continúa con AB#494910. Las últimas 151 pruebas unitarias pasaron correctamente.
+
+Implementa el bloque completo del flujo de Release, correspondiente a los criterios de aceptación 9, 10, 11 y 12.
+
+Respeta las decisiones previamente aprobadas:
+
+- Mostrar el botón Release únicamente cuando la versión esté InDevelopment y tenga al menos un Build activo.
+- Permitir seleccionar únicamente Builds activos pertenecientes a la versión seleccionada.
+- Requerir una selección explícita del usuario.
+- Implementar el drawer y la confirmación siguiendo los patrones existentes de UIKit y la referencia del PBI 494906.
+- Utilizar el endpoint de Release existente mediante productVersionService.
+- Manejar correctamente errores del servidor y evitar solicitudes duplicadas.
+- Después de una liberación exitosa, actualizar el estado de la versión y mostrar únicamente el Release Build seleccionado.
+- Implementar las pruebas unitarias correspondientes.
+
+No implementar Remove ni Deprecate.
+
+No modificar el backend salvo que identifiques un impedimento comprobado; en ese caso, repórtalo antes de modificarlo.
+
+No refactorizar funcionalidades ajenas al PBI.
+
+No ejecutar pruebas, commit ni push.
+
+Reporta los archivos modificados, los cambios realizados y el comando para ejecutar las pruebas afectadas.
