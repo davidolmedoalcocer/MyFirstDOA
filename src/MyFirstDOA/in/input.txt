@@ -1,29 +1,25 @@
-node ➜ /workspaces/dev-portal (pbi/494910_register-builds-for-product-versions) $ git show HEAD:sharedUIComponents/src/components/ProductManagementDashboard.vue | grep -n -B 10 -A 10 'New Version'
-71-        <infios-icon name="minus" />
-72-      </infios-button>
-73-    </div>
-74-    <div slot="sidebar-content" class="infios-flex infios-relative infios-gap-md infios-flex-col">
-75-      <div class="detail-grid">
-76-        <infios-text-block data-testid="product-name" pretext="Name" class="wrap-anywhere">{{ selectedProduct?.productName }}</infios-text-block>
-77-        <infios-text-block data-testid="product-namespace" pretext="Namespace" class="wrap-anywhere">{{ selectedProduct?.namespace }}</infios-text-block>
-78-      </div>
-79-      <div class="infios-flex infios-justify-between infios-align-items-center">
-80-        <infios-text-block weight="bold" size="comfortable">Versions</infios-text-block>
-81:        <!-- Add Version menu, as Templates' Add Template. 'New Version' is PBI 494906's; From Version needs a version to copy from. -->
-82-        <infios-dropdown hoist size="standard" data-testid="add-version" :disabled="!selectedProduct">
-83-          <infios-button slot="trigger" caret variant="ghost">Add Version</infios-button>
-84-          <infios-menu style="max-width: 200px;">
-85-            <infios-menu-item data-testid="add-version-new" disabled>
-86-              <infios-icon slot="prefix" name="plus" />
-87:              New Version
-88-            </infios-menu-item>
-89-            <infios-divider />
-90-            <infios-menu-item data-testid="add-version-from" :disabled="versions.length === 0" @infios-click="showVersionDrawer = true">
-91-              <infios-icon slot="prefix" name="content-copy" />
-92-              From Version
-93-            </infios-menu-item>
-94-          </infios-menu>
-95-        </infios-dropdown>
-96-      </div>
-97-      <div class="infios-flex infios-gap-sm infios-flex-col">
-node ➜ /workspaces/dev-portal (pbi/494910_register-builds-for-product-versions) $ 
+Prepara los datos necesarios para realizar las pruebas manuales de AB#494910.
+
+Ya creé desde Admin UI el producto PBI 494910 Manual Test, con Name y Namespace pbi-494910-manual-test.
+
+El ambiente de desarrollo está levantado y Admin UI funciona en localhost:35001.
+
+Utiliza exclusivamente la API del ambiente de desarrollo. Verifica su URL y contrato antes de ejecutar peticiones.
+
+En nuestro producto de prueba crea:
+
+- Versión 1.0.0: InDevelopment, sin Builds.
+- Versión 1.1.0: InDevelopment, con 12 Builds activos y un Build inactivo, con diferentes Version Tags.
+- Versión 1.2.0: InDevelopment, con únicamente Builds inactivos.
+- Versión 2.0.0: Released, con varios Builds registrados y el más antiguo seleccionado como Release Build.
+- Versión 2.1.0: Deprecated, con varios Builds registrados y un Release Build asignado.
+
+Utiliza los endpoints existentes, sin modificar directamente la base de datos.
+
+No modifiques otros productos, código fuente, archivos de configuración ni el ambiente E2E.
+
+Verifica mediante la API que los datos quedaron correctamente registrados.
+
+Entrega una tabla con las versiones, estados, Version Tags y resultados esperados en la interfaz.
+
+No hagas commit ni push.
