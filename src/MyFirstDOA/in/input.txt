@@ -1,32 +1,86 @@
-Continúa con AB#494910.
+• Escribí el bloque de pruebas E2E de Admin UI. No ejecuté Playwright, no hice commit ni push, y no toqué código funcional ni backend.
+  
+  Corrí solo comprobaciones estáticas:
+  - tsc --noEmit pasó sin errores.
+  - ESLint dio 0 errores y 1 advertencia en mi archivo (ver las notas).
+  - prettier --check . pasó.
+  - checkTags.ts aceptó los 288 tests.
+  - playwright --list muestra los 9 casos nuevos.
+  
+  Archivos modificados
+  
+  1. e2e/ui/tests/adminUi/ProductVersionBuilds.test.ts (nuevo): 9 pruebas, todas @pbi-494910 bajo el área @product-versions. Es archivo
+  nuevo porque ningún describe de Admin UI cubre la pestaña Builds.
+  2. e2e/ui/src/pages/ProductManagementPage.wrapper.ts:
+    - Localizadores de la pestaña Builds: tabla, encabezados, estado vacío, búsqueda, paginación, botones de acciones propias y botón
+  Release.
+    - Las propiedades releaseDrawer y releaseDialog (la confirmación 'Release Version', con ConfirmationDialogPage).
+    - Métodos getBuildRows, formatTimestamp, getBuildRowActions y releaseWithBuild.
+  
+  3. e2e/ui/src/pages/ReleaseDrawer.wrapper.ts (nuevo): page object del drawer de Release (opciones y selección de Build). Se exporta desde
+  index.ts.
+  4. e2e/ui/src/utils/ApiHelpers.ts: setProductBuildActive, getProductBuildsOf y getReleaseProductBuildId. Faltaban para desactivar Builds
+  y leer su estado desde la API.
+  
+  Pruebas añadidas
+  
+  1. La tabla lista los Builds de la versión del más nuevo al más antiguo, incluido uno inactivo. Compara contra lo que guardó la API
+  (orden y registeredAt) y comprueba los encabezados Timestamp y Version Tag.
+  2. Cambiar de versión muestra solo sus Builds, y una versión sin Builds muestra "No builds".
+  3. Con 12 Builds: página 1 con 10 filas, página 2 con 2 y vuelta a la 1; la búsqueda encuentra un Build, y una búsqueda sin coincidencias
+  muestra "No match found".
+  4. No hay botones en las acciones de la tabla ni acciones por fila, en una versión InDevelopment y en una Released.
+  5. Released y Deprecated muestran solo el Release Build, que es el más antiguo; una versión InDevelopment los muestra todos.
+  6. Release aparece solo con al menos un Build activo. Prueba una versión con un Build activo (control), una con solo uno inactivo y una
+  sin Builds.
+  7. El drawer ofrece solo los Builds activos (el inactivo no aparece), el botón queda deshabilitado hasta elegir, y Cancel cierra sin
+  liberar nada (la API sigue sin release id).
+  8. Cancelar la confirmación deja el drawer abierto, el estado InDevelopment y nada liberado.
+  9. Liberar con el Build más antiguo:
+    - La pantalla pasa a Released con una sola fila.
+    - La API tiene el id elegido.
+    - Tras page.reload() y volver a elegir producto y versión, sigue Released con ese único Build y el mismo id.
+  
+  Cobertura por criterio
+  
+  1. Builds cargados al elegir la versión: pruebas 1, 2 y 3.
+  2. Columnas Timestamp y Version Tag con valores reales: prueba 1. La hora esperada se calcula en el navegador con su zona horaria, no con
+  el formateador de la aplicación.
+  3. Persistidos con su versión: API (ya cubierto); la UI lo lee en 1, 2 y 9.
+  4. Crear, actualizar y eliminar por API, y bloqueo en Released y Deprecated: cubiertos por las pruebas de API. La UI solo lo observa en 4
+  y 5.
+  5. Sin controles de crear, editar o eliminar: prueba 4.
+  6. Sin Builds no se libera: prueba 6.
+  7. Selección explícita y solo Builds activos: prueba 7.
+  8. El Build elegido queda como Release Build: prueba 9, con persistencia en API y tras recargar.
+  9. Solo el Release Build en Released y Deprecated: pruebas 5 y 9.
+  10. DockerImageTag: sin pruebas de UI, porque la pantalla no lo muestra. Está en las pruebas de API.
+  11. Orden por defecto más reciente primero (propuesto por Eli): pruebas 1, 3 y 5.
+  
+  Impedimentos y riesgos
+  
+  No encontré ningún impedimento real. Estos puntos dependen del comportamiento de uikit y solo se resuelven ejecutando:
+  - Selectores sin verificar en ejecución: el selector [slot="main-actions"] > :is(infios-button, infios-icon-button),
+  buildsTable.getRowActionIcons y buildsPagination.clickNextPageArrow / clickPreviousPageArrow son las partes con más riesgo.
+  - Confirmación: supongo que releaseDialog.panel solo es visible mientras el diálogo está abierto, como indica el comentario de
+  ConfirmationDialogPage.
+  - Advertencia de ESLint: la prueba 5 muestra "Test has no assertions" porque sus aserciones están en funciones auxiliares. Es una
+  advertencia, no un error.
+  - Paginación en servidor: más de 100 Builds por versión no tiene prueba E2E. Lo cubren las pruebas unitarias del servicio con
+  @odata.nextLink.
+  - Estados de carga y error de la tabla: no tienen E2E, porque forzar un error de servidor no es posible con este stack. Solo hay pruebas
+  unitarias.
+  - Caracteres especiales: si algún Version Tag usara caracteres especiales de RegExp, ReleaseDrawer.selectBuild ya los escapa.
+  
+  Comando para ejecutar las pruebas
+  
+  cd /workspaces/dev-portal/e2e && pnpm exec playwright test --project=admin-ui --grep @pbi-494910
+  
+  Con la pila de pruebas levantada. Si no lo está, usa la tarea E2E: Run Tests con el filtro --project=admin-ui --grep @pbi-494910.
+ 
+▸ Credits: turn 26.23 • session 107.74 | Time: 4m 36s
 
-Las 16 pruebas E2E de API con @pbi-494910 pasaron correctamente contra el ambiente real de pruebas.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-sonnet-5.5 · medium · ◑ 47%                        /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-Implementa el bloque completo de pruebas E2E de Admin UI establecido en nuestro plan:
-
-- Cargar únicamente los Builds de la versión seleccionada.
-- Verificar las columnas Timestamp y Version Tag y sus valores reales.
-- Verificar el orden descendente por RegisteredAt.
-- Verificar búsqueda, paginación y estado vacío.
-- Cambiar entre versiones sin mostrar Builds de otra versión.
-- Verificar que no existen controles para crear, editar o eliminar Builds.
-- Mostrar Builds activos e inactivos en InDevelopment.
-- Mostrar únicamente el Release Build en Released y Deprecated.
-- Ocultar Release cuando no existen Builds activos.
-- Verificar que el drawer de Release ofrece únicamente Builds activos y requiere una selección explícita.
-- Liberar una versión seleccionando un Build distinto del más reciente.
-- Recargar la página, volver a seleccionar el producto y la versión, y verificar que únicamente aparece el Release Build elegido y que su identificador quedó persistido en la API.
-
-Respeta ADR-005, e2e-tests.md, los fixtures, builders y Page Objects existentes.
-
-Utiliza @pbi-494910 y el área correspondiente.
-
-Reutiliza infraestructura y cobertura existentes. Evita duplicaciones.
-
-Puedes ejecutar las comprobaciones estáticas de E2E, pero no ejecutes Playwright todavía.
-
-No modifiques código funcional ni backend sin presentar evidencia del defecto.
-
-No hagas commit ni push.
-
-Reporta los archivos modificados, las pruebas añadidas, la cobertura por criterio de aceptación y cualquier impedimento real.
+›  ask a question or describe a task ↵
