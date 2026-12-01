@@ -1,11 +1,11 @@
 **What's up?**
 
-Reviewed the Dev Portal codebase during the Thanksgiving holiday period.
+Merged the PRs for PBI 494908 and Bug 518333 and handed both over to QA for testing. Started working on PBI 494910 by reviewing the requirements, existing backend and frontend implementations, E2E test coverage, and preparing the implementation plan.
 
 **Top Priority**
 
-Continue reviewing the Dev Portal codebase and align with Eli on the next priorities.
+Continue working on PBI 494910, focusing on implementation and testing, with the goal of completing it by tomorrow.
 
 **Blockers**
 
-None at this time.
+No blockers at this time.
