@@ -1,111 +1,24 @@
-[+] up 9/9
- ✔ Image dev-portal-liquibase-testing:local Built                                                                                     25.4s
- ✔ Image dev-portal-service-testing:local   Built                                                                                     25.4s
- ✔ Image dev-portal-tenant-ui-testing:local Built                                                                                     25.4s
- ✔ Image dev-portal-admin-ui-testing:local  Built                                                                                     25.4s
- ✔ Container dev-portal-admin-ui-testing    Healthy                                                                                    4.7s
- ✔ Container dev-portal-postgres-testing    Healthy                                                                                    4.7s
- ✔ Container dev-portal-service-testing     Healthy                                                                                    4.7s
- ✔ Container dev-portal-tenant-ui-testing   Healthy                                                                                    4.7s
- ✔ Container dev-portal-liquibase-testing   Exited                                                                                     4.2s
+Las 16 pruebas E2E de API y 8 de las 9 pruebas E2E de Admin UI pasaron correctamente.
 
-Testing stack is up: API http://localhost:8080, tenant UI http://localhost:8081, Admin UI http://localhost:8083, Postgres localhost:5433
+La única prueba fallida es "the Builds table pages ten at a time, newest first, and searches by Version Tag".
 
-Building the test runner...
-[+] Building 0.9s (13/13) FINISHED                                                                                                         
- => [internal] load local bake definitions                                                                                            0.0s
- => => reading from stdin 2.73kB                                                                                                      0.0s
- => [internal] load build definition from Dockerfile                                                                                  0.0s
- => => transferring dockerfile: 820B                                                                                                  0.0s
- => [internal] load metadata for mcr.microsoft.com/playwright:v1.59.1-noble                                                           0.3s
- => [internal] load .dockerignore                                                                                                     0.0s
- => => transferring context: 111B                                                                                                     0.0s
- => [stage-0 1/6] FROM mcr.microsoft.com/playwright:v1.59.1-noble@sha256:b0ab6f3cb99aa7803adbc14d9027ec1785fc6e433b97e134e0f8fe61683  0.0s
- => => resolve mcr.microsoft.com/playwright:v1.59.1-noble@sha256:b0ab6f3cb99aa7803adbc14d9027ec1785fc6e433b97e134e0f8fe61683b6b53     0.0s
- => [internal] load build context                                                                                                     0.0s
- => => transferring context: 84.86kB                                                                                                  0.0s
- => CACHED [stage-0 2/6] WORKDIR /e2e                                                                                                 0.0s
- => CACHED [stage-0 3/6] RUN npm install -g pnpm@10                                                                                   0.0s
- => CACHED [stage-0 4/6] COPY package.json .npmrc ./                                                                                  0.0s
- => CACHED [stage-0 5/6] RUN --mount=type=secret,id=azure_token   if [ -s /run/secrets/azure_token ]; then   echo "//highjumpvso.pkg  0.0s
- => [stage-0 6/6] COPY . .                                                                                                            0.0s
- => exporting to image                                                                                                                0.3s
- => => exporting layers                                                                                                               0.1s
- => => exporting manifest sha256:99dc893bc3af2e75d33df573905709cb8d958d1be4e891c62f61ab2f170e836e                                     0.0s
- => => exporting config sha256:691bd5ce8f49899cf9861ce96011e901fcdc2e54234cb5d191261f9525490c1d                                       0.0s
- => => exporting attestation manifest sha256:dd0fa419b337f892de9464aca9f809c8dd7bed8e46192975a66e8d33830a0a6c                         0.0s
- => => exporting manifest list sha256:e8ae3bcfcbc21c44d276fbd63b842d948c5648a0b3629974e7d4afdb1e8c9220                                0.0s
- => => naming to docker.io/library/dev-portal-e2e-testing:local                                                                       0.0s
- => => unpacking to docker.io/library/dev-portal-e2e-testing:local                                                                    0.0s
- => resolving provenance for metadata file                                                                                            0.0s
-[+] build 1/1
- ✔ Image dev-portal-e2e-testing:local Built                                                                                            1.0s
+Error: Timeout 5000ms exceeded while waiting on the predicate.
 
-Running: playwright test --project=admin-ui --grep @pbi-494910
-[+] run 1/1
- ✔ Container dev-portal-e2e-run Created                                                                                                0.1s
-◇ injected env (0) from environments/automation.env // tip: ◈ encrypted .env [www.dotenvx.com]
+ProductVersionBuilds.test.ts:48:6
+ProductVersionBuilds.test.ts:143:13
 
-Running 9 tests using 8 workers
+Investiga exclusivamente esta prueba.
 
-◇ injected env (0) from environments/automation.env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
-◇ injected env (0) from environments/automation.env // tip: ◈ secrets for agents [www.dotenvx.com]
-◇ injected env (0) from environments/automation.env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
-◇ injected env (0) from environments/automation.env // tip: ⌘ suppress logs { quiet: true }
-◇ injected env (0) from environments/automation.env // tip: ⌘ enable debugging { debug: true }
-◇ injected env (0) from environments/automation.env // tip: ◈ secrets for agents [www.dotenvx.com]
-◇ injected env (0) from environments/automation.env // tip: ◈ secrets for agents [www.dotenvx.com]
-◇ injected env (0) from environments/automation.env // tip: ◈ encrypted .env [www.dotenvx.com]
-  ✓  1 …or Deprecated version shows only its release Build, while an In Development one shows them all @product-versions @pbi-494910 (6.5s)
-  ✓  2 …ease drawer offers only the active Builds, requires choosing one, and closes without releasing @product-versions @pbi-494910 (6.0s)
-  ✓  3 …ng another version shows only that version's Builds, and an empty state for one without Builds @product-versions @pbi-494910 (6.5s)
-  ✓  4 …ersion builds › cancelling the Release confirmation keeps the drawer open and releases nothing @product-versions @pbi-494910 (6.3s)
-  ✓  5 …on's Builds newest first, inactive ones too, with the Timestamp and Version Tag the API stored @product-versions @pbi-494910 (5.1s)
-  ✓  6 …207:3 › Product version builds › Release is offered only while the version has an active Build @product-versions @pbi-494910 (6.1s)
-  ✓  7 …lds › the Builds table has no controls to create, edit or remove Builds, in any version status @product-versions @pbi-494910 (6.1s)
-  ✘  8 …sion builds › the Builds table pages ten at a time, newest first, and searches by Version Tag @product-versions @pbi-494910 (12.9s)
-  ✓  9 …ng with a Build that is not the latest records it, and after a reload only that Build is shown @product-versions @pbi-494910 (6.8s)
+Revisa la instrucción de la línea 143, los Page Objects involucrados y los artefactos disponibles en e2e/playwright-report.
 
+Determina con evidencia si el problema está en la prueba o en la aplicación.
 
-  1) [admin-ui] › ui/tests/adminUi/ProductVersionBuilds.test.ts:122:3 › Product version builds › the Builds table pages ten at a time, newest first, and searches by Version Tag @product-versions @pbi-494910 
+Si el defecto está en la prueba, corrígelo sin debilitar las aserciones ni aumentar arbitrariamente el timeout.
 
-    Error: Timeout 5000ms exceeded while waiting on the predicate
+Si el defecto está en la aplicación, presenta la evidencia antes de modificar código funcional.
 
-      46 |   await expect(async () => {
-      47 |     expect((await productManagement.getBuildRows()).map((row) => row.versionTag)).toEqual(tags)
-    > 48 |   }).toPass({ timeout: 5000 })
-         |      ^
-      49 | }
-      50 |
-      51 | async function expectStatus(productManagement: ProductManagementPage, status: string) {
-        at expectBuildTags (/e2e/ui/tests/adminUi/ProductVersionBuilds.test.ts:48:6)
-        at /e2e/ui/tests/adminUi/ProductVersionBuilds.test.ts:143:13
+No modifiques las pruebas aprobadas ni investigues funcionalidades ajenas al problema.
 
-    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    test-results/ProductVersionBuilds-Produ-51794-and-searches-by-Version-Tag-admin-ui/test-failed-1.png
-    ────────────────────────────────────────────────────────────────────────────────────────────────
+No hagas commit ni push.
 
-    Error Context: test-results/ProductVersionBuilds-Produ-51794-and-searches-by-Version-Tag-admin-ui/error-context.md
-
-    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
-    test-results/ProductVersionBuilds-Produ-51794-and-searches-by-Version-Tag-admin-ui/trace.zip
-    Usage:
-
-        pnpm exec playwright show-trace test-results/ProductVersionBuilds-Produ-51794-and-searches-by-Version-Tag-admin-ui/trace.zip
-
-    ────────────────────────────────────────────────────────────────────────────────────────────────
-
-  1 failed
-    [admin-ui] › ui/tests/adminUi/ProductVersionBuilds.test.ts:122:3 › Product version builds › the Builds table pages ten at a time, newest first, and searches by Version Tag @product-versions @pbi-494910 
-  8 passed (14.8s)
-
-To open last HTML report run:
-
-  pnpm exec playwright show-report
-
-
-
-HTML report copied to e2e/playwright-report. Open it with the 'E2E: Show Last Report' task.
-
- *  The terminal process "/bin/bash '-c', 'bash /workspaces/dev-portal/.workspaceScripts/task_e2eRun.sh --project=admin-ui --grep @pbi-494910'" terminated with exit code: 1. 
- *  Terminal will be reused by tasks, press any key to close it. 
+Reporta la causa raíz, la evidencia y la corrección realizada.
