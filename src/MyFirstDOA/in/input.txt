@@ -1,15 +1,70 @@
-Revisamos el git diff de tu primera implementación de AB#494910.
+• Apliqué las dos correcciones. No ejecuté pruebas ni tsc, no hice commit ni push, y no toqué store, componentes visuales, backend ni el
+  flujo de Release.
+  
+  1. Protección del filtro y del orden en getBuildsOfVersion
+  
+  Cambio en sharedUIComponents/src/services/productBuildService.ts: los parámetros del llamador se colocan primero y $filter y $orderby
+  después, así que siempre prevalecen. Los demás parámetros compatibles (por ejemplo $select) se conservan.
+  
+  Prueba en services/__tests__/productBuildService.spec.ts: el test "merges the caller params after the filter and order" se reemplazó por
+  "keeps the other caller params, and the parent filter and newest-first order always win". Pasa $filter: 'productVersionId eq other' y
+  $orderby: 'version asc' junto con $select: 'id', y comprueba que la llamada envía productVersionId eq v1, registeredAt desc y $select:
+  'id'.
+  
+  Las páginas siguientes vienen de @odata.nextLink, que conserva el filtro y el orden que envió el servidor. getAllPages no usa los
+  parámetros del llamador en esas páginas, así que la protección también se mantiene ahí.
+  
+  2. isActive obligatorio en ProductBuild
+  
+  Evidencia del contrato con la API:
+  - devPortalService/src/Domain/Models/ProductBuild.cs:28: public bool IsActive { get; set; } = true;, no nullable.
+  - devPortalService/src/Infrastructure/Configurations/ProductBuildConfiguration.cs:31-33: IsRequired() y HasDefaultValue(true).
+  - database/liquibase/tables/product_builds.yaml: columna IsActive BOOLEAN con valor por defecto true y nullable: false.
+  
+  Consumidores legítimos sin isActive: no encontré ninguno. Ningún código de producción usa $select sobre Builds. Las expansiones
+  productVersions($expand=productBuilds($filter=isActive eq true)) y productVersion devuelven la entidad completa, así que incluyen
+  IsActive. Por eso no detuve la tarea.
+  
+  Cambio en el modelo (models/productBuild.ts): isActive: boolean, sin ?.
+  
+  Fixtures y mocks actualizados (solo donde había un objeto tipado o un mock que necesita el atributo):
+  
+  1. models/productBuild.ts: el campo pasa a obligatorio. Motivo: la API lo envía siempre y el contrato lo exige.
+  2. mocks/productManagementMockData.ts: mockBuild devuelve isActive: true. Motivo: el mock devuelve tipo ProductBuild.
+  3. components/__tests__/ProductTabPanels.spec.ts: el helper build() está tipado como ProductBuild.
+  4. helpers/__tests__/tenantProductFilters.spec.ts: el helper build() está tipado como ProductBuild.
+  5. helpers/__tests__/versionUtils.spec.ts: makeVersion devuelve ProductBuild.
+  6. components/__tests__/ProductDrawer.spec.ts: los Builds están dentro de mockProducts: TenantProduct[]. Se actualizaron cinco literales
+  con replace_all. Verifiqué con grep que todas las ocurrencias eran Builds.
+  7. components/__tests__/ProductTabPanel.spec.ts: Builds dentro de respuestas de getProducts y de getProductBuilds, ambas tipadas. Se
+  actualizaron cuatro literales.
+  8. components/__tests__/TemplateProductTabPanel.spec.ts: Builds dentro de vi.mocked(getProductBuilds).mockResolvedValueOnce, tipado. Se
+  actualizaron dos literales.
+  
+  Como registeredAt es obligatorio en el modelo, cualquier Build tipado debe contenerlo. Por eso busqué todas las apariciones de
+  registeredAt con grep y comprobé que cada literal tipado ya tiene isActive.
+  
+  No modificado: el primer test de productBuildService.spec.ts usa un array sin tipar con dockerImageTag, majorVersion y sin registeredAt.
+  Como no está tipado, no necesita isActive.
+  
+  Archivos modificados (10)
+  
+  - sharedUIComponents/src/services/productBuildService.ts: correction 1.
+  - sharedUIComponents/src/services/__tests__/productBuildService.spec.ts: prueba de la correction 1.
+  - sharedUIComponents/src/models/productBuild.ts: isActive obligatorio.
+  - sharedUIComponents/src/mocks/productManagementMockData.ts: mock tipado.
+  - sharedUIComponents/src/components/__tests__/ProductTabPanels.spec.ts: fixture tipado.
+  - sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts: fixtures tipados.
+  - sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts: fixtures tipados.
+  - sharedUIComponents/src/components/__tests__/ProductDrawer.spec.ts: fixtures tipados.
+  - sharedUIComponents/src/helpers/__tests__/tenantProductFilters.spec.ts: fixture tipado.
+  - sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts: fixture tipado.
+  
+  Pendiente para cuando lo autorices: ejecutar la prueba unitaria del servicio y la validación de tipos. Esta sesión no las ejecutó.
+ 
+▸ Credits: turn 4.67 • session 31.30 | Time: 1m 50s
 
-Autorizo exclusivamente las siguientes correcciones:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◑ 34%              /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-1. En getBuildsOfVersion, protege el filtro por productVersionId y el orden registeredAt desc para que config.params no pueda sobrescribirlos. Conserva los demás parámetros compatibles. Agrega una prueba unitaria que intente sobrescribir el filtro y el orden y compruebe que se mantienen los valores correctos.
-
-2. Declara isActive como boolean obligatorio en ProductBuild, siempre que confirmes que ese es el contrato de la API. Actualiza únicamente los mocks, fixtures y objetos tipados que necesiten ese atributo para mantener la compatibilidad. Si descubres que algún consumidor legítimo recibe Builds sin isActive, detente y presenta la evidencia antes de cambiar el contrato.
-
-No modifiques el store, componentes visuales, backend ni flujo de Release.
-
-No refactorices código ajeno a estas correcciones.
-
-Al terminar, reporta los archivos modificados y su justificación.
-
-No ejecutes pruebas, no hagas commit ni push y no delegues a otros agentes.
+›  ask a question or describe a task ↵
