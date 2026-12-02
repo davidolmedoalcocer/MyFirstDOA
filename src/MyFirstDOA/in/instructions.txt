@@ -1,1 +1,1 @@
---project=admin-ui --grep @pbi-494908 --repeat-each=10 --workers=1
+gh run view 46930486025 --attempt 2 --json status,conclusion,jobs
