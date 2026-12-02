@@ -1,1 +1,50 @@
-[AB#521823] fix(e2e): stabilize Select Key steps
+## Summary
+
+Stabilize the Select Key steps in Product Version Configurations E2E tests by waiting for the UIKit select to finish its closing animation before reopening it.
+
+## Root cause
+
+Confirmed by analyzing the Playwright trace from CI run 46756019617, specifically the first retry of the second-page configuration test.
+
+The trace shows that:
+
+- The Escape action finished at 4414 ms.
+- selectKey attempted to reopen the select immediately, at the same timestamp.
+- The popup was still closing.
+- The subsequent visibility assertion timed out because the option remained hidden.
+
+This confirms the close-animation race condition described in AB#521823.
+
+## Changes
+
+- Added toBeHidden() before opening the select in openKeyList and selectKey.
+- Added toBeHidden() after selecting an option.
+- Reused the existing synchronization pattern from ProductManagementPage.selectProduct (AB#507939).
+- Preserved existing assertions and timeouts.
+
+No application code changes, forced clicks, or waitForTimeout calls were introduced.
+
+## Validation
+
+- pnpm check: passed.
+- TypeScript: 0 errors.
+- ESLint: 0 errors and no new warnings.
+- Prettier: passed.
+
+Local E2E execution:
+
+`--project=admin-ui --grep @pbi-494908 --repeat-each=10`
+
+- 190 passed.
+- 0 failed.
+- 0 flaky.
+- Duration: 4.1 minutes.
+
+## Pending CI validation
+
+- [ ] First CI execution with zero flaky tests in ProductVersionConfigurations.test.ts.
+- [ ] Second consecutive CI execution with zero flaky tests in ProductVersionConfigurations.test.ts.
+
+The intermittent selectProduct failure was not independently confirmed by a trace. No changes were made to that helper, and all local repetitions passed.
+
+Closes AB#521823
