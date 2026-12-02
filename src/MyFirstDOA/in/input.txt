@@ -1,1 +1,1 @@
---project=admin-ui --grep @pbi-494908 --repeat-each=10
+[AB#521823] fix(e2e): stabilize Select Key steps
