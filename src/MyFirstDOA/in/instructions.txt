@@ -1,1 +1,1 @@
-gh run view 46930486025 --attempt 2 --json status,conclusion,jobs
+gh api repos/infios-tools/dev-portal/actions/runs/46930486025 --jq '{status, conclusion, run_attempt}'
