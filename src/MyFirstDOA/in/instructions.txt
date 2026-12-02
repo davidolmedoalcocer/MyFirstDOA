@@ -1,1 +1,1 @@
-gh api repos/infios-tools/dev-portal/actions/runs/46930486025/jobs --jq '.jobs[] | {name, status, conclusion, runner_name}'
+gh run cancel 46930486025
