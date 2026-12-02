@@ -1,89 +1,19 @@
-• Diagnóstico AB#521823
-  
-  No modifiqué código, no ejecuté pruebas y no hice commit ni push. El artifact e2e-report-admin-ui del run 46756019617 se descargó sin
-  problema y está en /tmp/ab521823/ (report/, idx/, traces/). Ese run es de la rama pbi/513624_nightly-ci-on-develop, commit 917a631.
-  
-  Qué contiene el artifact
-  - Hay 35 pruebas: 31 pasaron, 3 salieron flaky y 1 falló definitivamente. Esa prueba es la de la línea 565.
-  - Solo hay 4 traces (.zip), todos del reintento 1. La configuración usa trace: 'on-first-retry', así que el intento 0 de cada fallo no
-  tiene trace. Los fallos del intento 0 solo se pueden analizar por el texto del error.
-  - El trace del test 565 que sí existe es el del reintento 1, que falló. Ahí está la evidencia directa de la hipótesis de Eli.
-  
-  Evidencia del trace (test 565, reintento 1, 92cdad22…zip)
-  
-  Línea de tiempo desde test.trace, en milisegundos:
-  
-  ┌─────────────┬───────────────────────────────────┬─────────────────────────────────────────────────────────────────────┐
-  │ t (ms)      │ Acción                            │ Resultado                                                           │
-  ├─────────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
-  │ 4033 a 4160 │ openKeyList: click en el select   │ Se abre, con open y popup active                                    │
-  ├─────────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
-  │ 4354 a 4414 │ Escape                            │ Termina en 4414                                                     │
-  ├─────────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
-  │ 4414        │ selectKey hace click en el select │ Empieza 0 ms después de que termina Escape                          │
-  ├─────────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
-  │ 4540 a 9570 │ toBeVisible en la opción          │ Falla con hidden (error en AssignConfigurationDrawer.wrapper.ts:86) │
-  └─────────────┴───────────────────────────────────┴─────────────────────────────────────────────────────────────────────┘
-  
-  Los snapshots DOM y el log de Playwright muestran lo siguiente:
-  - En after@call@470, justo después de Escape, el <infios-select> ya no tiene el atributo open. El popup interno sigue con active y sin la
-  clase select--open. Es decir, el cierre está en animación. El frame de video de ese instante muestra la lista todavía visible.
-  - Playwright hizo el click sobre el select a pesar de ese estado. El log dice element is visible, enabled and stable, y performing click
-  action duró unos 30 ms. El chequeo de actionability mira solo el host del select, que no se mueve, y no ve la animación del popup.
-  - Después de ese click, el select queda con open presente pero el popup sin active. El snapshot after@call@474, tomado cuando venció el
-  timeout, tiene open=true y ningún popup. El frame final muestra el select enfocado y cerrado.
-  - Las opciones se resuelven con tabindex="-1" y hidden en los 9 reintentos del expect, durante 5 s. En la primera apertura, la misma
-  opción tenía tabindex="0".
-  
-  Conclusión: la hipótesis de Eli queda confirmada para este modo de fallo. Se reabre el select durante la animación de cierre posterior a
-  Escape, el click se pierde y el select queda cerrado.
-  
-  Código revisado
-  - selectKey y openKeyList (e2e/ui/src/pages/AssignConfigurationDrawer.wrapper.ts) hacen click en el select de inmediato. Después esperan
-  toBeVisible. No comprueban antes que el select esté cerrado.
-  - selectProduct (ProductManagementPage.wrapper.ts:269) tiene la protección de AB#507939: await expect(option).toBeHidden() antes del
-  click, y lo mismo después de elegir.
-  
-  Las pruebas con Escape seguido de selectKey están en las líneas 546 y 610 (el test 565). La del 756 hace Escape antes de selectProduct.
-  
-  Lo que el trace no confirma
-  
-  Cuatro de los cinco fallos del intento 0 (y del 2 del test 565) tienen otro síntoma: element is not stable al hacer click en la opción
-  durante 5 s, sin llegar al toBeVisible que falla en el caso anterior. No tienen trace, así que la causa de ese síntoma no está
-  confirmada.
-  
-  Lo que sí consta:
-  - Son los tests de las líneas 104 (línea 139), 234 (línea 289), 565 (intentos 0 y 2) y 734 (línea 758).
-  - Los de 104 y 234 son el segundo selectKey seguido del primero. El click de la opción cerró el select unos ms antes.
-  - En el test 734, selectProduct falla en el click de la opción (ProductManagementPage.wrapper.ts:276), a pesar de su guard toBeHidden().
-  Antes de eso hay un Escape sobre otro control (el dropdown "Add Version").
-  - En el trace del 104 que pasó, el segundo selectKey muestra un element is not stable breve (13 ms). Esto es compatible con una animación
-  que aún se mueve, pero no prueba nada por sí solo.
-  
-  Conclusión provisional: los cinco fallos siguen a un cierre de overlay en milisegundos. Es una correlación, no una causa comprobada. El
-  guard toBeHidden() de selectProduct no cubre el caso del test 734, así que su fallo intermitente sigue sin explicar.
-  
-  Corrección mínima propuesta (solo esperas de estado, sin waitForTimeout)
-  
-  Replicar en el wrapper de AssignConfigurationDrawer el patrón de selectProduct:
-  1. openKeyList: antes del click, await expect(this.keyOption()).toBeHidden().
-  2. selectKey: antes del click, await expect(option).toBeHidden(). Después de option.click(), await expect(option).toBeHidden(), antes del
-  toHaveJSProperty final.
-  
-  La espera debe ser sobre la opción oculta y no sobre el atributo open. El trace muestra que el atributo open ya no está mientras la
-  animación de cierre sigue en curso.
-  
-  Si tras aplicar esto siguen apareciendo not stable, el siguiente paso es capturar el trace del intento 0. Se puede hacer en la ejecución
-  local de --repeat-each=10 con --trace on, que ya es el valor por defecto fuera de CI.
-  
-  Pendiente de tu autorización
-  - Aplicar la corrección en AssignConfigurationDrawer.wrapper.ts.
-  - Ejecutar --project=admin-ui --grep @pbi-494908 --repeat-each=10.
-  - Documentar la causa en el PR. Las dos ejecuciones consecutivas de CI sin flaky solo se pueden verificar después de abrirlo.
- 
-▸ Credits: turn 5.95 • session 5.95 | Time: 3m 5s
+Autorizo implementar la corrección mínima de AB#521823, basándote en la evidencia obtenida del trace.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-sonnet-5.5 · medium · ◔ 8%                                   /workspaces/dev-portal · (bug/521823_fix-flaky-select-key-steps)
+- Corrige openKeyList y selectKey de AssignConfigurationDrawer.wrapper.ts utilizando el patrón de espera de estado de ProductManagementPage.selectProduct.
+- Espera a que las opciones estén ocultas antes de abrir el select.
+- Espera a que la lista esté visible después de abrirla y a que se cierre después de seleccionar.
+- Conserva las aserciones existentes.
+- No utilices waitForTimeout, clicks forzados ni incrementes los timeouts.
+- Respeta los estándares de Infios, UIKit y ADR-005.
+- Ejecuta pnpm check desde e2e.
 
-›  ask a question or describe a task ↵
+No modifiques selectProduct todavía, porque su causa específica no quedó confirmada mediante un trace.
+
+No modifiques código funcional de la aplicación.
+
+No ejecutes Playwright todavía; realizaremos la validación desde la tarea E2E: Run Tests de VS Code.
+
+No hagas commit ni push.
+
+Entrega el diff de la corrección y los resultados de las comprobaciones estáticas.
