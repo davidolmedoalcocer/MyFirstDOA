@@ -1,1 +1,1 @@
-git switch -c bug/521823_fix-flaky-select-key-steps
+--project=admin-ui --grep @pbi-494908 --repeat-each=10 --workers=1
