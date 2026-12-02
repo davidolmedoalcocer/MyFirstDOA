@@ -1,50 +1,21 @@
-## Summary
+La validación local de AB#521823 pasó con 190/190 pruebas, sin fallos ni flaky.
 
-Stabilize the Select Key steps in Product Version Configurations E2E tests by waiting for the UIKit select to finish its closing animation before reopening it.
+Creamos el PR #383 y los 11 checks de CI pasaron. Sin embargo, el run 46919224075 reportó 34 passed y 1 flaky en E2E (admin-ui).
 
-## Root cause
+La prueba intermitente es ProductVersionConfigurations.test.ts:734, llamada en línea 758.
 
-Confirmed by analyzing the Playwright trace from CI run 46756019617, specifically the first retry of the second-page configuration test.
+El error ocurre en ProductManagementPage.wrapper.ts:276, dentro de selectProduct, al ejecutar await option.click().
 
-The trace shows that:
+El log muestra primero "element is not stable" y posteriormente "element is not visible".
 
-- The Escape action finished at 4414 ms.
-- selectKey attempted to reopen the select immediately, at the same timestamp.
-- The popup was still closing.
-- The subsequent visibility assertion timed out because the option remained hidden.
+Descarga el artifact e2e-report-admin-ui del run 46919224075 y analiza el trace, video y error context disponibles.
 
-This confirms the close-animation race condition described in AB#521823.
+Investiga si el cierre del dropdown Add Version mediante Escape está relacionado con este fallo, como identificaste en el diagnóstico anterior.
 
-## Changes
+Confirma la causa mediante evidencia y propón la corrección mínima conforme a UIKit y ADR-005.
 
-- Added toBeHidden() before opening the select in openKeyList and selectKey.
-- Added toBeHidden() after selecting an option.
-- Reused the existing synchronization pattern from ProductManagementPage.selectProduct (AB#507939).
-- Preserved existing assertions and timeouts.
+No repitas el diagnóstico de selectKey ni openKeyList.
 
-No application code changes, forced clicks, or waitForTimeout calls were introduced.
+No modifiques código, no aumentes timeouts, no ejecutes pruebas y no hagas commit ni push.
 
-## Validation
-
-- pnpm check: passed.
-- TypeScript: 0 errors.
-- ESLint: 0 errors and no new warnings.
-- Prettier: passed.
-
-Local E2E execution:
-
-`--project=admin-ui --grep @pbi-494908 --repeat-each=10`
-
-- 190 passed.
-- 0 failed.
-- 0 flaky.
-- Duration: 4.1 minutes.
-
-## Pending CI validation
-
-- [ ] First CI execution with zero flaky tests in ProductVersionConfigurations.test.ts.
-- [ ] Second consecutive CI execution with zero flaky tests in ProductVersionConfigurations.test.ts.
-
-The intermittent selectProduct failure was not independently confirmed by a trace. No changes were made to that helper, and all local repetitions passed.
-
-Closes AB#521823
+Responde en español.
