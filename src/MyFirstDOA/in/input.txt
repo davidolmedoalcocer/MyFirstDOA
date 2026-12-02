@@ -1,1 +1,35 @@
-AB#494910 Register builds for product versions
+Title:
+[AB#494910] feat(products): register builds for product versions
+
+Description:
+## Summary
+
+- Replace mocked Build data with real API integration, including OData pagination.
+- Display Builds in descending registration timestamp order.
+- Support read-only Build visualization, search, pagination, loading, error, and empty states.
+- Implement the Release workflow with explicit selection of an active Build and confirmation.
+- Display only the selected Release Build for Released and Deprecated versions.
+- Reuse existing Infios UIKit components and testing conventions.
+
+## Testing
+
+- 1,206 unit tests passed before the timestamp correction.
+- 176 affected unit tests passed after the timestamp correction, including the new regression test.
+- 16 API E2E tests passed.
+- 9 Admin UI E2E tests passed after the timestamp correction.
+- Manual validation completed in the development environment.
+- No new TypeScript errors identified during the baseline comparison.
+
+## Test identifiers
+
+New data-testid attributes follow existing drawer and confirmation dialog patterns and provide stable selectors for unit and E2E tests, particularly where action labels are repeated.
+
+## Additional notes
+
+- No backend or database schema changes were required.
+- DockerImageTag remains an optional Build attribute, in accordance with ADR-004 and Eli's previous comment. Acceptance criterion 13 requires a wording update.
+- The Builds table remains as specified, following the discussion with Eli regarding active and inactive Builds.
+- Admin Portal user documentation remains pending.
+- Potential integration overlap with AB#494906 should be considered during review.
+
+Closes AB#494910
