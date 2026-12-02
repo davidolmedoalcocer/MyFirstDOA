@@ -1,75 +1,17 @@
-• Implementé closeAddVersionMenu y lo usé en el test de la línea 734. pnpm check sale con código 0. No ejecuté Playwright, no hice commit
-  ni push, y no toqué selectProduct, selectKey ni openKeyList.
-  
-  Diff
-  
-  --- a/e2e/ui/src/pages/ProductManagementPage.wrapper.ts
-  +++ b/e2e/ui/src/pages/ProductManagementPage.wrapper.ts
-  @@ -365,6 +365,27 @@
-  +  /**
-  +   * Closes the open Add Version menu with Escape and waits until its close animation has finished, so the next
-  +   * click on another select is not lost to the animation (AB#521823).
-  +   */
-  +  async closeAddVersionMenu(): Promise<void> {
-  +    // The listener is set before Escape, so the event can't fire unseen. The flag lives on globalThis because
-  +    // the event fires in the page, and the poll below reads it back through the same page.
-  +    await this.addVersionDropdown.locator.evaluate((el) => {
-  +      const state = globalThis as unknown as Record<string, boolean>
-  +      state.addVersionMenuClosed = false
-  +      el.addEventListener('infios-after-hide', () => (state.addVersionMenuClosed = true), { once: true })
-  +    })
-  +    await this.page.keyboard.press('Escape')
-  +    await expect
-  +      .poll(() => this.page.evaluate(() => (globalThis as unknown as Record<string, boolean>).addVersionMenuClosed), {
-  +        timeout: 5000,
-  +      })
-  +      .toBe(true)
-  +    await expect(this.addVersionFromItem.locator).toBeHidden()
-  +  }
-  +
-  --- a/e2e/ui/tests/adminUi/ProductVersionConfigurations.test.ts
-  +++ b/e2e/ui/tests/adminUi/ProductVersionConfigurations.test.ts
-  @@ -753,7 +753,7 @@
-         await TestHelpers.expectDisabled(productManagement.addVersionFromItem, true)
-         await TestHelpers.expectDisabled(productManagement.addVersionNewItem, true)
-  -      await page.keyboard.press('Escape')
-  +      await productManagement.closeAddVersionMenu()
-  
-  Total: 22 líneas añadidas, 1 eliminada.
-  
-  Decisiones
-  
-  - Espera acotada. La espera usa expect.poll con timeout: 5000, que es el valor por defecto de Playwright en este repo. No lo subí. Si el
-  evento no llega, la prueba falla a los 5 s con un mensaje claro en vez de esperar hasta el timeout del test.
-  - Listener antes de Escape. El listener se registra en una llamada separada, antes de keyboard.press('Escape'), para que el evento no
-  pueda dispararse sin verse.
-  - globalThis y no window. El primer intento usó window, y tsc lo rechazó porque el proyecto no incluye tipos DOM. Con globalThis el
-  tipado pasa, y en el navegador es el mismo objeto global.
-  - Solo en ese test. Los otros dos Escape del archivo (líneas 546 y 610) cierran otros selects y no se tocaron.
-  - Aserción final. Tras el evento, toBeHidden() sobre el ítem "From Version" confirma el estado final. Es el mismo patrón que usa ADR-005
-  para menús que se cierran.
-  
-  Comprobaciones estáticas
-  
-  - pnpm check (desde e2e/), exit 0:
-    - tsc --noEmit: sin errores.
-    - ESLint: 0 errores. Las 148 advertencias ya existían en otros archivos. Ninguna corresponde a los dos archivos tocados.
-    - Prettier: correcto.
-    - Tag check: 263 tests, cada uno con un tag @pbi- y un área.
-  
-  Lo que no está confirmado
-  
-  La causa del cierre espontáneo del select sigue siendo una hipótesis. El trace del intento que falló no existe, y el video no muestra el
-  instante del fallo. Esta corrección espera a que termine la animación de Add Version antes de seguir. Eso elimina la carrera que muestra
-  el trace que pasó (Escape a 4701 ms, click en el select a 4955 ms), pero no demuestra que esa carrera sea la causa de los fallos de CI.
-  
-  Antes de dar por cerrado el bug, hace falta la validación pendiente: --project=admin-ui --grep @pbi-494908 --repeat-each=10, y dos
-  ejecuciones de CI consecutivas sin flaky. Si el fallo reaparece, el trace del intento 0 solo se obtiene con --trace on en un reintento
-  local.
- 
-▸ Credits: turn 1.38 • session 15.86 | Time: 1m 12s
+La segunda ejecución local de --project=admin-ui --grep @pbi-494908 --repeat-each=10 terminó con 188 pruebas aprobadas y 2 fallidas.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◔ 13%                        /workspaces/dev-portal · (bug/521823_fix-flaky-select-key-steps)
+Fallaron las pruebas de ProductVersionConfigurations.test.ts de las líneas 234 y 565.
 
-›  ask a question or describe a task ↵
+La prueba de la línea 734 no aparece entre las fallidas.
+
+Analiza exclusivamente los traces de estos dos fallos en e2e/test-results o e2e/playwright-report.
+
+A diferencia de los fallos anteriores de CI, ahora disponemos de traces locales de los intentos fallidos.
+
+Determina por qué las esperas toBeHidden() no fueron suficientes y verifica si necesitamos utilizar infios-after-hide también en AssignConfigurationDrawer, siguiendo ADR-005 y la documentación de UIKit.
+
+Confirma la causa con evidencia antes de proponer cambios.
+
+No modifiques código, no ejecutes nuevamente las 190 pruebas, no aumentes timeouts, no hagas commit ni push.
+
+Entrega únicamente la causa, la evidencia y la corrección mínima necesaria.
