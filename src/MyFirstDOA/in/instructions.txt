@@ -1,1 +1,1 @@
-Hi Peter, Eli suggested I reach out to you before starting work on this PBI, as you worked on a related item. Could you please share what has already been implemented and what might still be pending? If you think a quick meeting would be helpful, just let me know. Thanks!
+Get-Content "$env:USERPROFILE\.wslconfig"
