@@ -1,1 +1,1 @@
-Closing and reopening the PR worked. All 11 checks passed, and all 35 admin-ui E2E tests passed with zero flaky tests. We now have two consecutive successful CI runs.
+Hi Eli, I've updated PR #382 with the latest changes from develop, including the fix for Bug 521823. All 11 CI checks are now passing. The PR is ready for review.
