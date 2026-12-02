@@ -1,1 +1,3 @@
-[AB#521823] fix(e2e): wait for Add Version menu to close
+Hi Eli, the first CI run for Bug 521823 passed with zero flaky tests. However, the second run has been stuck in the queue for over an hour, and I haven't been able to cancel it through either the GitHub UI or CLI.
+
+Is there another way to unblock or restart this execution so we can complete the remaining acceptance criterion?
