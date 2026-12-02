@@ -1,1 +1,208 @@
-git grep -n -A 20 '^on:' -- .github/workflows/
+node ➜ /workspaces/dev-portal (bug/521823_fix-flaky-select-key-steps) $ git grep -n -A 20 '^on:' -- .github/workflows/
+.github/workflows/cd.yml:2:on:
+.github/workflows/cd.yml-3-  push:
+.github/workflows/cd.yml-4-    branches: 
+.github/workflows/cd.yml-5-      - develop
+.github/workflows/cd.yml-6-      - 'release/**'
+.github/workflows/cd.yml-7-  workflow_dispatch: 
+.github/workflows/cd.yml-8-    
+.github/workflows/cd.yml-9-permissions:
+.github/workflows/cd.yml-10-  actions: read
+.github/workflows/cd.yml-11-  contents: read
+.github/workflows/cd.yml-12-  packages: write
+.github/workflows/cd.yml-13-
+.github/workflows/cd.yml-14-env:
+.github/workflows/cd.yml-15-  REGISTRY: ghcr.io
+.github/workflows/cd.yml-16-  API_URL: ${{ vars.API_URL }}
+.github/workflows/cd.yml-17-  TAG_VALUE: ${{ github.ref_name }}
+.github/workflows/cd.yml-18-
+.github/workflows/cd.yml-19-jobs:
+.github/workflows/cd.yml-20-  api:
+.github/workflows/cd.yml-21-    name: "Build, Scan & Publish: API"
+.github/workflows/cd.yml-22-    runs-on: ubuntu-latest
+--
+.github/workflows/ci.yml:2:on:
+.github/workflows/ci.yml-3-  push:
+.github/workflows/ci.yml-4-    branches: [ develop, 'release/**' ]
+.github/workflows/ci.yml-5-  pull_request:
+.github/workflows/ci.yml-6-    branches: '**'
+.github/workflows/ci.yml-7-  workflow_dispatch:
+.github/workflows/ci.yml-8-
+.github/workflows/ci.yml-9-jobs:
+.github/workflows/ci.yml-10-  shared-ui-components:
+:...skipping...
+.github/workflows/cd.yml:2:on:
+.github/workflows/cd.yml-3-  push:
+.github/workflows/cd.yml-4-    branches: 
+.github/workflows/cd.yml-5-      - develop
+.github/workflows/cd.yml-6-      - 'release/**'
+.github/workflows/cd.yml-7-  workflow_dispatch: 
+.github/workflows/cd.yml-8-    
+.github/workflows/cd.yml-9-permissions:
+.github/workflows/cd.yml-10-  actions: read
+.github/workflows/cd.yml-11-  contents: read
+.github/workflows/cd.yml-12-  packages: write
+.github/workflows/cd.yml-13-
+.github/workflows/cd.yml-14-env:
+.github/workflows/cd.yml-15-  REGISTRY: ghcr.io
+.github/workflows/cd.yml-16-  API_URL: ${{ vars.API_URL }}
+.github/workflows/cd.yml-17-  TAG_VALUE: ${{ github.ref_name }}
+.github/workflows/cd.yml-18-
+.github/workflows/cd.yml-19-jobs:
+.github/workflows/cd.yml-20-  api:
+.github/workflows/cd.yml-21-    name: "Build, Scan & Publish: API"
+.github/workflows/cd.yml-22-    runs-on: ubuntu-latest
+--
+.github/workflows/ci.yml:2:on:
+.github/workflows/ci.yml-3-  push:
+.github/workflows/ci.yml-4-    branches: [ develop, 'release/**' ]
+.github/workflows/ci.yml-5-  pull_request:
+.github/workflows/ci.yml-6-    branches: '**'
+.github/workflows/ci.yml-7-  workflow_dispatch:
+.github/workflows/ci.yml-8-
+.github/workflows/ci.yml-9-jobs:
+.github/workflows/ci.yml-10-  shared-ui-components:
+.github/workflows/ci.yml-11-    name: Shared UI Components (pnpm)
+:...skipping...
+.github/workflows/cd.yml:2:on:
+.github/workflows/cd.yml-3-  push:
+.github/workflows/cd.yml-4-    branches: 
+.github/workflows/cd.yml-5-      - develop
+.github/workflows/cd.yml-6-      - 'release/**'
+.github/workflows/cd.yml-7-  workflow_dispatch: 
+.github/workflows/cd.yml-8-    
+.github/workflows/cd.yml-9-permissions:
+.github/workflows/cd.yml-10-  actions: read
+.github/workflows/cd.yml-11-  contents: read
+.github/workflows/cd.yml-12-  packages: write
+.github/workflows/cd.yml-13-
+.github/workflows/cd.yml-14-env:
+.github/workflows/cd.yml-15-  REGISTRY: ghcr.io
+.github/workflows/cd.yml-16-  API_URL: ${{ vars.API_URL }}
+.github/workflows/cd.yml-17-  TAG_VALUE: ${{ github.ref_name }}
+.github/workflows/cd.yml-18-
+.github/workflows/cd.yml-19-jobs:
+.github/workflows/cd.yml-20-  api:
+.github/workflows/cd.yml-21-    name: "Build, Scan & Publish: API"
+.github/workflows/cd.yml-22-    runs-on: ubuntu-latest
+--
+.github/workflows/ci.yml:2:on:
+.github/workflows/ci.yml-3-  push:
+.github/workflows/ci.yml-4-    branches: [ develop, 'release/**' ]
+.github/workflows/ci.yml-5-  pull_request:
+.github/workflows/ci.yml-6-    branches: '**'
+.github/workflows/ci.yml-7-  workflow_dispatch:
+.github/workflows/ci.yml-8-
+.github/workflows/ci.yml-9-jobs:
+.github/workflows/ci.yml-10-  shared-ui-components:
+.github/workflows/ci.yml-11-    name: Shared UI Components (pnpm)
+.github/workflows/ci.yml-12-    runs-on: ubuntu-latest
+:...skipping...
+.github/workflows/cd.yml:2:on:
+.github/workflows/cd.yml-3-  push:
+.github/workflows/cd.yml-4-    branches: 
+.github/workflows/cd.yml-5-      - develop
+.github/workflows/cd.yml-6-      - 'release/**'
+.github/workflows/cd.yml-7-  workflow_dispatch: 
+.github/workflows/cd.yml-8-    
+.github/workflows/cd.yml-9-permissions:
+.github/workflows/cd.yml-10-  actions: read
+.github/workflows/cd.yml-11-  contents: read
+.github/workflows/cd.yml-12-  packages: write
+.github/workflows/cd.yml-13-
+.github/workflows/cd.yml-14-env:
+.github/workflows/cd.yml-15-  REGISTRY: ghcr.io
+.github/workflows/cd.yml-16-  API_URL: ${{ vars.API_URL }}
+.github/workflows/cd.yml-17-  TAG_VALUE: ${{ github.ref_name }}
+.github/workflows/cd.yml-18-
+.github/workflows/cd.yml-19-jobs:
+.github/workflows/cd.yml-20-  api:
+.github/workflows/cd.yml-21-    name: "Build, Scan & Publish: API"
+.github/workflows/cd.yml-22-    runs-on: ubuntu-latest
+--
+.github/workflows/ci.yml:2:on:
+.github/workflows/ci.yml-3-  push:
+.github/workflows/ci.yml-4-    branches: [ develop, 'release/**' ]
+.github/workflows/ci.yml-5-  pull_request:
+.github/workflows/ci.yml-6-    branches: '**'
+.github/workflows/ci.yml-7-  workflow_dispatch:
+.github/workflows/ci.yml-8-
+.github/workflows/ci.yml-9-jobs:
+.github/workflows/ci.yml-10-  shared-ui-components:
+.github/workflows/ci.yml-11-    name: Shared UI Components (pnpm)
+.github/workflows/ci.yml-12-    runs-on: ubuntu-latest
+.github/workflows/ci.yml-13-    permissions:
+:...skipping...
+.github/workflows/cd.yml:2:on:
+.github/workflows/cd.yml-3-  push:
+.github/workflows/cd.yml-4-    branches: 
+.github/workflows/cd.yml-5-      - develop
+.github/workflows/cd.yml-6-      - 'release/**'
+.github/workflows/cd.yml-7-  workflow_dispatch: 
+.github/workflows/cd.yml-8-    
+.github/workflows/cd.yml-9-permissions:
+.github/workflows/cd.yml-10-  actions: read
+.github/workflows/cd.yml-11-  contents: read
+.github/workflows/cd.yml-12-  packages: write
+.github/workflows/cd.yml-13-
+.github/workflows/cd.yml-14-env:
+.github/workflows/cd.yml-15-  REGISTRY: ghcr.io
+.github/workflows/cd.yml-16-  API_URL: ${{ vars.API_URL }}
+.github/workflows/cd.yml-17-  TAG_VALUE: ${{ github.ref_name }}
+.github/workflows/cd.yml-18-
+.github/workflows/cd.yml-19-jobs:
+.github/workflows/cd.yml-20-  api:
+.github/workflows/cd.yml-21-    name: "Build, Scan & Publish: API"
+.github/workflows/cd.yml-22-    runs-on: ubuntu-latest
+--
+.github/workflows/ci.yml:2:on:
+.github/workflows/ci.yml-3-  push:
+.github/workflows/ci.yml-4-    branches: [ develop, 'release/**' ]
+.github/workflows/ci.yml-5-  pull_request:
+.github/workflows/ci.yml-6-    branches: '**'
+.github/workflows/ci.yml-7-  workflow_dispatch:
+.github/workflows/ci.yml-8-
+.github/workflows/ci.yml-9-jobs:
+.github/workflows/ci.yml-10-  shared-ui-components:
+.github/workflows/ci.yml-11-    name: Shared UI Components (pnpm)
+.github/workflows/ci.yml-12-    runs-on: ubuntu-latest
+.github/workflows/ci.yml-13-    permissions:
+.github/workflows/ci.yml-14-      contents: write
+:...skipping...
+.github/workflows/cd.yml:2:on:
+.github/workflows/cd.yml-3-  push:
+.github/workflows/cd.yml-4-    branches: 
+.github/workflows/cd.yml-5-      - develop
+.github/workflows/cd.yml-6-      - 'release/**'
+.github/workflows/cd.yml-7-  workflow_dispatch: 
+.github/workflows/cd.yml-8-    
+.github/workflows/cd.yml-9-permissions:
+.github/workflows/cd.yml-10-  actions: read
+.github/workflows/cd.yml-11-  contents: read
+.github/workflows/cd.yml-12-  packages: write
+.github/workflows/cd.yml-13-
+.github/workflows/cd.yml-14-env:
+.github/workflows/cd.yml-15-  REGISTRY: ghcr.io
+.github/workflows/cd.yml-16-  API_URL: ${{ vars.API_URL }}
+.github/workflows/cd.yml-17-  TAG_VALUE: ${{ github.ref_name }}
+.github/workflows/cd.yml-18-
+.github/workflows/cd.yml-19-jobs:
+.github/workflows/cd.yml-20-  api:
+.github/workflows/cd.yml-21-    name: "Build, Scan & Publish: API"
+.github/workflows/cd.yml-22-    runs-on: ubuntu-latest
+--
+.github/workflows/ci.yml:2:on:
+.github/workflows/ci.yml-3-  push:
+.github/workflows/ci.yml-4-    branches: [ develop, 'release/**' ]
+.github/workflows/ci.yml-5-  pull_request:
+.github/workflows/ci.yml-6-    branches: '**'
+.github/workflows/ci.yml-7-  workflow_dispatch:
+.github/workflows/ci.yml-8-
+.github/workflows/ci.yml-9-jobs:
+.github/workflows/ci.yml-10-  shared-ui-components:
+.github/workflows/ci.yml-11-    name: Shared UI Components (pnpm)
+.github/workflows/ci.yml-12-    runs-on: ubuntu-latest
+.github/workflows/ci.yml-13-    permissions:
+.github/workflows/ci.yml-14-      contents: write
+.github/workflows/ci.yml-15-      packages: write
+node ➜ /workspaces/dev-portal (bug/521823_fix-flaky-select-key-steps) $ 
