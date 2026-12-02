@@ -1,1 +1,1 @@
-gh api repos/infios-tools/dev-portal/actions/runs/46930486025 --jq '{status, conclusion, run_attempt}'
+gh api 'repos/infios-tools/dev-portal/actions/runs/46930486025/jobs?filter=all&per_page=100' --jq '{total_count, jobs: [.jobs[] | {id, name, status, conclusion, run_attempt}]}'
