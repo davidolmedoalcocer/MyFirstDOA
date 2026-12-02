@@ -1,1 +1,1 @@
-cd /workspaces/dev-portal && git switch develop && git pull --ff-only
+git switch -c bug/521823_fix-flaky-select-key-steps
