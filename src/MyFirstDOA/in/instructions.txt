@@ -1,1 +1,1 @@
-Get-Content "$env:USERPROFILE\.wslconfig"
+docker info --format 'CPUs: {{.NCPU}} | Memory: {{.MemTotal}}'
