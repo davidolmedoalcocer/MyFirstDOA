@@ -1,1 +1,3 @@
-Hi Eli, I've updated PR #382 with the latest changes from develop, including the fix for Bug 521823. All 11 CI checks are now passing. The PR is ready for review.
+@Leo, currently, active and inactive builds are visually indistinguishable in the Builds table. The implementation follows the current design as specified.
+
+Should we consider adding a visual indicator to distinguish inactive builds in a future enhancement?
