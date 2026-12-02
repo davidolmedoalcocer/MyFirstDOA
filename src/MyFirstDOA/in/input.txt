@@ -1,17 +1,78 @@
-La segunda ejecución local de --project=admin-ui --grep @pbi-494908 --repeat-each=10 terminó con 188 pruebas aprobadas y 2 fallidas.
+• Thought for 1s...
+    ╰ The pagination order looks inconsistent between pages, suggesting the server is doing skip-based paging without a stable $orderby,
+      which isn't deterministic over a concurrently modified Postgres table. I should check the OData controller for default ordering on
+      Settings.
+• El cliente solo sigue @odata.nextLink. Reviso si el servicio ordena la consulta de Settings de forma estable.
+    ▸ 2 steps · ran 2 commands                                                                                                         0.1s
 
-Fallaron las pruebas de ProductVersionConfigurations.test.ts de las líneas 234 y 565.
+• La causa de los dos fallos no es el cierre del select, y no hace falta infios-after-hide en AssignConfigurationDrawer. Es la paginación
+  del servicio sin orden estable. No modifiqué código, no ejecuté pruebas y no hice commit ni push.
+  
+  Por qué las esperas toBeHidden() no eran el problema
+  
+  En ambos traces el select se abre y cierra bien. Las esperas del wrapper corrigen el fallo de antes (click perdido en la animación de
+  cierre) y no intervienen aquí:
+  
+  - Línea 565. openKeyList pasó (toBeHidden a 5.31 s, click a 5.38 s, toBeVisible a 5.63 s). Lo que falló fue la aserción del test en la
+  línea 609, toHaveCount(1), que recibió 2.
+  - Línea 234. selectKey pasó toBeHidden (18.72 s) y el click (19.04 s). Lo que falló fue el toBeVisible de la opción tras el reload. El
+  snapshot final tiene 0 opciones para esa clave.
+  
+  Evidencia de la causa
+  
+  Ambos traces muestran las peticiones a /settings y sus cuerpos. Ocurrieron mientras otras repeticiones creaban claves en la misma base.
+  
+  565 (key …e03d1ae1.045)
+  
+  ┌───────────┬───────┬────────────────────┐
+  │ Petición  │ Filas │ Posición de .045   │
+  ├───────────┼───────┼────────────────────┤
+  │ Sin $skip │ 100   │ Última (índice 99) │
+  ├───────────┼───────┼────────────────────┤
+  │ $skip=100 │ 22    │ Primera (índice 0) │
+  └───────────┴───────┴────────────────────┘
+  
+  La misma fila (id dd0f0ba4) viene en las dos páginas. El snapshot del select muestra dos opciones con el mismo value. De ahí que
+  toHaveCount(1) recibiera 2.
+  
+  234 (key e2e.added.literal.90fe964d)
+  - Antes del reload la clave está presente: en una petición de 19 filas y luego en las páginas de 20 y 22.
+  - Tras el reload: 100 filas (first …paged.010, last …second.a24c9e63) más $skip=100 con 2 filas. La clave no está en ninguna de las dos.
+  Con más inserciones entre ambas peticiones, $skip=100 salta una fila que se desplazó.
+  
+  La primera página no termina en el mismo orden en ninguna de las peticiones (empieza con .096, .010…). Eso indica que no hay orden
+  estable.
+  
+  Código relevante:
+  - ODataExtensions.cs:33 fija PageSize = 100, así que el servicio devuelve @odata.nextLink con $skip.
+  - sharedUIComponents/src/services/odataPaging.ts solo sigue @odata.nextLink.
+  - Ninguna consulta de Settings que encontré aplica $orderby. Las peticiones capturadas no lo traen. No revisé el repositorio de Settings
+  a fondo.
+  
+  Con OFFSET/$skip sobre una consulta sin orden determinista, una inserción o una reubicación de filas entre peticiones duplica o pierde
+  una fila. Con --repeat-each=10 y 4 workers en paralelo es lo que se ve: ambos tests listan más de 100 claves en una base compartida.
+  
+  Corrección mínima
+  
+  El tipo de fallo es de datos, no de espera. Hay dos opciones; la primera es la que corrige el defecto de raíz:
+  
+  1. Orden estable en el servicio. Añadir $orderby por una columna única (por ejemplo key, con id como desempate) a la consulta de Settings
+  que usa el drawer, en el cliente o como orden por defecto. Eso cambia código de la aplicación y puede quedar fuera de AB#521823.
+  2. Dentro del alcance del bug (solo e2e). En el test 565, expect(assign.keyOption(secondPageKey)).toHaveCount(1) falla si la clave está
+  duplicada. Se puede quitar la dependencia de una sola página escogiendo una clave que esté solo en la segunda. Eso no corrige el test
+  234, cuyo fallo es una clave que desaparece.
+  
+  Necesito tu decisión sobre la opción 1 antes de tocar nada, porque implica código funcional de la aplicación, que me pediste no
+  modificar.
+  
+  Lo que no está demostrado
+  
+  No comprobé si el servicio ordena en otro punto que no vi (por ejemplo un filtro global de OData). Tampoco reproduje el fallo con
+  ejecución secuencial para confirmar que desaparece sin concurrencia.
+ 
+▸ Credits: turn 5.81 • session 21.67 | Time: 1m 35s
 
-La prueba de la línea 734 no aparece entre las fallidas.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-sonnet-5.5 · medium · ◔ 15%                                  /workspaces/dev-portal · (bug/521823_fix-flaky-select-key-steps)
 
-Analiza exclusivamente los traces de estos dos fallos en e2e/test-results o e2e/playwright-report.
-
-A diferencia de los fallos anteriores de CI, ahora disponemos de traces locales de los intentos fallidos.
-
-Determina por qué las esperas toBeHidden() no fueron suficientes y verifica si necesitamos utilizar infios-after-hide también en AssignConfigurationDrawer, siguiendo ADR-005 y la documentación de UIKit.
-
-Confirma la causa con evidencia antes de proponer cambios.
-
-No modifiques código, no ejecutes nuevamente las 190 pruebas, no aumentes timeouts, no hagas commit ni push.
-
-Entrega únicamente la causa, la evidencia y la corrección mínima necesaria.
+›  ask a question or describe a task ↵
