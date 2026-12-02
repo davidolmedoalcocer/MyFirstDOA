@@ -1,61 +1,31 @@
-Description:
-Up to four Admin UI E2E tests per run in e2e/ui/tests/adminUi/ProductVersionConfigurations.test.ts (added by AB#494908) fail intermittently in CI. Playwright's retries (2 in CI) have hidden it on most runs, but it now fails PR runs outright: PR
-380
-Close page
-Removed
- (AB#513624) failed E2E (admin-ui) on both attempts of run 46756019617. Once the nightly run (AB#513624) and its Teams alerts (AB#513622) are live, this flake also raises false alerts.
+Vamos a trabajar exclusivamente en AB#521823 — Fix flaky Select Key steps in Product version configurations E2E tests.
 
-Origin
-The flaky helper and tests came in with PR
-376
-Have CCnet do automated emails
-Removed
- (AB#494908):
+La rama bug/521823_fix-flaky-select-key-steps ya fue creada desde develop actualizado.
 
-First commit: 2acce51f added the key-selection helper (then ProductManagementPage.selectAssignConfigurationKey) without the close-animation guard that selectProduct in the same file already had.
-Flaky from the first CI run: run 45672494933 (f3390830, before any review) already had 3 flaky tests in this describe.
-Moved, not changed: review asked for the Assign drawer as its own page object, so the helper moved unchanged to AssignConfigurationDrawer.selectKey.
-Line 565 test came from review: the second-page test was added in response to the review's getAllPages request. It hits the missing guard hardest: it is the test that now fails all three attempts.
-Hidden by retries: every PR
-376
-Have CCnet do automated emails
-Removed
- run reported green because Playwright counts a test that passes on retry as passed.
-Evidence
-Every CI run that included this file had flaky tests from it:
+Eli solicita confirmar mediante los traces la causa de las pruebas intermitentes.
 
-Run	Branch	Result
-46756019617, attempts 1 and 2	pbi/513624 (PR
-380
-Close page
-Removed
-)	1 failed, 3 flaky each
-46482300851	develop	3 flaky
-46477267930	develop	3 flaky
-46700015119, 46697755093	pbi/494909	1 flaky each
-45892641430, 45731346086	pbi/494908	4 and 3 flaky
-45672494933	pbi/494908 (before review)	3 flaky
-The affected tests are at lines 104, 194, 234, 565 and 734/736/775 (line numbers vary by branch). Every failure is a 5000 ms timeout in AssignConfigurationDrawer.selectKey (e2e/ui/src/pages/AssignConfigurationDrawer.wrapper.ts:84-88): the option is attached but stays "not visible". On one retry the visibility wait passed and the click that followed then failed with "element is not visible", so the list opened and then closed.
+Investiga lo siguiente:
 
-Likely cause (not yet confirmed with a trace)
-ProductManagementPage.selectProduct (e2e/ui/src/pages/ProductManagementPage.wrapper.ts:269-279) already works around a known uikit select behaviour (PBI 507939): a select clicked during its close animation stays closed. It waits for the option to be hidden before clicking the select, and for it to be hidden again after picking. selectKey and openKeyList have neither wait. The test that fails outright (line 565) calls openKeyList(), presses Escape, and immediately calls selectKey(), so its click lands during the close animation. The traces in the run's e2e-report-admin-ui artifact show the timing.
+1. Descarga mediante GitHub CLI el artifact e2e-report-admin-ui del run 46756019617. Guarda los archivos fuera del repositorio.
+2. Analiza los traces de las pruebas fallidas de ProductVersionConfigurations.test.ts, especialmente la prueba de la línea 565.
+3. Revisa AssignConfigurationDrawer.selectKey y openKeyList.
+4. Compara ambos métodos con ProductManagementPage.selectProduct y su protección contra la animación de cierre de UIKit, relacionada con AB#507939.
+5. Investiga también el fallo intermitente reportado en selectProduct.
 
-One attempt also failed once in selectProduct itself (line 276), so check whether that workaround needs the same review.
+La hipótesis de Eli es que Playwright intenta reabrir el select antes de que termine su animación de cierre, particularmente después de presionar Escape.
 
+No des por confirmada esta hipótesis sin evidencia del trace.
 
-Acceptance Criteria:
-The cause is confirmed from a trace and stated in the PR.
- AssignConfigurationDrawer.selectKey and openKeyList wait for an end state the way ProductManagementPage.selectProduct does, with no waitForTimeout.
- --project=admin-ui --grep @pbi-494908 --repeat-each=10 passes with no failed or flaky tests, locally or in CI.
- Two consecutive CI runs of E2E (admin-ui) report 0 flaky tests in ProductVersionConfigurations.test.ts.
+Criterios de aceptación del bug:
+- Confirmar la causa mediante un trace y documentarla en el PR.
+- Corregir selectKey y openKeyList mediante esperas de estado, sin waitForTimeout.
+- Ejecutar --project=admin-ui --grep @pbi-494908 --repeat-each=10 sin pruebas fallidas ni flaky.
+- Obtener dos ejecuciones consecutivas de CI sin pruebas flaky en ProductVersionConfigurations.test.ts.
 
+En esta primera tarea únicamente autorizo el diagnóstico.
 
-Comment Eli:
+No modifiques código, no ejecutes pruebas, no hagas commit ni push.
 
-Eli Kramme
-commented Yesterday
+Entrega la causa raíz, evidencia concreta del trace y propuesta de corrección mínima. Si no puedes acceder al artifact, informa el impedimento exacto.
 
-
-@David Olmedo Alcocer can you take a look at these flaky tests? They've been flaky since the first CI run on PR 376 , but Playwright's retries kept the checks green. The second-page test (line 565) is now failing all three attempts, which turns PR 380  red and will hit the nightly run once it's live.
-
-I think AssignConfigurationDrawer.selectKey and openKeyList are missing the close-animation guard that ProductManagementPage.selectProduct already has (PBI 507939). The line 565 test presses Escape and then calls selectKey() right away, so the click lands while the list is still closing. Can we confirm that from the traces in run 46756019617 's e2e-report-admin-ui artifact, add the same toBeHidden()/toBeVisible() waits to both helpers, and prove it with --grep @pbi-494908 --repeat-each=10? Let me know if the traces point somewhere else.
+Responde en español.
