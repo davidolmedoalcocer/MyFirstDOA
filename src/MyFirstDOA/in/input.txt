@@ -1,19 +1,56 @@
-Autorizo implementar la corrección mínima de AB#521823, basándote en la evidencia obtenida del trace.
+• Corrección aplicada en e2e/ui/src/pages/AssignConfigurationDrawer.wrapper.ts. pnpm check pasa con exit code 0. No ejecuté Playwright, no
+  hice commit ni push, y no toqué selectProduct ni código de la aplicación.
+  
+  Diff
+  
+  @@ openKeyList
+     async openKeyList(): Promise<void> {
+  +    // AB#521823: a select clicked during its close animation stays closed, so start from a closed list.
+  +    await expect(this.keyOption()).toBeHidden()
+       await this.keySelect.locator.click()
+       await expect(this.keyOption()).toBeVisible()
+     }
+  
+  @@ selectKey
+       const option = this.keyOption(key)
+  +    // AB#521823: a select clicked during its close animation stays closed, so start from a closed list.
+  +    await expect(option).toBeHidden()
+       await this.keySelect.locator.click()
+       await expect(option).toBeVisible()
+       await option.click()
+  +    await expect(option).toBeHidden()
+       await expect(this.keySelect.locator).toHaveJSProperty('value', await option.getAttribute('value'))
+  
+  Cinco líneas añadidas, ninguna eliminada. Las aserciones existentes se conservan. No hay waitForTimeout, clics forzados ni cambios de
+  timeout.
+  
+  Comprobaciones estáticas
+  
+  - pnpm check en e2e/ termina con exit code 0:
+    - tsc --noEmit: sin errores.
+    - ESLint: 0 errores, 148 advertencias en otros archivos (no-useless-not, no-conditional-in-test). Ninguna corresponde a
+  AssignConfigurationDrawer.wrapper.ts.
+    - Prettier: correcto.
+    - Tag check: 263 tests, todos con tag @pbi- y un área.
+  
+  - eslint sobre el archivo modificado: sin salida, exit 0.
+  
+  Puntos a revisar al validar
+  
+  - Límite de la espera de estado. ADR-005 (sección 5) indica que toBeHidden() en un menú que se cierra ya pasó en las pruebas, pero en
+  drawers y diálogos la reapertura inmediata seguía fallando. Ahí se recomienda esperar infios-after-hide. La corrección usa toBeHidden()
+  porque es lo que pediste y es el patrón de selectProduct. Si la validación vuelve a fallar con not stable en selectKey, la siguiente
+  opción es esperar infios-after-hide en el wrapper.
+  - Falta de trace en los fallos de intento 0. El primer informe no confirmó la causa de los not stable de esos intentos. Esta corrección
+  los cubre por el mismo mecanismo, pero no lo demuestra.
+  - Opción oculta antes de abrir. keyOption() sin argumento usa .first(). Si la lista nunca tuvo opciones, toBeHidden() pasa sin esperar.
+  Eso no altera el flujo actual de los tests.
+  
+  Pendiente de tu validación: --project=admin-ui --grep @pbi-494908 --repeat-each=10 desde la tarea E2E: Run Tests.
+ 
+▸ Credits: turn 0.19 • session 6.15 | Time: 1m 43s
 
-- Corrige openKeyList y selectKey de AssignConfigurationDrawer.wrapper.ts utilizando el patrón de espera de estado de ProductManagementPage.selectProduct.
-- Espera a que las opciones estén ocultas antes de abrir el select.
-- Espera a que la lista esté visible después de abrirla y a que se cierre después de seleccionar.
-- Conserva las aserciones existentes.
-- No utilices waitForTimeout, clicks forzados ni incrementes los timeouts.
-- Respeta los estándares de Infios, UIKit y ADR-005.
-- Ejecuta pnpm check desde e2e.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-haiku-5.5 · thinking · medium · ◔ 9%                         /workspaces/dev-portal · (bug/521823_fix-flaky-select-key-steps)
 
-No modifiques selectProduct todavía, porque su causa específica no quedó confirmada mediante un trace.
-
-No modifiques código funcional de la aplicación.
-
-No ejecutes Playwright todavía; realizaremos la validación desde la tarea E2E: Run Tests de VS Code.
-
-No hagas commit ni push.
-
-Entrega el diff de la corrección y los resultados de las comprobaciones estáticas.
+›  ask a question or describe a task ↵
