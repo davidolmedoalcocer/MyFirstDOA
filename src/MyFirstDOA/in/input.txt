@@ -1,21 +1,71 @@
-La validación local de AB#521823 pasó con 190/190 pruebas, sin fallos ni flaky.
+• Reviso si el wrapper DropdownComponent de @infios/uikit.test ya ofrece un cierre que espere la animación.
+    ▸ 1 step · ran 1 command                                                                                                           0.0s
 
-Creamos el PR #383 y los 11 checks de CI pasaron. Sin embargo, el run 46919224075 reportó 34 passed y 1 flaky en E2E (admin-ui).
+• Diagnóstico de AB#521823 para el fallo del test 734, línea 758. No modifiqué código, no subí timeouts, no ejecuté pruebas y no hice
+  commit ni push. Artifact del run 46919224075 descargado en /tmp/ab521823/run2/.
+  
+  Qué hay en el artifact
+  
+  El intento 0, el que falló, tiene captura, video y error-context, pero no trace. El trace es del reintento 1, que pasó. Playwright solo
+  guarda trace con on-first-retry y el intento 0 nunca lo tiene.
+  
+  La captura, el error-context y el video muestran el estado final: el select del producto sigue en e2e-product-empty-7d002911, enfocado y
+  cerrado. En ningún frame se ve el menú Add Version ni la lista de productos abiertos. El video (25 fps) no muestra el momento del fallo.
+  
+  Lo que está demostrado
+  
+  - El select llegó a abrirse y luego se cerró solo. Pasó el toBeVisible de la línea 275 y el click de la línea 276 falló con "not stable"
+  y luego "not visible" durante ~4 s. Es un síntoma distinto al de selectKey. Allí el click se perdía y la lista nunca se veía.
+  - El fallo coincide en ambos runs con la misma llamada. El run 46756019617 falló en esta misma línea 758, con el mismo "not stable". Esa
+  es la única llamada a selectProduct del test que sigue a un Escape sobre otro overlay. Las otras llamadas de ese test no han fallado en
+  ninguno de los dos runs.
+  - selectProduct no protege contra el dropdown Add Version. Su toBeHidden() de la línea 273 mira las opciones de product-select. Esas ya
+  están ocultas siempre. No espera a que termine de cerrarse el menú de Add Version.
+  - La ventana de carrera existe en el trace que pasó. Escape se pulsa a 4701 ms. El snapshot a 4903 ms ya muestra el popup de Add Version
+  inactivo. El click en el select se ejecuta a 4955 ms. El margen es de unos 100 a 250 ms, y nada en el código lo garantiza. Es un test con
+  Escape sobre el dropdown, seguido de inmediato por la apertura de otro select.
+  
+  Lo que no está demostrado
+  
+  No hay trace del intento fallido. Por eso no puedo probar qué hace que el select se cierre a sí mismo. Mi hipótesis es que el cierre de
+  Add Version devuelve el foco al trigger (UIKit expone focusOnTrigger en el dropdown) y esa pérdida de foco cierra el select recién
+  abierto. La captura final contradice en parte esa idea: el foco quedó en el select, no en el botón Add Version. Por eso la dejo como
+  hipótesis, no como causa confirmada.
+  
+  Corrección mínima propuesta
+  
+  Hacerlo en el page object, como pide ADR-005 ("page objects wait inside their own actions"). No tocar timeouts y sin waitForTimeout.
+  
+  1. Añadir a ProductManagementPage un método que cierre el menú y espere su estado final:
+  
+  /** Closes the Add Version menu with Escape and waits for its close animation to finish. */
+  async closeAddVersionMenu(): Promise<void> {
+    // The listener is set before the key press that triggers the event (ADR-005, decision 5).
+    const closed = this.addVersionDropdown.locator.evaluate(
+      (el) => new Promise<void>((resolve) => el.addEventListener('infios-after-hide', () => resolve(), { once: true })),
+    )
+    await this.page.keyboard.press('Escape')
+    await closed
+    await expect(this.addVersionFromItem.locator).toBeHidden()
+  }
+  
+  2. En el test de la línea 734, reemplazar await page.keyboard.press('Escape') (línea 756) por await
+  productManagement.closeAddVersionMenu().
+  
+  Detalles a ajustar al implementarlo:
+  - Orden del listener. Puede ser más seguro registrarlo en una llamada await-ada aparte antes de pulsar Escape, para no depender del orden
+  de llegada de los mensajes.
+  - Por qué infios-after-hide y no solo toBeHidden(). ADR-005 reporta que, con solo toBeHidden() antes de reabrir un menú
+  (ProductTabPage.openActionsMenu), pasó 20 de 21 veces. Con infios-after-hide pasó 15 de 15. Un 1 de 21 sigue siendo un fallo posible en
+  este test.
+  - Alcance. El test del línea 734 es el único que cierra Add Version con Escape. No hace falta tocar selectProduct.
+  
+  Para confirmar la causa del cierre espontáneo hace falta el trace del intento 0. Una forma es repetir localmente con --trace on y
+  --repeat-each sobre esa prueba. No lo ejecuto sin tu autorización.
+ 
+▸ Credits: turn 8.32 • session 14.47 | Time: 3m 53s
 
-La prueba intermitente es ProductVersionConfigurations.test.ts:734, llamada en línea 758.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-sonnet-5.5 · medium · ◔ 13%                                  /workspaces/dev-portal · (bug/521823_fix-flaky-select-key-steps)
 
-El error ocurre en ProductManagementPage.wrapper.ts:276, dentro de selectProduct, al ejecutar await option.click().
-
-El log muestra primero "element is not stable" y posteriormente "element is not visible".
-
-Descarga el artifact e2e-report-admin-ui del run 46919224075 y analiza el trace, video y error context disponibles.
-
-Investiga si el cierre del dropdown Add Version mediante Escape está relacionado con este fallo, como identificaste en el diagnóstico anterior.
-
-Confirma la causa mediante evidencia y propón la corrección mínima conforme a UIKit y ADR-005.
-
-No repitas el diagnóstico de selectKey ni openKeyList.
-
-No modifiques código, no aumentes timeouts, no ejecutes pruebas y no hagas commit ni push.
-
-Responde en español.
+›  ask a question or describe a task ↵
