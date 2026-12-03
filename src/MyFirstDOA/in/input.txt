@@ -1,31 +1,80 @@
-Autorizo la resolución de los siete archivos con conflictos conforme a tu propuesta técnica.
+ El merge de origin/develop está resuelto y sin commit (MERGE_HEAD presente, HEAD sigue en cdd4b342). No ejecuté las suites unitarias ni
+  E2E, ni toqué neptune-sdlc-config ni los workflows.
+  
+  Para que Git deje de ver los archivos como no resueltos hice git add de los siete archivos. Eso solo marca la resolución, no crea commit.
+  
+  Resolución por archivo
+  
+  1. stores/productManagement.ts
+    - Conservé buildsLoading, buildsError, releasing, fetchBuilds, loadBuildsOf y releaseVersion (PBI 494910), junto a versionSettings,
+  settingsLoading, settingsError y los computed configurations y secrets de 494909.
+    - fetchVersionDetails ahora hace Promise.all([fetchBuilds, fetchSettings]).
+    - clearVersionDetails reinicia settingsRequest y buildsRequest.
+    - Eliminé el import de mocks: el store ya no lee ni mockBuilds ni mockSecrets. También quité la frase del comentario que hablaba de
+  copiar mocks, porque quedó falsa.
+  
+  2. ProductManagementDashboard.vue
+    - La desestructuración combina ambos lados: builds, buildsLoading, buildsError, releasing, configurations, secrets, settingsLoading,
+  settingsError.
+    - El comentario menciona 494909 y 494910.
+    - Las plantillas de Configurations y Secrets usan los nombres nuevos de develop. El panel de Secrets recibe assign, remove y edit.
+  
+  3. ProductManagementDashboard.spec.ts: conservé el stub de ProductSecretsTabPanel de develop (siete props) y el stub de
+  ProductReleaseDrawer.
+  4. productManagementMockData.ts: el comentario nombra Products, Versions, Configurations, Secrets y Builds. Los datos de Builds y
+  releaseProductBuildId se mantienen. mockSecrets ya no existe, como en develop.
+  5. productManagement.spec.ts: conservé la prueba nueva de Secrets de develop, los describe de assignSetting y removeSetting, y todo
+  builds of a version y releaseVersion.
+  6. e2e/ui/src/pages/index.ts: los tres exports (AssignSecretDrawer, SettingExpressionInput, ReleaseDrawer).
+  7. ProductManagementPage.wrapper.ts
+    - Conservé BuildRow, releaseDrawer, releaseDialog, getBuildRows, formatTimestamp, getBuildRowActions y releaseWithBuild (PBI 494910),
+  junto a SecretRow, las propiedades de Secrets, getSecretRows y los métodos nuevos de develop.
+    - Descarté getConfigurationRowActions, que develop eliminó. Nada en el árbol fusionado lo usa ahora.
+    - La corrección del Bug 521823 (closeAddVersionMenu) sigue intacta.
+  
+  Pruebas eliminadas y justificación
+  
+  Eliminé dos pruebas de la misma posición, una de cada lado. La cobertura no baja:
+  
+  - Nuestra "loads secrets from the mock data…". Verificaba mockSecrets, que develop eliminó. La sustituye la de develop "keeps only
+  Secret-placed settings, sorted…", que prueba secrets ahora derivado de versionSettings. Que secrets queda vacío tras limpiar se sigue
+  comprobando en "starts empty" y en las pruebas de clearVersions.
+  - La de develop "loads builds from the mock data…". Verificaba que mockBuilds poblara builds, y esa lectura ya no existe. La sustituyen
+  las 11 pruebas del bloque builds of a version (carga real por API, Released y Deprecated, vacío, error, respuestas tardías) más las del
+  dashboard.
+  
+  Referencias obsoletas
+  
+  - Corregido: productManagement.spec.ts:584, expect(store.configurationsError).toBeUndefined(), ahora settingsError. Antes habría pasado
+  siempre, porque ese campo ya no existe y devuelve undefined.
+  - Búsqueda en todo sharedUIComponents/src y e2e: no queda ninguna referencia a configurationsLoading, configurationsError,
+  fetchConfigurations, configurationsRequest, reloadConfigurations, assignConfiguration, removeConfiguration, editConfiguration,
+  ProductVersionSecret ni getConfigurationRowActions.
+  - Referencias válidas que dejé: los mockSecrets de TemplateConfigTabPanel, TemplateSecretTabPanel, SettingSecretTabPanel y
+  SecretsTabPanel son locales a otras specs y no tienen relación con esto. AssignConfigurationDrawer es el nombre vigente de la clase.
+  
+  Validaciones estáticas
+  
+  - Archivos sin resolver: 0. Sin marcadores de conflicto en sharedUIComponents, e2e ni .github.
+  - vue-tsc: 130 errores en el árbol fusionado y 130 en una copia de origin/develop, idénticos (mismo archivo, código y mensaje, sin los
+  números de línea). La cifra subió de 126 a 130 por los archivos nuevos de 494909, no por nuestros cambios.
+  - pnpm check en e2e: tsc, ESLint y Prettier sin errores, y la comprobación de etiquetas acepta los 305 tests. ESLint da 153 advertencias
+  frente a 148 en develop. Las cinco de diferencia son las mismas que identificamos antes y no suprimí ninguna.
+  - git diff --cached --check: reporta una línea en blanco al final de productManagementMockData.ts. Viene del borrado de mockSecrets en
+  develop. No la corregí, porque es de otro desarrollador.
+  
+  Pendiente para la siguiente etapa
+  
+  - Unitarias: productManagement.spec.ts, ProductManagementDashboard.spec.ts, ProductTabPanels.spec.ts, ProductSecretsTabPanel.spec.ts y
+  ProductSecretAssignDrawer.spec.ts, y luego la suite completa.
+  - E2E de Admin UI: ProductVersionBuilds, ProductVersionSecrets y ProductVersionConfigurations.
+  - Checks de CI: develop elimina el job "Shared UI Components (pnpm)", así que la lista de checks puede cambiar.
+  
+  Espero tu aprobación para pasar a las pruebas, y tu instrucción cuando quieras crear el merge commit.
+ 
+▸ Credits: turn 28.49 • session 211.75 | Time: 3m 2s
 
-Ejecuta el merge de origin/develop sobre nuestra rama actual y resuelve los conflictos respetando las siguientes condiciones:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc · claude-sonnet-5.5 · medium · ◕ 67%                        /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
 
-- Preservar íntegramente la funcionalidad del PBI 494910.
-- Preservar la funcionalidad de Configurations y Secrets incorporada por el PBI 494909.
-- Preservar las correcciones del Bug 521823.
-- Respetar la nueva arquitectura de Settings.
-- Corregir las referencias obsoletas que identificaste, incluyendo las aserciones que podrían generar falsos positivos.
-- Eliminar únicamente las pruebas de mocks cuyo comportamiento haya sido sustituido y esté cubierto por las pruebas correspondientes. Justificar cada eliminación.
-- No reducir la cobertura de pruebas ni debilitar aserciones para conseguir resultados exitosos.
-- No implementar las mejoras opcionales ni realizar refactorizaciones adicionales.
-- No modificar los workflows de CI para conseguir que las pruebas pasen.
-- No tocar neptune-sdlc-config.
-
-Realiza el merge sin crear todavía el merge commit.
-
-Una vez resueltos los conflictos:
-
-1. Verifica que no queden archivos sin resolver ni marcadores de conflicto.
-2. Revisa las referencias obsoletas identificadas, distinguiendo las referencias válidas de las que deben actualizarse.
-3. Ejecuta las validaciones estáticas correspondientes.
-4. Presenta un resumen de los cambios por archivo y los resultados obtenidos.
-
-Si alguna resolución requiere una decisión funcional no contemplada en tu propuesta, detente y consúltame.
-
-No ejecutes todavía las suites completas de pruebas unitarias ni E2E. Las ejecutaremos en la siguiente etapa.
-
-No hagas commit ni push.
-
-Responde en español.
+›  ask a question or describe a task ↵
