@@ -1,1 +1,3 @@
-cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run
+Hi @Devs, the merge conflicts in PR #382 have been resolved. All 1,498 local tests and all 10 CI checks passed successfully. The PR is ready for review.
+
+https://github.com/infios-tools/dev-portal/pull/382
