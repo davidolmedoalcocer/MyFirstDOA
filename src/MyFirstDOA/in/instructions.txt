@@ -1,1 +1,75 @@
-docker info --format 'CPUs: {{.NCPU}} | Memory: {{.MemTotal}}'
+# dev-portal
+
+Web portal for tenant management and service deployment within the Infios Platform.
+
+| Folder | What it is |
+| --- | --- |
+| `adminUi/` | Admin portal (Vue) |
+| `tenantUi/` | Customer (tenant) portal (Vue) |
+| `sharedUIComponents/` | Components shared by both UIs |
+| `devPortalService/` | Backend API (.NET) |
+| `database/` | Liquibase schema and seed data |
+| `e2e/` | Playwright API and UI tests, see [e2e/README.md](e2e/README.md) |
+| `k8s/` | Kong routes that expose the portal through the local Platform |
+
+## Documentation
+
+The official Dev Portal documentation is at [docs.pd.infios.com/dev-portal](https://docs.pd.infios.com/dev-portal/). It describes the portal from the user's side:
+
+- **Admin Portal** (`adminUi/`): getting started, templates (products, configurations and secrets), tenant management, settings, and troubleshooting.
+- **Customer Portal** (`tenantUi/`): the documentation home page marks it as under construction.
+
+Read it to learn what a screen or feature is meant to do before you change it, or to check the expected behaviour while you test. This README covers the developer side: the dev container, running the portal and its tests.
+
+## Before you start
+
+You need these on your machine:
+
+- VS Code with the Dev Containers extension, and Docker Desktop. The container asks for 4 CPUs, 16 GB of memory and 32 GB of disk.
+- A local Infios Platform running in a kind cluster, with its kubeconfig at `~/.kube/config`. The dev container mounts your home folder and copies that file. Without it, the portal starts but can't be reached through Kong.
+  <!-- TODO: link to the Platform setup guide -->
+
+You also need access to:
+
+- **GitHub `infios-tools` org:** this repo and `neptune-sdlc-config`.
+- **Azure DevOps `highjumpvso` org:** the `Platform` and `SolutionDesignerExtensionLib` npm feeds (UIKit and other `@infios` packages), and read access to the `Archer Platform` project (the SDLC framework).
+  <!-- TODO: ghcr.io login for the seeder and release images, if it's required -->
+
+## First-time setup
+
+1. In VS Code, open the Command Palette (`Ctrl+Shift+P`) and run **Dev Containers: Clone Repository in Container Volume...**
+2. Choose **GitHub**, sign in if VS Code asks, then pick `infios-tools/dev-portal` and the `develop` branch.
+3. Wait for the container to build. The first build pulls several images and takes a while.
+4. When the **ADO Codespaces Auth** extension asks you to sign in, do it. Package installs from the ADO feeds return 401 until you do.
+5. Run the **Setup SDLC Framework** task (**Terminal → Run Task**). It checks your GitHub access, opens a browser to sign you in to Azure if you aren't already (press Enter at the tenant prompt, because Infios accounts have no subscriptions), installs the SDLC framework, pulls the team configuration, and tells you the Kiro CLI login command if you need one. You can run it again at any time. To sign in to Azure on your own, run `bash .workspaceScripts/az-login.sh`.
+
+## Running the portal
+
+Use the VS Code tasks (**Terminal → Run Task**, then type `Dev`):
+
+1. **Dev: Start Services** starts Postgres, runs the migrations and the seeder, and runs the API with hot reload. It opens Swagger when the API is ready. For backend-only work, this is all you need.
+2. **Dev: Start UI** installs the UI dependencies, starts both UIs with hot reload, and opens them.
+3. **Dev: Stop** stops everything. It asks whether to keep the dev database; deleting it makes the migrations and seed data run again on the next start.
+
+Each start task asks whether to run **Development** (your source, the default) or **Production**. **Production** runs the images CI published for your current branch instead of your source. It only works on a branch CI has built, and its API doesn't serve Swagger.
+
+| What | URL |
+| --- | --- |
+| API (Swagger) | http://localhost:35000/swagger/index.html |
+| Admin UI | http://localhost:35001/ |
+| Tenant UI | http://localhost:35002/ |
+| Container logs (**Logs: Dozzle** task) | http://localhost:8888/ |
+
+To debug the API, start the services and then run the **Attach to dev-portal-service** launch configuration.
+
+## Tests
+
+- E2E tests: run the **E2E: Run Tests** task. See [e2e/README.md](e2e/README.md) for filters, reports and UI mode.
+<!-- TODO: unit test commands for the UIs and the API -->
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `401` from `pnpm install` or `npm install` | Sign in to the **ADO Codespaces Auth** extension (Accounts menu, bottom left), then retry. |
+| A start task prints `Kubernetes is not available` | The kind cluster isn't running, or `~/.kube/config` was missing on your machine when the container started. Fix it, then rebuild or restart the container. |
