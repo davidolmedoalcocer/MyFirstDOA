@@ -1,160 +1,31 @@
-• Análisis de conflictos de integración: AB#494910 (PR #382)
-  
-  Método. Hice una simulación de merge de solo lectura con git merge-tree <base> HEAD origin/develop y leí git diff <base> origin/develop.
-  No modifiqué archivos y no ejecuté merge, rebase, commit ni push. Verificado al final: árbol limpio, sin MERGE_HEAD y HEAD sigue en
-  cdd4b342. No toqué neptune-sdlc-config.
-  
-  Base común: 4c993355, el merge del PR #383 (Bug AB#521823). El Bug 521823 ya es ancestro de nuestra rama, así que no aporta conflictos ni
-  cambios pendientes. Su ayudante closeAddVersionMenu sigue en el page object.
-  
-  Hunks por archivo: el wrapper tiene 6, el store 7, la spec del store 2, y el resto 1 cada uno. Coinciden con tus siete archivos.
-  ProductTabPanels.spec.ts también cambió en ambos lados y se mezcla sin conflicto.
-  
-  Qué cambió AB#494909. Es el origen de casi todo el conflicto de frontend. Unificó Configurations y Secrets en un solo flujo del store:
-  - configurationsLoading y configurationsError pasan a settingsLoading y settingsError.
-  - fetchConfigurations, assignConfiguration, removeConfiguration y reloadConfigurations pasan a fetchSettings, assignSetting,
-  removeSetting y reloadSettings.
-  - configurations y secrets ahora son computed sobre versionSettings.
-  - Se eliminó mockSecrets y ProductVersionSecret (models/productManagement.ts).
-  
-  Nuestro PBI no tocó esas piezas, pero sí las usa en los puntos de integración.
-  
-  1. sharedUIComponents/src/stores/productManagement.ts (7 hunks)
-  
-  - Nuestro cambio: buildsLoading, buildsError y releasing; fetchBuilds, loadBuildsOf y releaseVersion; buildsRequest; fetchVersionDetails
-  con Promise.all([fetchBuilds, fetchConfigurations]); clearVersionDetails reinicia Builds.
-  - Cambio de develop: lo descrito arriba. Además, fetchVersionDetails sigue leyendo mockBuilds.
-  - Causa: ambos lados editan las mismas líneas de estado, de fetchVersionDetails y de clearVersionDetails. Nuestras líneas usan
-  fetchConfigurations y configurationsRequest, que develop eliminó.
-  - Resolución propuesta, hunk por hunk:
-    1. Import de mocks: eliminar la línea. Tras la resolución el store ya no lee ni mockBuilds ni mockSecrets.
-    2. Comentario del store: nombrar PBI 494908 (Configurations), 494909 (Secrets) y 494910 (Builds). Quitar la frase final sobre copiar
-  mocks, que quedaría falsa.
-    3. Estado: conservar buildsLoading, buildsError y releasing (nuestros) junto a versionSettings, settingsLoading, settingsError y los
-  computed configurations y secrets (de develop). Descartar configurationsLoading, configurationsError y el ref secrets.
-    4. Contadores: let settingsRequest = 0 y let buildsRequest = 0.
-    5. fetchVersionDetails: detailsVersionId = versionId y await Promise.all([fetchBuilds(versionId), fetchSettings(versionId)]). Conservar
-  nuestras funciones fetchBuilds, loadBuildsOf y releaseVersion, que están en el mismo hunk.
-    6. clearVersionDetails: settingsRequest++, buildsRequest++, vaciar builds, buildsLoading, buildsError, versionSettings, settingsLoading
-   y settingsError. Se descarta secrets.value = []: ahora es computed.
-    7. Return: añadir buildsLoading, buildsError y releasing tras builds, conservando versionSettings.
-  
-  - Evidencia de que nuestras funciones son independientes de lo renombrado: fetchBuilds y releaseVersion solo usan versions, builds,
-  detailsVersionId y servicios de Builds.
-  - Pruebas: specs del store y del dashboard, y vue-tsc (ver sección de verificación).
-  
-  2. sharedUIComponents/src/components/ProductManagementDashboard.vue (1 hunk)
-  
-  - Nuestro cambio: ProductReleaseDrawer, ConfirmationDialog de Release, botón Release, releasableBuilds, onReleaseConfirmed, y la
-  desestructuración con buildsLoading, buildsError y releasing.
-  - Cambio de develop: plantilla y script con settingsLoading, settingsError, assignSetting, removeSetting y editSetting; el panel de
-  Secrets ahora recibe :assign, :remove y :edit, y add-disabled pasa a !canEditVersion.
-  - Causa: solo el comentario y la desestructuración (const { … } = storeToRefs(store)) chocan. El resto se mezcla solo porque nuestros
-  cambios y los suyos están en zonas distintas.
-  - Resolución:
-    - Desestructuración: products, loading, referenceStatus, versions, versionsError, builds, buildsLoading, buildsError, releasing,
-  configurations, secrets, settingsLoading, settingsError.
-    - Comentario: combinar ambos: "…PBI 494909 adds its Secrets in the same shape. PBI 494910 adds the Builds tab and Release. Remove and
-  Deprecate still render without behavior: they are not implemented yet."
-  
-  - Riesgo fuera del hunk: ninguno detectado. Nuestro código no usa configurationsLoading, assignConfiguration ni editConfiguration fuera
-  de las líneas que develop ya reescribió.
-  - Pruebas: spec del dashboard, y ProductSecretsTabPanel.
-  
-  3. sharedUIComponents/src/components/__tests__/ProductManagementDashboard.spec.ts (1 hunk)
-  
-  - Nuestro cambio: stub de ProductReleaseDrawer, mocks de getBuildsOfVersion y getProductBuilds, y el bloque de pruebas release.
-  - Cambio de develop: el stub de ProductSecretsTabPanel ahora declara loading, error, assign, remove y edit; una prueba verifica que ambos
-  paneles comparten assign, remove y edit.
-  - Causa: nuestro stub nuevo se insertó justo después de la línea del stub de Secrets que develop reescribió.
-  - Resolución: conservar el stub de Secrets de develop (siete props) y debajo nuestro stub de ProductReleaseDrawer.
-  - Pruebas: esta spec completa. Las pruebas de develop (comprobación de props compartidas) y las nuestras (bloque release) deben pasar
-  juntas.
-  
-  4. sharedUIComponents/src/mocks/productManagementMockData.ts (1 hunk)
-  
-  - Nuestro cambio: isActive en los Builds, releaseProductBuildId en las versiones Released, y Builds para ver-new-110.
-  - Cambio de develop: eliminó mockSecrets y el tipo ProductVersionSecret.
-  - Causa: solo el comentario de cabecera. Ambos lo reescribieron.
-  - Resolución: un comentario que diga: Products desde 494905, Versions y Configurations desde 494908, Secrets desde 494909 y Builds desde
-  494910; esos Builds y Versions solo alimentan las pruebas del dashboard. No hay que quitar mockSecrets: develop ya lo borró y mi lado no
-  lo tocó.
-  
-  5. sharedUIComponents/src/stores/__tests__/productManagement.spec.ts (2 hunks)
-  
-  - Nuestro cambio: el bloque builds of a version, el de releaseVersion, y ampliaciones en "starts empty" y en las pruebas de
-  clearVersions.
-  - Cambio de develop: las renombradas a settingsLoading y settingsError, assignSetting y removeSetting, una prueba nueva "keeps only
-  Secret-placed settings…", y la prueba de mocks reescrita como "loads builds from the mock data…".
-  - Causa: ambos lados reescribieron la misma prueba ("loads secrets/builds from the mock data") y el encabezado
-  describe('assignConfiguration'.
-  - Resolución:
-    - Eliminar esa prueba en ambas versiones: la nuestra prueba mockSecrets y la de develop prueba mockBuilds, y los dos mocks ya no
-  existen en el store.
-    - Conservar la prueba nueva de Secrets de develop y el describe('assignSetting').
-  
-  - Falso positivo silencioso que no aparece como conflicto: dos aserciones nuestras usan nombres que develop eliminó y no se reescriben
-  automáticamente: expect(store.configurationsError).toBeUndefined() en "a failed Builds load leaves the Configurations loaded" (~l.579), y
-  similares. Como store.configurationsError ya no existe, esa aserción siempre pasaría aunque la lógica estuviera rota. Hay que cambiarla a
-  settingsError.
-  - Pruebas: esta spec; y un grep tras la resolución (ver abajo).
-  
-  6. e2e/ui/src/pages/index.ts (1 hunk)
-  
-  - Nuestro cambio: export * from './ReleaseDrawer.wrapper'.
-  - Cambio de develop: AssignSecretDrawer.wrapper y SettingExpressionInput.wrapper.
-  - Causa: ambos añaden líneas en la misma posición al final.
-  - Resolución: conservar los tres exports.
-  - Pruebas: pnpm check en e2e (tsc y ESLint detectan un export roto).
-  
-  7. e2e/ui/src/pages/ProductManagementPage.wrapper.ts (6 hunks)
-  
-  - Nuestro cambio: comentario de cabecera; ReleaseDrawer; interfaz BuildRow; propiedades releaseDrawer y releaseDialog; getBuildRows,
-  formatTimestamp y getBuildRowActions; releaseWithBuild.
-  - Cambio de develop: SecretRow; secretsTab, secretsTable, secretsEmptyState, addSecretButton y assignSecretDrawer; getSecretRows;
-  refactor con hoverTableRow y getRowAction; getEditSecretButton, getRemoveSecretButton, openAssignSecret, openSecretsTab y openSecretsOf.
-  Eliminó getConfigurationRowActions (su única llamada en ProductVersionConfigurations.test.ts también se quitó).
-  - Causa: seis puntos de inserción adyacentes: cabecera, imports, interfaz, propiedades, constructor y el bloque de getters. Ambos lados
-  añaden en el mismo lugar.
-  - Resolución: conservar las dos versiones en cada hunk, nuestra y la de develop. En el hunk 6 (el que contiene
-  getConfigurationRowActions), mantener nuestros tres métodos y la getSecretRows de develop, y descartar getConfigurationRowActions.
-  - Verificación: hoy solo ProductVersionConfigurations.test.ts de nuestro árbol la llama, y develop ya cambió ese archivo. Nuestro
-  ProductVersionBuilds.test.ts no la usa.
-  - Mejora opcional, no necesaria: getBuildRowActions podría reutilizar el hoverTableRow privado de develop. Lo dejo fuera para no ampliar
-  el alcance.
-  - Pruebas: pnpm check y, tras la resolución, las pruebas de Admin UI (ver abajo).
-  
-  Efectos fuera de los siete archivos
-  
-  - ProductTabPanels.spec.ts se mezcla sin conflicto, pero develop quitó ProductVersionSecret y las pruebas de Secrets de ahí (pasaron a
-  ProductSecretsTabPanel.spec.ts). Nuestras pruebas del Builds panel permanecen. Hay que ejecutarla para confirmarlo.
-  - CI: develop elimina el job Shared UI Components (pnpm) (ci.yml, commit 11ab7c7d) y añade un flujo nocturno. Los 11 checks de antes
-  pueden cambiar de nombre o número tras el merge. No es un conflicto de código.
-  
-  Verificación posterior a la resolución
-  
-  Estática
-  1. grep sin resultados de código real para: configurationsLoading, configurationsError, fetchConfigurations, assignConfiguration,
-  removeConfiguration, reloadConfigurations, editConfiguration, mockSecrets, ProductVersionSecret, getConfigurationRowActions, en
-  sharedUIComponents/src y e2e. Solo deben quedar nombres de clases como AssignConfigurationDrawer.
-  2. vue-tsc en sharedUIComponents, comparado contra origin/develop (que hoy ya no tiene los mismos 126 errores).
-  3. pnpm check en e2e (tsc, ESLint, Prettier y tags).
-  
-  Unitarias (sharedUIComponents)
-  - productManagement.spec.ts, ProductManagementDashboard.spec.ts, ProductTabPanels.spec.ts, ProductSecretsTabPanel.spec.ts,
-  ProductSecretAssignDrawer.spec.ts, ProductReleaseDrawer.spec.ts, productBuildService.spec.ts, productVersionService.spec.ts, y luego
-  vitest run completo.
-  
-  E2E
-  - Admin UI completo: nuestras 9 pruebas de ProductVersionBuilds, ProductVersionSecrets de develop, ProductVersionConfigurations y
-  ProductManagement.
-  - API: --grep @pbi-494910 y ProductVersionSettings.
-  
-  Espero tu autorización para implementar.
- 
-▸ Credits: turn 26.50 • session 183.26 | Time: 3m 14s
+Autorizo la resolución de los siete archivos con conflictos conforme a tu propuesta técnica.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-sonnet-5.5 · medium · ◕ 63%                        /workspaces/dev-portal · (pbi/494910_register-builds-for-product-versions)
+Ejecuta el merge de origin/develop sobre nuestra rama actual y resuelve los conflictos respetando las siguientes condiciones:
 
-›  ask a question or describe a task ↵
+- Preservar íntegramente la funcionalidad del PBI 494910.
+- Preservar la funcionalidad de Configurations y Secrets incorporada por el PBI 494909.
+- Preservar las correcciones del Bug 521823.
+- Respetar la nueva arquitectura de Settings.
+- Corregir las referencias obsoletas que identificaste, incluyendo las aserciones que podrían generar falsos positivos.
+- Eliminar únicamente las pruebas de mocks cuyo comportamiento haya sido sustituido y esté cubierto por las pruebas correspondientes. Justificar cada eliminación.
+- No reducir la cobertura de pruebas ni debilitar aserciones para conseguir resultados exitosos.
+- No implementar las mejoras opcionales ni realizar refactorizaciones adicionales.
+- No modificar los workflows de CI para conseguir que las pruebas pasen.
+- No tocar neptune-sdlc-config.
+
+Realiza el merge sin crear todavía el merge commit.
+
+Una vez resueltos los conflictos:
+
+1. Verifica que no queden archivos sin resolver ni marcadores de conflicto.
+2. Revisa las referencias obsoletas identificadas, distinguiendo las referencias válidas de las que deben actualizarse.
+3. Ejecuta las validaciones estáticas correspondientes.
+4. Presenta un resumen de los cambios por archivo y los resultados obtenidos.
+
+Si alguna resolución requiere una decisión funcional no contemplada en tu propuesta, detente y consúltame.
+
+No ejecutes todavía las suites completas de pruebas unitarias ni E2E. Las ejecutaremos en la siguiente etapa.
+
+No hagas commit ni push.
+
+Responde en español.
