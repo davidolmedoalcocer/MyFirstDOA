@@ -1,3 +1,45 @@
-Hi Eli, the first CI run for Bug 521823 passed with zero flaky tests. However, the second run has been stuck in the queue for over an hour, and I haven't been able to cancel it through either the GitHub UI or CLI.
+Necesitamos resolver los conflictos de integración del PBI AB#494910 — Register Builds for Product Versions, PR #382.
 
-Is there another way to unblock or restart this execution so we can complete the remaining acceptance criterion?
+Contexto:
+- Rama actual: `pbi/494910_register-builds-for-product-versions`.
+- Repositorio: `/workspaces/dev-portal`.
+- Ya ejecutamos `git fetch origin`.
+- `origin/develop` apunta al commit `f1e6cf3c`.
+- Antes de estos conflictos, nuestro PR tenía los 11 checks de CI exitosos.
+- Se incorporaron a develop el PR #379 (AB#494909 — Manage Product Version Secrets) y el PR #380 (AB#513624 — Nightly CI).
+
+GitHub reporta conflictos en estos siete archivos:
+
+- `e2e/ui/src/pages/ProductManagementPage.wrapper.ts`
+- `e2e/ui/src/pages/index.ts`
+- `sharedUIComponents/src/components/ProductManagementDashboard.vue`
+- `sharedUIComponents/src/components/__tests__/ProductManagementDashboard.spec.ts`
+- `sharedUIComponents/src/mocks/productManagementMockData.ts`
+- `sharedUIComponents/src/stores/__tests__/productManagement.spec.ts`
+- `sharedUIComponents/src/stores/productManagement.ts`
+
+Realiza exclusivamente un análisis técnico de los conflictos.
+
+Para cada archivo, identifica:
+
+1. Qué cambios introdujo nuestro PBI.
+2. Qué cambios llegaron desde develop.
+3. La causa exacta del conflicto.
+4. Cómo propones resolverlo preservando ambas funcionalidades.
+5. Qué pruebas debemos ejecutar para comprobar que la resolución no introduce regresiones.
+
+Considera también la corrección del Bug AB#521823 previamente integrada.
+
+Restricciones obligatorias:
+
+- No modificar archivos.
+- No ejecutar merge, rebase, commit ni push.
+- No resolver conflictos todavía.
+- No eliminar funcionalidad de otros desarrolladores.
+- No realizar refactorizaciones fuera del alcance.
+- No tocar el repositorio neptune-sdlc-config ni sus cinco cambios locales.
+- No asumir ni inventar información.
+- Sustentar cada propuesta con evidencia del código.
+- Responder en español.
+
+Entrega el análisis y la propuesta de resolución por archivo. Espera mi autorización antes de implementar cualquier cambio.
