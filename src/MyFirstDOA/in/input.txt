@@ -1,1 +1,3 @@
-Hi Eli, I noticed that PBI 494910 is marked as Doc Required. Could you clarify what documentation is expected, where it should be published, and whether I'm responsible for creating it?
+Hi Leo, PBI 494910 — Register Builds for Product Versions is marked as Doc Required.
+
+Eli suggested checking with you to confirm whether documentation is actually required. If so, should we add documentation to Swagger, or is something else expected?
