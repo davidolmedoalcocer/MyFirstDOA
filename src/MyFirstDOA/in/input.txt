@@ -1,1 +1,3 @@
-Thanks for the review, Kendall. I'll check the Release wording with Leo and keep the refused release refresh behavior as a potential follow-up improvement.
+Hi @Quality, PBI 494910 — Register Builds for Product Versions has been merged into develop and moved to QA Ready. All local tests and CI checks passed successfully.
+
+https://dev.azure.com/highjumpvso/Development%20Tools/_workitems/edit/494910
