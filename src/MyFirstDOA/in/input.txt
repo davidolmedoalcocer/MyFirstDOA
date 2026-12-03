@@ -1,5 +1,1 @@
-Product Backlog Item 494910: Register Builds for Product Versions
-
-Hi @Devs, the merge conflicts in PR #382 have been resolved. All 1,498 local tests and all 10 CI checks passed successfully. The PR is ready for review.
-
-https://github.com/infios-tools/dev-portal/pull/382
+Hi Eli, I noticed that PBI 494910 is marked as Doc Required. Could you clarify what documentation is expected, where it should be published, and whether I'm responsible for creating it?
