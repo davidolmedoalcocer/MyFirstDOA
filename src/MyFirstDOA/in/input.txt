@@ -1,3 +1,1 @@
-Hi Leo, PBI 494910 — Register Builds for Product Versions is marked as Doc Required.
-
-Eli suggested checking with you to confirm whether documentation is actually required. If so, should we add documentation to Swagger, or is something else expected?
+Thanks for the review, Kendall. I'll check the Release wording with Leo and keep the refused release refresh behavior as a potential follow-up improvement.
