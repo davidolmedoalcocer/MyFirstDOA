@@ -1,3 +1,6 @@
-Hi @Quality, PBI 494910 — Register Builds for Product Versions has been merged into develop and moved to QA Ready. All local tests and CI checks passed successfully.
+@Leonardo Santos, during the review of PBI 494910, Kendall raised some non-blocking observations regarding the Release UI:
 
-https://dev.azure.com/highjumpvso/Development%20Tools/_workitems/edit/494910
+- The confirmation dialog does not include the explicit "This action can't be undone" warning or the sentence about production deployment.
+- The Release drawer uses "Release Build" as the field label and includes additional help text.
+
+I've attached screenshots of the current implementation. Are you comfortable with the current wording, or would you prefer any adjustments?
