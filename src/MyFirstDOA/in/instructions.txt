@@ -1,1 +1,1 @@
-git switch --no-track -c pbi/498940_support-product-versions-in-template-management origin/pbi/498936_support-product-versions-in-tenant-management
+git diff --stat origin/develop...HEAD
