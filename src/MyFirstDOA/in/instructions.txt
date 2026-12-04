@@ -1,20 +1,101 @@
-En tu análisis anterior identificaste que Template Management permite Add y Remove de Configurations y Secrets, pero no Edit.
+• Por qué Template Management no tiene Edit
+  
+  Investigación de solo lectura. No modifiqué archivos ni ejecuté pruebas.
+  
+  1. ¿Existe una regla, ADR, diseño, comentario o prueba que lo explique?
+  
+  No encontré una regla de negocio, ADR ni documento de diseño que justifique la ausencia de Edit en plantillas. La única explicación
+  escrita está en el mensaje del commit a7fe9b02 (2026-09-21, "feat: #487067 replace template config/secret authoring with catalog
+  pickers"):
+  
+  │ "Drop Edit mode — PUT/PATCH for these entities was removed by 487065, so Add/Remove is all that's left."
+  
+  Las pruebas solo fijan el resultado; no explican el motivo:
+  - sharedUIComponents/src/components/__tests__/TemplateConfigDrawer.spec.ts:154 ("does not offer Edit mode — DrawerMode only supports Add
+  and Remove").
+  - sharedUIComponents/src/components/__tests__/TemplateSecretDrawer.spec.ts:158, con el mismo enunciado.
+  - sharedUIComponents/src/components/__tests__/TemplateConfigTabPanel.spec.ts:177 ("offers only a Remove row action (no Edit)").
+  
+  En docs/adrs y docs/design no hay ninguna mención de Edit en plantillas. Lo que sí hay sobre edición de Settings se refiere al catálogo
+  (ver pregunta 3).
+  
+  2. ¿Es intencional por la arquitectura del catálogo o hay una condición que lo habilite?
+  
+  La justificación del commit es incorrecta en un punto verificable. Dice que PUT y PATCH se quitaron en 487065. El código no lo hizo:
+  
+  - ee180832 (487065) conservó [AllowsODataPatch] y [AllowsODataPut] en el controlador de plantillas. Esos atributos aparecen en el diff
+  como líneas nuevas en TemplateConfigsController.cs.
+  - El controlador vigente, devPortalService/src/Api/Controllers/OData/TemplateSettingsController.cs (líneas 9 y 10), sigue exponiendo
+  AllowsODataPut y AllowsODataPatch sobre ITemplateSettingService. Esto viene de 14c03399.
+  - El servicio tiene ValidateUpdate (TemplateSettingService.cs), que valida existencia y duplicados. Por eso la API ya admite cambiar el
+  SettingId de una asociación.
+  
+  Entonces, el backend sí permite PUT y PATCH sobre TemplateSetting. La UI no los usa. La ausencia de Edit en la UI no se debe a una
+  restricción de API.
+  
+  Origen real de la ausencia. Edit sí existió:
+  - fe7719df, con el mensaje "feat: add template configurations management (Add, Edit, Remove)", creó TemplateConfigurationDrawer.vue con
+  modos Add, Edit y Remove.
+  - En esa versión, la plantilla guardaba su propia copia de la definición: clave, tipo de valor, formato, campos de vault. Editar
+  significaba cambiar esa copia.
+  - 487065 cambió el modelo a una clave foránea (TemplateConfig {templateId, configDefinitionId}). Ya no había datos propios que editar.
+  - a7fe9b02 reemplazó el formulario de texto libre por selectores del catálogo. El commit dice que los datos antiguos "no longer exist on
+  the model", y que el cambio no era opcional porque los componentes no compilaban con los tipos nuevos.
+  
+  Conclusión: Edit desapareció como consecuencia del cambio de modelo, no por una decisión de producto documentada. Esto es un hecho sobre
+  el historial. Que sea la única razón es una hipótesis, porque el repositorio no contiene la discusión de diseño de 487065 ni 487067. El
+  archivo plan-487067.md que cita el commit no existe en el repositorio.
+  
+  3. ¿Modificar una Configuration o Secret desde Template Management afectaría solo al Template?
+  
+  No se puede aislar al Template, porque el Setting es global y una plantilla no guarda ninguna definición.
+  
+  - TemplateSetting tiene Id, TemplateId y SettingId (Domain/Models/TemplateSetting.cs). No guarda valor ni reglas. Su comentario lo dice:
+  "nothing is stored here beyond the association".
+  - Un "edit" sobre la definición tendría que modificar el Setting o crear un SettingVersion. Ambos son del catálogo global.
+  - ADR-003 Decisión 1: Key es único en todo el catálogo. Decisión 5: la revisión "actual" se resuelve siempre por el RevisionNumber más
+  alto, "always, everywhere". Un cambio de reglas afecta a todos los consumidores a la vez.
+  - SettingService.HasReferences cuenta como referencias ProductVersionSetting, TemplateSetting, DeploymentRequestSetting y TenantSetting.
+  Cualquier edición de la definición llega a todas esas entidades.
+  - ADR-003 Contexto: los valores ya desplegados en tenants se leen de TenantSetting y no se recalculan. Por eso un cambio de catálogo no
+  toca tenants desplegados, pero sí a plantillas y productos que aún no se han desplegado.
+  - Lo que sí es local a la plantilla es la asociación: qué Settings incluye. Cambiarla no toca a otras entidades.
+  
+  Si el Product Owner pide editar desde la plantilla, el alcance de ese cambio es el catálogo completo, no la plantilla.
+  
+  4. ¿AC11 y AC12 se refieren a asociaciones o a definiciones?
+  
+  No hay evidencia en el código de que se refieran a editar definiciones. El modelo solo permite administrar asociaciones.
+  
+  Evidencia a favor de "asociaciones":
+  - El modelo de plantilla es solo (TemplateId, SettingId).
+  - El Add de plantilla elige un Setting existente del catálogo. TemplateConfigDrawer excluye los ya asociados.
+  - Remove quita la asociación. Es la única operación de borrado.
+  - Ni ConfigurationDrawer ni SecretDrawer (Tenant) ni el catálogo de Settings sirven de modelo para Edit en plantillas.
+  
+  Evidencia contraria o matizable:
+  - El texto del AC habla de Settings "Template-specific". En el modelo actual no existe ningún Setting específico de plantilla. Todos
+  pertenecen al catálogo global (ADR-003 Decisión 1). El AC describe algo que el modelo no tiene.
+  - La Business Rule dice "shall continue to support create, edit, and remove". La palabra "continue" encaja con el Edit de fe7719df, que
+  sí editaba la copia propia de la plantilla. Esa función ya no existe.
+  - Con el modelo actual, "edit" solo podría significar cambiar el SettingId de la asociación. Eso equivale a quitar una y agregar otra.
+  
+  Hipótesis: el texto del AC se escribió con el modelo previo a 487065, cuando la plantilla tenía definiciones propias. Esto no lo puedo
+  verificar en el repositorio. Solo está en el PBI de Azure DevOps, que no está en el código.
+  
+  Lo que no pude verificar
+  
+  - Si SettingService bloquea el cambio de Key cuando ya hay referencias (ADR-003 Decisión 2). El documento lo deja como trabajo futuro
+  (líneas 150 y 166), pero no revisé ValidateUpdate de SettingService.cs a esa profundidad.
+  - El texto completo de AC11, AC12 y la Business Rule en Azure DevOps. Lo usé como lo transcribiste.
+  - Si algún cliente real usa PUT o PATCH sobre TemplateSettings. No hay consumidores en el repositorio.
+  
+  Me detengo aquí. No propongo implementación.
+ 
+▸ Credits: turn 2.05 • session 18.20 | Time: 1m 0s
 
-También confirmamos visualmente que Add Configuration permite asociar un Setting existente del catálogo.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-haiku-5.5 · thinking · medium · ◔ 18%                                                           /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-Antes de consultar al Product Owner, necesitamos entender por qué no existe Edit.
-
-Investiga exclusivamente lo siguiente:
-
-1. ¿Existe alguna regla de negocio, ADR, documento de diseño, comentario de código o prueba automatizada que explique por qué Template Management no permite editar Configurations y Secrets?
-2. ¿La ausencia de Edit es intencional por la arquitectura del catálogo global de Settings, o existe alguna condición de estado, permisos o contexto que habilite esa acción?
-3. ¿Modificar una Configuration o Secret desde Template Management afectaría únicamente al Template o también a otras entidades que utilizan el mismo Setting?
-4. ¿Existe evidencia de que las operaciones mencionadas en AC11 y AC12 se refieren a la administración de asociaciones o a la edición de las definiciones de Settings?
-
-Sustenta cada respuesta con referencias concretas a código y documentación.
-
-Si no encuentras evidencia que explique una decisión previa, indícalo explícitamente.
-
-No repitas el análisis general del PBI. No modifiques archivos, no ejecutes pruebas y no propongas implementaciones todavía.
-
-Responde en español.
+›  ask a question or describe a task ↵
