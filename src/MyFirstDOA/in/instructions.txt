@@ -1,190 +1,20 @@
-• Investigación puntual: elegibilidad de Templates sin AB#510000
-  
-  Es una investigación de solo lectura. No se modificó, generó ni ejecutó nada. Las referencias a código son de la rama actual.
-  
-  Corrección del análisis anterior (Setting compartido)
-  
-  Mi tabla del §7 estaba incompleta. Con A y B compartiendo S, A cambia a una versión que no declara S y luego se elimina B, S debe
-  desaparecer. Esto ocurre siempre que ninguna otra asociación lo requiera, es decir, ni otra Product Version vigente de la plantilla ni un
-  Setting propio de la plantilla.
-  
-  La regla correcta es un cálculo de pertenencia, no una secuencia de eventos:
-  
-  │ Un Setting heredado está presente si y solo si al menos una Product Version actualmente asignada a la plantilla lo declara en
-  ProductVersionSetting.
-  
-  Con esa regla, A→A' (sin S) deja S vigente solo por B. Al quitar B, ninguna versión lo declara y S desaparece. Si el usuario creó antes
-  un Setting propio con el mismo S, la plantilla sigue teniendo el S propio, pero ya no como heredado. Eso reabre Q3 (coincidencia entre
-  heredado y propio).
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  1. ¿Se puede seleccionar solo versiones Released con los endpoints existentes?
-  
-  Sí, técnicamente, sin la función de elegibilidad. Todo lo necesario está en la colección ProductVersions:
-  
-  - [H] ProductVersion.Status y ProductVersion.ReleaseProductBuildId son columnas almacenadas (Domain/Models/ProductVersion.cs, líneas 69 y
-  75). Para una versión Released, la Build que se asocia no se calcula, es la que ya está guardada en ReleaseProductBuildId.
-  - [H] GET ProductVersions acepta $filter y $expand (ODataExtensions: .Filter().Select().Expand()). El e2e ya usa $expand:
-  'releaseProductBuild' y 'releaseProductBuild,productBuilds' (e2e/api/tests/ProductVersionLifecycle.test.ts, líneas 94 y 174). Los filtros
-  de enums por texto ya se usan en otra colección (status eq 'Draft' en e2e/ui/src/utils/ApiHelpers.ts, línea 77), con
-  JsonStringEnumConverter registrado.
-  - [H] ProductVersionService.ReadAll excluye Removed en servidor (línea 29). Quedan InDevelopment, Released y Deprecated, y el filtro por
-  Released las separa.
-  - [H] El POST existente TemplateProductBuilds acepta productBuildId. ProductDrawer.vue ya emite targetProductBuildId desde el valor de la
-  opción, así que basta con que el valor de la opción sea releaseProductBuildId.
-  - [H] getAllPages (services/odataPaging.ts) ya existe. Es necesario porque el servidor corta en 100 filas con @odata.nextLink (PageSize =
-  100). Es el mismo riesgo de truncado que Peter corrigió en la revisión del PR #384.
-  
-  Forma posible [P, no implementada]: una consulta ProductVersions con $filter=status eq 'Released' and product/customerId eq null y
-  $expand=product,releaseProductBuild. El resultado se mapea a EligibleProductVersionDto (campos: productVersionId, productId, productName,
-  hasCustomer, version, status, productBuildId = releaseProductBuildId, buildVersion, registeredAt de la Build). Con eso ProductDrawer.vue
-  y los helpers de Peter se reutilizan sin cambios.
-  
-  Hipótesis por verificar en el diseño [Hip]: product/customerId eq null como filtro de navegación sobre ProductVersions, y status eq
-  'Released' sobre esa colección. No hay prueba existente que los cubra, y no las ejecuté.
-  
-  2. ¿Respeta ADR-004 y cumple AC01 a AC04 sin deuda técnica?
-  
-  AC01 a AC04: sí se cumplen. Los cuatro criterios hablan de qué versiones se ofrecen ("available for selection", "not displayed as
-  selectable options"). Ninguno exige rechazo en servidor. Con el filtro Released, In Development y Deprecated nunca se listan.
-  
-  ADR-004 §6: se cumple en el contenido de la regla y queda abierto en un punto.
-  
-  ┌───────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────┐
-  │ Punto de ADR-004 §6                                       │ Con la alternativa                                                   │
-  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ Fila Template de la tabla: Released → release Build;      │ Se respeta.                                                          │
-  │ InDevelopment, Deprecated y Removed no                    │                                                                      │
-  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ "Templates accept only Released versions"                 │ Se respeta en lo que se ofrece.                                      │
-  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ Pin de la Build en la fila de plantilla                   │ Se respeta. TemplateProductBuild.ProductBuildId sigue fijando la     │
-  │                                                           │ Build.                                                               │
-  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ "Existing assignments carry over"                         │ Se respeta. No se tocan filas existentes.                            │
-  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ "Eligibility is enforced server-side for ... template     │ No se cumple en el POST. TemplateProductBuildService.Create sigue    │
-  │ product versions"                                         │ sin validar estado. Esta es la parte asignada a AB#510000.           │
-  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ "A server-side eligible-versions query replaces the UI's  │ Se mitiga, no se elimina.                                            │
-  │ filters, so the UI and the server can't drift"            │                                                                      │
-  └───────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────┘
-  
-  Sobre la duplicación de lógica. El diseño de Peter descartó el "Option A" (filtro solo en cliente) para Tenant por una razón concreta: la
-  Build a usar no se podía escribir como $filter (release Build vs. última activa) ni depender del tier, y por eso la UI tendría que elegir
-  la Build. Esa razón no aplica a plantillas. Aquí no hay tier ni resolución, y la Build es un campo almacenado. El cliente lee un dato, no
-  calcula una regla. La única lógica en cliente sería el predicado status == Released.
-  
-  Deuda técnica, dicho con franqueza. Sigue habiendo dos costos:
-  1. [H] El servidor no rechaza una Build ineligible enviada por POST, PUT o PATCH directo. Es la misma ventana que Peter aceptó para
-  Tenant ("short window ... until 510000", riesgo 3 de su diseño §8). Este costo ya está asignado a AB#510000. No lo crea este PBI.
-  2. [H] Cuando 510000 entregue la función, la consulta y el mapeo de cliente se reemplazan por una llamada. Es un cambio acotado, de un
-  servicio y un mapeador, pero sí es reemplazo, no código permanente. Si quieres cero reemplazo, la única vía es mover la función al
-  alcance de este PBI (ver "Decisiones").
-  
-  Precedente: Peter sí trajo a su PBI una regla estrecha de 422 para Deprecated y Removed (ProductVersionStagingRule, diseño §7), aunque
-  pertenecía a 510000. Es un antecedente de que se puede ampliar el alcance de forma acotada, pero requiere tu autorización y la de Peter.
-  No lo propongo como decisión.
-  
-  3. ¿Cómo consume el despliegue los Template Settings al aplicar un Template?
-  
-  Hallazgo principal [H]: en esta rama no existe ningún consumidor de despliegue de plantillas.
-  
-  Evidencia:
-  - Las únicas inyecciones de ITemplateSettingRepository y ITemplateProductBuildRepository están en TemplateService,
-  TemplateSettingService, TemplateProductBuildService y SettingService (solo para HasReferences). El resto de ocurrencias en src son mapeos
-  de DTO y configuración EF.
-  - Ni TenantService, ni DeploymentRequestService, ni DeploymentRequestSettingPopulationService, ni DeploymentRequestManifestService leen
-  plantillas. Esta última solo las menciona en un comentario (línea 294, sobre un "Add" manual).
-  - TenantsController solo expone CopyFromExistingTenant. No hay endpoint "aplicar plantilla".
-  - En la UI, TenantDashboard.vue línea 524 tiene if (type === 'fromTemplate') { // Handle template-based tenant creation }, sin cuerpo. El
-  drawer TenantDrawer.vue captura templateId, pero nada lo usa.
-  - ADR-004 y el diseño de Peter mencionan "applying a template (DeploymentRequestService)" como camino de staging. En el código de esta
-  rama no existe. [Hip] Es una funcionalidad planeada o en otra rama. No la encontré.
-  
-  Consecuencia para calcular los Settings heredados dinámicamente. No hay un consumidor de despliegue que se rompa. Los consumidores reales
-  de TemplateSetting son estos:
-  
-  ┌──────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Consumidor                           │ Efecto de calcular heredados en lectura                                                   │
-  ├──────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ TemplateConfigTabPanel y             │ Cambia solo si se decide mezclar heredados en esa consulta. Alternativa: componer en el   │
-  │ TemplateSecretTabPanel vía           │ cliente con GET productVersionSettings por productVersionId, como ya hace                 │
-  │ getTemplateSettings (GET             │ getProductVersionSettings (admin-only, paginado con getAllPages).                         │
-  │ templateSettings, ruta admin)        │                                                                                           │
-  ├──────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ SettingService.HasReferences y       │ Sin efecto. Un Setting heredado ya está protegido por su fila ProductVersionSetting. No   │
-  │ SettingReferenceStatusRule (candado  │ se crean filas nuevas, no cambia ReferenceStatus.                                         │
-  │ de borrado en el catálogo)           │                                                                                           │
-  ├──────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ TemplateService.CreateFromTemplate   │ Copia TemplateProductBuild y TemplateSetting. Los heredados se vuelven a calcular solos.  │
-  │                                      │ Sin efecto.                                                                               │
-  ├──────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ TemplateService.CreateFromTenant     │ Sí hay efecto. Copia todos los Settings desplegados del tenant como TemplateSetting       │
-  │                                      │ (líneas con tenantSettingRepository.GetByTenantIdAsync), incluidos los heredados. Con el  │
-  │                                      │ cálculo dinámico quedarían duplicados como "propios". Es pre-existente y afecta a Q3 y    │
-  │                                      │ Q6.                                                                                       │
-  ├──────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Cascada al borrar una Build          │ TemplateProductBuild cae por CASCADE y los heredados calculados desaparecen               │
-  │                                      │ coherentemente. Con filas materializadas quedarían huérfanas.                             │
-  └──────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Un cálculo dinámico no afecta a otros consumidores porque, hoy, no hay otros en el código. Eso es un hecho sobre esta rama, no una
-  garantía para consumidores futuros. La advertencia sobre el pipeline externo de despliegue de Peter (diseño §8, riesgo 6) aplica igual:
-  el YAML de plantilla no se genera en este repositorio.
-  
-  4. Limitaciones que impedirían completar AB#498940 sin AB#510000
-  
-  Ninguna es un bloqueo para los 14 AC según su redacción. Sí hay limitaciones concretas:
-  
-  1. Sin rechazo en servidor. POST, PUT y PATCH de TemplateProductBuilds aceptan cualquier Build. Las plantillas pueden recibir Builds no
-  Released por API directa. No es un AC de este PBI, pero es la brecha respecto a ADR-004 §6.
-  2. Datos existentes. Plantillas con Builds no Released siguen siendo legales (Business Rule "ya asociadas siguen disponibles"). La UI
-  debe mostrarlas, y para eso TemplateProductDto necesita CurrentProductVersionId y CurrentVersionStatus. Es cambio de lectura dentro de
-  nuestro alcance, no elegibilidad.
-  3. Consultas sin cobertura previa. Los dos filtros de la hipótesis de §1 no tienen prueba existente.
-  4. Sin infraestructura e2e de plantillas (helpers de API, page objects) ni área de tag para plantillas en el README de ADR-005. Hay que
-  coordinar con Quality.
-  5. Settings heredados necesitan origen. Para distinguirlos visualmente hace falta marcar de dónde viene cada fila. Se puede hacer en el
-  cliente (componiendo productVersionSettings y templateSettings) o con una función nueva del servidor. Hoy no existe ninguna de las dos.
-  No depende de 510000.
-  6. CreateFromTenant duplica heredados como propios (§3). Es pre-existente. Que entre o no en este PBI es la pregunta Q6.
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  Recomendación
-  
-  [P, requiere tu autorización] Implementar AC01 a AC04 con los endpoints existentes: consultar ProductVersions filtrado por Released, con
-  $expand de product y releaseProductBuild, paginar con getAllPages, mapear a EligibleProductVersionDto y reutilizar ProductDrawer.vue y
-  los helpers de Peter sin tocarlos. Dejar la validación en servidor (422) y la función de elegibilidad en AB#510000.
-  
-  Razones sustentadas en el código:
-  - La regla de plantilla es un dato almacenado (ReleaseProductBuildId), no un cálculo. La objeción de ADR-004 al filtrado en cliente no se
-  aplica con la misma fuerza que en Tenant.
-  - Respeta el límite de alcance confirmado por Peter y no implementa 510000.
-  - No se introduce lógica nueva de negocio en cliente. El predicado Released es el único.
-  - El costo es acotado y explícito: un servicio y un mapeador se sustituirán cuando 510000 aterrice, y la brecha de enforcement en
-  servidor sigue abierta hasta entonces. Documentarla en el diseño de este PBI, igual que hizo Peter.
-  
-  Para los Settings heredados, el código favorece calcular en lectura (sin filas nuevas): no hay consumidor de despliegue que se afecte,
-  HasReferences no cambia, no se crean huérfanos tras CASCADE, y las reglas de §7 corregidas (incluido el caso S de esta consulta) salen de
-  la regla de pertenencia sin lógica de reconciliación. Dónde se calcula, en cliente o en una función de servidor, sigue siendo decisión de
-  arquitectura tuya.
-  
-  Decisiones que necesito de ti
-  
-  1. ¿Aceptas la alternativa con endpoints existentes y la brecha de enforcement en servidor documentada, o prefieres negociar con Peter
-  traer la función de elegibilidad al alcance de este PBI?
-  2. Q1: Settings heredados calculados en lectura (recomendado por el código) o materializados.
-  3. Dónde se calcula la vista combinada de Settings: en cliente o con una función de servidor.
-  4. Q2, Q3 y Q6 del análisis anterior siguen pendientes.
-  
-  Me detengo aquí y espero tu autorización antes de pasar al diseño.
- 
-▸ Credits: turn 6.83 • session 16.15 | Time: 1m 56s
+En tu análisis anterior identificaste que Template Management permite Add y Remove de Configurations y Secrets, pero no Edit.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 17%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+También confirmamos visualmente que Add Configuration permite asociar un Setting existente del catálogo.
 
-›  ask a question or describe a task ↵
+Antes de consultar al Product Owner, necesitamos entender por qué no existe Edit.
+
+Investiga exclusivamente lo siguiente:
+
+1. ¿Existe alguna regla de negocio, ADR, documento de diseño, comentario de código o prueba automatizada que explique por qué Template Management no permite editar Configurations y Secrets?
+2. ¿La ausencia de Edit es intencional por la arquitectura del catálogo global de Settings, o existe alguna condición de estado, permisos o contexto que habilite esa acción?
+3. ¿Modificar una Configuration o Secret desde Template Management afectaría únicamente al Template o también a otras entidades que utilizan el mismo Setting?
+4. ¿Existe evidencia de que las operaciones mencionadas en AC11 y AC12 se refieren a la administración de asociaciones o a la edición de las definiciones de Settings?
+
+Sustenta cada respuesta con referencias concretas a código y documentación.
+
+Si no encuentras evidencia que explique una decisión previa, indícalo explícitamente.
+
+No repitas el análisis general del PBI. No modifiques archivos, no ejecutes pruebas y no propongas implementaciones todavía.
+
+Responde en español.
