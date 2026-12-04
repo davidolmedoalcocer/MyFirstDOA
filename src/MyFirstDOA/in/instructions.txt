@@ -1,1 +1,1 @@
-gh pr view 384 --json number,title,state,mergedAt,baseRefName,headRefName
+git switch --no-track -c pbi/498940_support-product-versions-in-template-management origin/pbi/498936_support-product-versions-in-tenant-management
