@@ -1,278 +1,129 @@
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ cat docs/design/pbi-498936-tenant-product-versions.md
-# Design: Support Product Versions in Tenant Management (PBI 498936)
-
-design depth: full (table: feature S -> slim; escalated to full: schema, public_api)
-
-**Work item:** AB#498936 (parent Feature AB#498891)
-**Tasks:** AB#516087, AB#516088, AB#516089
-**Status:** Accepted by the developer (2026-11-18), revised after AB#509998 merged (PR #366, `c3b8b78a`) and again on 2026-12-01. Implemented on the PBI branch: version selection, read-only Configurations and Secrets, and the narrowed 422 rule (section 7). `helm_args` came with AB#509995 (PR #372). The rest of the eligibility enforcement and Decision point D-1 belong to AB#510000. Admin value overrides belong to AB#499843.
-**Builds on:** ADR-004 (`docs/adrs/adr-004-product-version-and-build-model.md`), ADR-001, ADR-003
-
-## 1. Problem
-
-Tenant Management still works in Builds. A user adding a product to a tenant picks a build tag from every active `ProductBuild`, whatever the version's lifecycle status or the tenant's environment, and the only filter (`isActive eq true`) runs in the browser. Configurations and Secrets can still be staged byhand on the tenant dashboard, so a tenant can drift from what its Product Version declares. The generated YAML has no place for the version's Helm arguments.
-
-The PBI makes the Product Version the source of truth for a tenant deployment: the user picks a version, the server picks the Build, the version's Settings come along read-only, and the YAML carries the version's arguments.
-
-**Who is affected:**
-
-- Admins using the adminUi tenant dashboard (Products, Configurations, Secrets tabs).
-- Customers using the tenantUi tenant dashboard (Products tab only).
-- The deployment pipeline that reads the generated tenant YAML (`helm_args` is a new key).
-- e2e suites that stage `DeploymentRequestSettings` directly.
-
-## 2. Requirements (ranked)
-
-Taken from the PBI's Acceptance Criteria; numbering is used in the test matrix (section 9).
-
-1. **R1 Version selection by environment.** Add and Change version offer Product Versions, not Builds. Configuration and Test tenants see `InDevelopment` and `Released`; Production tenants see `Released` only. `Deprecated` (and `Removed`) are never offered.
-2. **R2 Build resolution.** A `Released` version resolves to its release Build; an `InDevelopment` version resolves to its most recently registered activeBuild (`RegisteredAt`). The resolved Build is pinned on the `DeploymentRequestProductBuild` row (ADR-004 Decision 3 and 6).
-3. **R3 Deprecated carry-over.** A product already on a version that becomes `Deprecated` stays on it, shows it as the current version and stays deployable (redeploy, Remove, other products' changes in the same request).
-4. **R4 Settings inherited.** Selecting a version loads all its Configurations and Secrets into the request; removing it removes the Settings no other selected version still uses.
-5. **R5 Settings fully read-only.** Users cannot add, edit or remove Configurations or Secrets from Tenant Management, in the UI or through the API. The Configuration "Update" action and its Undo are dropped (developer, Q3, 2026-12-01); the tenant UI has no Configurations or Secrets tabs at all. Admin value overrides belong to AB#499843 (ADR-001 Decision 4); `DeploymentRequestSettingVersions` is untouched.
-6. **R6 YAML.** Configurations and Secrets carry resolved values; `version` is the pinned Build tag; `helm_args` carries the version's Arguments when defined.
-7. **R7 (narrowed, in this PBI).** Staging an Add or Update whose target Product Version is Deprecated or Removed returns 422. The rest of the eligibilityenforcement and of D-1 is deferred to AB#510000; see section 7.
-
-## 3. Current state
-
-Verified on `origin/develop` at `12a0ad38`.
-
-| Area | What exists | Where |
-|---|---|---|
-| Model | `ProductVersion` (Product + Major.Minor.Patch) parent of `ProductBuild`; `ProductBuild.IsActive`, `RegisteredAt`; no `Status`, `ReleaseProductBuildId` or `Arguments` yet | `Domain/Models/ProductVersion.cs`, `ProductBuild.cs`; `database/liquibase/tables/product_versions.yaml` |
-| Tenant tier | `Tenant → Cluster → ClusterGroup.EnvironmentType` (`Configuration=1, Test=2, Production=3`); nothing reads it outside `ClusterGroupService` validation | `Domain/Models/EnvironmentType.cs`, `TenantConfiguration.cs:30-34` |
-| Staging | `DeploymentRequestProductBuildService.ValidateCreate` checks existence, already-installed, same product. No `IsActive`, status, tier or Draft check | `Domain.Services/DeploymentRequestProductBuildService.cs:190-223` |
-| Request lifecycle | `Draft→Pending` (`SubmitAsync`, resolves Settings in `preCommitStep`), `Pending→Approved` (`MarkApprovedAsync`), `Approved→Deployed`(`MarkDeployedAsync`, applies to `TenantProductBuild`/`TenantSetting`) | `Domain.Services/DeploymentRequestWorkflowService.cs:14,34,50` |
-| Settings population | Staged Add/Update auto-stages the version's `ProductVersionSetting`s; Remove stages `Remove` rows only for Settings no surviving product declares | `DeploymentRequestSettingPopulationService.cs:34,112,149,299` |
-| Manual Settings (before this PBI) | `DeploymentRequestSettingsController` GET/POST/DELETE (admin route); UI "Add Configuration"/"Add Secret", Update (Expression only) and Remove row actions. This PBI removes all of them (R5) | `Api/Controllers/OData/DeploymentRequestSettingsController.cs`; `sharedUIComponents/src/components/ConfigurationTabPanel.vue:30-38,198-207`, `SecretsTabPanel.vue:32-36` |
-| Tenant UI | Shared `ProductTabPanel` + `ProductDrawer` in both UIs; drawer lists Builds (`pv.version`); queries in `tenantProductFilters.ts` filter `isActive eq true` | `sharedUIComponents/src/components/ProductTabPanel.vue:150-209`, `ProductDrawer.vue:41-49`, `helpers/tenantProductFilters.ts` |
-| YAML | `version: ProductBuild.Version`, `use_latest`, `docker_image_tag` (omitted when empty, 509997); Config `{key,value}`, Secret `{vaultNameKey,envValue,vaultOCIDValue}`; no `helm_args` | `Domain.Services/DeploymentRequestManifestService.cs:91-113,178-204`; `Core/Schemas/tenant-deployment-schema.json` |
-| Value resolution | Expression / Generated / Retrieved resolved at Submit; Generated carried forward; `DeploymentFieldLookup` is still a stub returning `stub-{field}` | `SettingVersionResolver.cs`, `DeploymentFieldLookup.cs` |
-
-Already satisfied by earlier PBIs and only needing tests here: R4 (population and removal, 509996/499847) and the `version` half of R6 (509997 moved the image tag to the Build).
-
-```mermaid
-flowchart LR
-    subgraph UI["adminUi / tenantUi (shared ProductTabPanel)"]
-        D[ProductDrawer<br/>pick version]
-        CT[Configuration / Secrets tabs<br/>read-only]
-    end
-    subgraph SVC[devPortalService]
-        EV["Tenants(id)/GetEligibleProductVersions"]
-        EL[TenantRepository<br/>eligibility query]
-        ST[DeploymentRequestProductBuildService]
-        POP[SettingPopulationService]
-        WF[WorkflowService<br/>Submit / Approve / Deploy]
-        MAN[ManifestService YAML]
-    end
-    D -->|list| EV --> EL
-    D -->|stage resolved build| ST --> POP
-    ST -. "510000: 422 if ineligible" .-> EL
-    WF -. "510000: D-1" .-> EL
-    WF --> MAN
-    CT -->|GET only| SVC
-```
+Vamos a trabajar en el PBI AB#498940 — Support Product Versions in Template Management.
 
-## 4. Dependencies and sequencing
+Responde siempre en español. El código, documentación técnica, nombres de pruebas y comentarios deberán estar en inglés.
 
-| Dependency | State (ADO, 2026-11-18; 509995 and the pipeline row updated 2026-12-01) | Needed for | Effect if not merged |
-|---|---|---|---|
-| AB#509998 ProductVersion lifecycle (`Status`, `ReleaseProductBuildId`, release lock) | Merged (PR #366, `c3b8b78a`) | R1, R2, R3 | None. |
-| AB#509995 ProductVersion `Arguments` | Merged (PR #372, 2026-11-25) | `helm_args` (R6) | None. The manifest writer, the schema and the golden tests camewith it; nothing for Arguments is built here. |
-| AB#510000 Server-side eligibility enforcement | New, open PO questions | 422 on ineligible staging, D-1 | None for this PBI; see the agreed split below.|
-| AB#498893 `ClusterGroup.EnvironmentType` | Done | R1 tier | None. |
-| AB#509996 / 509997 Setting assignments and version parent | Merged on develop (PR #360, #358) | R4, R6 | None. |
-| Deploy pipeline (consumer of the tenant YAML) | External | `helm_args` | None for this PBI. The key name and value type were settled in Q2 and shipped with 509995; whether the pipeline reads the key is outside this PBI. |
+## Contexto
 
-**Scope split with AB#510000 (agreed by the developer, 2026-11-18; narrowed 2026-11-20):** the Deprecated/Removed staging rejection moved from 510000 intothis PBI (section 7). The rest stays out of this PBI.
+Ya creamos nuestra rama local:
 
+`pbi/498940_support-product-versions-in-template-management`
 
-- **498936 (this PBI)** builds the listing: the eligibility rule as one query (`TenantRepository.GetEligibleProductVersions`), the `Tenants({key})/GetEligibleProductVersions` function, and the UI that uses it.
-- **510000** owns server-side rejection of ineligible staging (422 in `DeploymentRequestProductBuildService`), the template variant, and D-1 (section 7). It can reuse the same query: a staged target is eligible when its Build id is in the tenant's list.
-- Two staging paths bypass the listing and must be covered by 510000's enforcement: `TenantService.CopyFromExistingTenant` and applying a template (`DeploymentRequestService`).
+Esta rama fue creada desde:
 
-**What 509998 changed in this design:**
+`origin/pbi/498936_support-product-versions-in-tenant-management`
 
-- **Release Build needs no `IsActive` check.** Under the release lock a Released version's Builds can't be edited, so its release Build always stays active. A bad release is withdrawn by deprecating the version and releasing a patch version.
-- **`Removed` is hidden by the server** from the `ProductVersions` collection; the eligibility query still excludes it explicitly, since it reads the table directly.
-- **Statuses serialize by member name** (`InDevelopment`, `Released`, `Deprecated`, `Removed`). The frontend `ProductVersionStatus` enum holds display labels (`In Development`) for the Product Management screen, and `productVersionService` maps the API names to it; the tenant code here uses the API names directly and leaves that enum alone.
+Lo hicimos siguiendo la recomendación de Peter Brende, ya que su implementación comparte componentes con Template Management.
 
-**Order:** 516088 (read-only Settings), then 516089, then 516087 (version selection).
+El PR #384 de Peter todavía está abierto. Peter realizará cambios adicionales para atender los comentarios de Eli, principalmente relacionados con pruebas E2E, y nos avisará cuando estén disponibles.
 
-## 5. Options
+No necesitamos crear ramas, cambiar de rama ni incorporar cambios adicionales en este momento.
 
-### 5.1 Where version eligibility is computed
+## Objetivo del PBI
 
-**Option A: extend the client-side OData filters.** Add `status` and tier clauses to `tenantProductFilters.ts`.
+Update Template Management to support Product Versions managed through Product Lifecycle Management.
 
-```mermaid
-flowchart LR
-    UI[ProductDrawer] -->|"$filter status in (...) and isActive"| OD[/ProductVersions OData/]
-    UI -->|post any buildId| ST[Staging service]
-```
+Product Versions must become the source of truth for Product-related deployment definitions while preserving Template-specific customization capabilities.
 
-- Pro: smallest change, no new endpoint.
-- Con: the tier lives three navigations away from the version (Tenant → Cluster → ClusterGroup) and the build rule (release Build vs latest active) cannotbe written as a `$filter`, so the UI would pick the Build itself.
-- Con: ADR-004 Decision 6 rejects UI-only rules; the UI and the server drift.
+## Business Rules
 
-**Option B: server function returns eligible versions with the resolved Build (recommended).** `GET Tenants({key})/GetEligibleProductVersions` returns onerow per selectable version, for every product the tenant can see, with its resolved Build. The UI posts that Build id to the existing staging endpoint; 510000 later makes the staging endpoint re-check it.
+### Product Version Selection
 
-```mermaid
-flowchart LR
-    UI[ProductDrawer] -->|"GetEligibleProductVersions"| EV[Tenants function]
-    EV --> EL[eligibility query]
-    UI -->|post resolved buildId| ST[Staging service]
-    ST -. 510000 .-> EL
-```
+- Product assignment within a Template shall be performed using Product Versions.
+- Only Product Versions with status Released shall be available for selection.
+- Product Versions with status In Development shall not be available for selection.
+- Product Versions with status Deprecated shall not be available for selection.
+- Users may change the selected Product Version only to another Released Product Version.
+- Product Versions already associated with a Template shall continue to be available until changed by the user.
 
-- Pro: one rule table, used by the list now and by the 422 check later.
-- Pro: no change to the existing `DeploymentRequestProductBuilds` POST shape, so tenantUi, adminUi and e2e keep working.
-- Con: a new public function, and a short window (until 510000) where the server lists correctly but does not yet reject a hand-crafted POST.
+### Configurations and Secrets
 
-**Option C: the UI posts a `productVersionId` and the server resolves the Build on staging.**
+- Configurations and Secrets defined within a Product Version shall be automatically loaded into the Template.
+- Product Version Configurations and Secrets shall be displayed as read-only.
+- Users shall not be able to edit or remove Product Version Configurations or Secrets from Template Management.
+- Template-specific Configurations and Secrets shall continue to support create, edit, and remove operations.
+- Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries within the user interface.
+- When a Product Version is removed, remove the Configurations and Secrets associated with it.
+- Keep the Configurations and Secrets used by other Product Versions.
 
-```mermaid
-flowchart LR
-    UI[ProductDrawer] -->|"GetEligibleProductVersions"| EV[Tenants function]
-    UI -->|post productVersionId| ST[Staging service resolves + pins Build]
-    ST --> EL[eligibility query]
-```
+## Acceptance Criteria
 
-- Pro: the client never handles Build ids; resolution happens at one moment.
-- Con: changes the POST contract used by both UIs, the API client and e2e helpers, and takes over 510000's write-side scope.
+AC01. When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
 
-**Choice: B.** It meets the ACs with the smallest contract change and leaves enforcement to 510000 as planned. C stays open as a 510000 refinement.
+AC02. Product Versions with status In Development are not displayed as selectable options.
 
-### 5.2 How "Settings are read-only" is enforced
+AC03. Product Versions with status Deprecated are not displayed as selectable options.
 
-| Option | What changes | Pro | Con |
-|---|---|---|---|
-| UI only | Hide Add and Remove in `ConfigurationTabPanel` / `SecretsTabPanel` (the Update action is dropped in every option, Q3) | No API change | AC "users cannot" still possible through the API |
-| **UI + close manual staging (recommended)** | Also `[NonAction]` on `DeploymentRequestSettingsController` POST/DELETE; population keeps writing through the repository | Matches the AC on both surfaces | e2e that stage Settings directly must stage a product instead |
-| UI + admin-only flag | Keep POST behind a new elevated role | Escape hatch | No such role exists; ADR-001 already plans the override page on `DeploymentRequestSettingVersions` for that need |
+AC04. When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
 
-The override path (`DeploymentRequestSettingVersions`, ADR-001 Decision 4) is untouched.
+AC05. When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
 
-## 6. Detailed design
+AC06. When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
 
-### 6.1 devPortalService
+AC07. Configurations inherited from a Product Version are displayed as read-only.
 
-**Eligibility rule (new, `TenantRepository.GetEligibleProductVersions(tenantId)`).** One EF query holds ADR-004 Decision 6 for tenants. The tier comes from `Tenant → Cluster → ClusterGroup.EnvironmentType`: `Production` is production, `Configuration` and `Test` are not.
+AC08. Secrets inherited from a Product Version are displayed as read-only.
 
-| `ProductVersion.Status` | Production | Configuration / Test |
-|---|---|---|
-| `InDevelopment` | not eligible | newest active Build by `RegisteredAt` |
-| `Released` | release Build (`ReleaseProductBuildId`) | release Build |
-| `Deprecated`, `Removed` | not eligible | not eligible |
+AC09. Users cannot edit or remove Configurations inherited from a Product Version.
 
-Only products the tenant's customer can see are listed (`Product.CustomerId` is the tenant's customer or null). An `InDevelopment` version with no active Build is not listed. The release Build needs no `IsActive` check: 509998's release lock freezes it.
+AC10. Users cannot edit or remove Secrets inherited from a Product Version.
 
-A query rather than a separate service class: it stays an `IQueryable`, so OData `$filter`/`$orderby` run in SQL, it matches `GetTenantConfigurations`, and 510000 can reuse it for the 422 check.
+AC11. Users can continue to create, edit, and remove Template-specific Configurations.
 
-**`Tenants({key})/GetEligibleProductVersions` (new OData function).** On `TenantsController` beside `GetTenantConfigurations`, with the class-level `customer` GET prefix, so both UIs call it. One call serves both drawers: Add filters it to the addable products, Change versions to the selected ones (`$filter=productId in (...)`). This replaces the per-product `Products({key})/EligibleVersions(tenantId)` from the first draft, which needed one call per product. Response:
+AC12. Users can continue to create, edit, and remove Template-specific Secrets.
 
-```text
-EligibleProductVersionDto { productVersionId, productId, productName, version, status, productBuildId, buildVersion, registeredAt }
-```
+AC13. When a Product Version selection changes, the inherited Configurations and Secrets displayed in the Template are updated to reflect the newly selected Product Version.
 
-**Current version display (R3).** `GetTenantProducts` already returns the tenant's current Build; its DTO gains `currentProductVersionId` (the deployed Build's ProductVersion, to find the current version in the eligible list) and `currentVersionStatus` (that version's `Status`), so the list and the drawer can mark a Deprecated current version even though it is not in the eligible list. No other server change is needed for R3: Remove, unchanged rows and redeploys never pass through eligibility.
+AC14. When a Product Version is removed, remove the Configurations and Secrets associated with it, keeping the Configurations and Secrets used by other Product Versions.
 
-**Same version, newer Build.** For an `InDevelopment` version the change-version list includes the tenant's current version when a newer active Build exists, so "move to the latest Build" stays possible. The existing fold rule (Update to the same Build clears the change) is unchanged.
+## Primera actividad: análisis técnico de solo lectura
 
-**Manual Settings closed (R5).** `DeploymentRequestSettingsController` POST and DELETE become `[NonAction]` like the existing PUT/PATCH on `DeploymentRequestProductBuildsController`. `DeploymentRequestSettingPopulationService` writes through repositories and is not affected. GET stays. No change path remainsin Tenant Management: the admin Configuration "Update" action and its Undo were dropped (developer, Q3, 2026-12-01) and are not built. Admin value overrides belong to AB#499843 (ADR-001 Decision 4).
+Revisa las instrucciones SDLC aplicables y exclusivamente la documentación y el código relacionados con este PBI.
 
-**Settings source column: deferred.** The first draft added a "Product Version" column to the Configurations and Secrets tabs. No AC asks for it and the merged-view query is already a two-way `Concat`, so it is left out; raise it as its own PBI if users need it.
+Considera especialmente:
 
-### 6.2 YAML generation (`DeploymentRequestManifestService`)
+- `docs/design/pbi-498936-tenant-product-versions.md`
+- ADR-004: Product Version and Build Model.
+- ADR-005: E2E Test Conventions.
+- La implementación actual de Template Management.
+- Los componentes compartidos entre Tenant Management y Template Management.
+- Los modelos, servicios, repositories, endpoints y stores relacionados.
+- La arquitectura vigente de Product Version Settings, Configurations y Secrets.
+- Las pruebas unitarias, de API y E2E existentes.
 
-- `version`: unchanged, the pinned `ProductBuild.Version`. Covered by a test that asserts the Build tag, not the Major.Minor.Patch.
-- `helm_args`: **delivered by AB#509995** (PR #372, merged 2026-11-25): a single optional string written after `docker_image_tag` when Arguments are non-empty and omitted otherwise, with the optional property in `tenant-deployment-schema.json` and golden-test coverage. Nothing further in this PBI.
-- Configurations and Secrets: unchanged. Values are resolved at Submit by `DeploymentRequestSettingResolutionService`. New tests run Submit's resolution and then the manifest, and assert the resolved Expression, Generated and Secret locator values in the YAML. Expression tokens resolve to `stub-{field}` until `DeploymentFieldLookup` is replaced (Q4).
+Identifica las diferencias funcionales entre AB#498936 y AB#498940. No traslades automáticamente las reglas de Tenant Management a Template Management.
 
-Example product entry with Arguments set:
+Presta especial atención a que Tenant Management restringe completamente la administración manual de Settings, mientras que nuestro PBI exige conservar las operaciones sobre los Settings propios del Template.
 
-```yaml
-products:
-- coreproduct:
-    version: 1.4.0-20261101.3
-    namespace: core-ns
-    use_latest: False
-    helm_args: --set replicaCount=2 --timeout 10m
-```
+## Resultado esperado
 
-### 6.3 adminUi and tenantUi (shared components)
+Entrega un análisis que incluya:
 
-Both UIs use `sharedUIComponents`, so the work is in shared code.
-
-| Component | Change |
-|---|---|
-| `helpers/tenantProductFilters.ts` | The Add list keeps its customer and not-yet-added product filter; the `isActive` build clauses and Build `$expand` go. A product with no eligible version is not offered. |
-| `ProductTabPanel.vue` | Add and Change versions load versions from `GetEligibleProductVersions`; confirm posts the returned `productBuildId`. |
-| `ProductDrawer.vue` | `infios-select` lists versions instead of Build tags. The option label reads `Version: 1.4.0 (In Development) · 1.4.0-20261101.3`:"(In Development)" follows the version, and the Build tag follows a "·" in the label (its `title` carries the full tag). Each option sets uikit's `display`, so the closed select shows only `Version: 1.4.0 (In Development)`, never the tag. The suffix slot holds only "Older version". A Deprecated current version is marked, and is never offered as a target. |
-| `ConfigurationTabPanel.vue`, `SecretsTabPanel.vue` | Both fully read-only: no Add button and no row actions. The staged-change chip stays as a status and is not removable (no discard button). The note reads "Configurations come from this tenant's Product Versions and can't be edited here." ("Secrets come from ..." on the Secrets panel). The Update action and its Undo are not built (Q3, 2026-12-01). |
-| `stores/tenantConfig.ts`, `tenantSecret.ts` | Drop the staging and discard calls. `ConfigurationDrawer` and `SecretDrawer` are deleted. |
-
-tenantUi shows no Configurations or Secrets tabs today; that stays as is.
-
-## 7. The narrowed eligibility rule (formerly decision point D-1)
-
-**Status: narrowed by the developer (2026-11-20).**
-
-- **In this PBI (moved from AB#510000):** staging an Add or Update whose target Product Version is Deprecated or Removed is rejected with 422 (`{product} {version} is {status} and can't be staged.`, kept short because the UI toast clamps a message at 3 lines), on both staging paths: `DeploymentRequestProductBuildService.ValidateCreate` and the nested `DeploymentRequests` POST (`DeploymentRequestService`), through one shared `ProductVersionStagingRule`. A Remove, an Update from a Deprecated current version, and an Update back to the deployed Build are not checked, so a tenant on a Deprecated version stays deployable (R3).
-- **Not re-checked:** Submit, Approve and MarkDeployed. A Draft staged before its version was deprecated can still be submitted.
-- **Deferred to a future PBI:** re-checks at Submit/Approve, superseded or inactive Builds, the full tier rule on staging (Production tenants and In Development versions), and the `CopyFromExistingTenant` and template staging paths.
-
-The D-1 options analysis (re-check at Submit, at Submit and Approve, or warn only) was handed to AB#510000.
-
-## 8. Risks and failure modes
-
-| # | Failure | Mitigation / test |
-|---|---|---|
-| 1 | A tenant on a Deprecated version opens "Change versions" and its current version disappears, so the drawer shows an empty current value or blocks Remove | Current version comes from `GetTenantProducts`, not the eligible list; `EligibleProductVersions.test.ts` (API e2e) and `ProductDrawer.spec.ts` covera Deprecated current version. A tenant-ui Playwright test is not in this PBI |
-| 2 | Production tenant offered an `InDevelopment` version because the tier lookup misses the ClusterGroup `Include` | Repository tests per tier against the real query; API e2e for a Production tenant |
-| 3 | Until 510000 lands, a hand-crafted POST can still stage an ineligible Build, except a Deprecated or Removed target (422, section 7); only the UI offers the eligible list | Accepted window, owned by 510000 |
-| 4 | Closing manual Settings POST breaks e2e and API-client helpers that stage Settings directly (`ReferenceStatus.test.ts`, `ProductVersionSettings.test.ts`, `ApiClientActions.test.ts`) | Update those specs to stage a product whose version declares the Setting |
-| 5 | With the Configuration "Update" dropped, an admin has no way to re-resolve an Expression value without a product change | Accepted (Q3, 2026-12-01).Admin value overrides belong to AB#499843 (ADR-001 Decision 4) |
-| 6 | Deploy pipeline ignores or rejects `helm_args` | Key omitted when Arguments are empty, so existing tenants' YAML is unchanged; the key shipped with 509995 (Q2) |
-| 7 | `use_latest: True` lets the pipeline deploy a Build other than the pinned one, bypassing R2 | Out of scope; already open in ADR-004 and 510000 |
-| 8 | Expression values in the YAML are `stub-{field}` because `DeploymentFieldLookup` is a stub, so "resolved values" (R6) is only true for literal and Generated values | Called out as open question Q4 |
-
-## 9. Testing
-
-| Req | Backend (xUnit, `devPortalService/test`) | Frontend (Vitest, `sharedUIComponents`) | e2e (Playwright, `e2e/`) |
-|---|---|---|---|
-| R1 | `TenantRepositoryTests`: 3 tiers × 4 statuses | `tenantProductFilters.spec.ts`, `ProductTabPanel.spec.ts` | API: `GetEligibleProductVersions` per tier; UI: `AddProducts.test.ts`, `ChangeVersions.test.ts` |
-| R2 | Release Build vs newest active by `RegisteredAt`; inactive skipped | `ProductTabPanel.spec.ts` posts the returned `productBuildId` | API: staged row pins the resolved Build |
-| R3 | Remove and redeploy of a Deprecated current version | `ProductDrawer.spec.ts` Deprecated chip | Not in this PBI (covered by `EligibleProductVersions.test.ts`, API e2e, and `ProductDrawer.spec.ts`): UI test of a tenant on a Deprecated version removing and redeploying |
-| R4 | Existing `DeploymentRequestSettingPopulationServiceTests` plus a shared-Setting removal case | n/a | Not in this PBI (covered by `DeploymentRequestSettingPopulationServiceTests`): API test of two products sharing a Setting |
-| R5 | Controller test: POST/DELETE on `DeploymentRequestSettings` not routed | `ConfigurationTabPanel.spec.ts`, `SecretsTabPanel.spec.ts` show no row actions and no removable chip, and show the read-only note | API: `DeploymentRequestSettingsReadOnly.test.ts` (new in this PBI): POST returns 405, DELETE returns 404, and the staged row is still there |
-| R6 | `DeploymentRequestManifestServiceResolutionTests` (in `DeploymentRequestManifestServiceTests.cs`, real repositories): `version` is the Build tag for Released, updated and Deprecated versions; resolved Config and Secret values after Submit's resolution; schema validation (the `helm_args` cases are 509995's) | n/a | `ApiClientActions.test.ts` YAML asserts `version`, config value, secret locator |
-
-The eligibility query runs on real Postgres in the API e2e (`EligibleProductVersions.test.ts`). `TenantRepositoryTests` runs the query on the EF InMemory provider and `TenantEligibleVersionsEdmTests` covers the function's OData model; a Postgres-backed xUnit test was dropped because CI never ran it.
-
-Given-When-Then scenarios per AC go in the Playwright specs, following `e2e/node_modules/@infios/uikit.test` wrappers. Local runs: `dotnet test` for the service, `pnpm test` per UI package, and the API and UI e2e projects against the devcontainer stack (namespace `platform`), never `devportal-platform`.
-
-## 10. Blast radius, rollout and rollback
-
-- **Changes:** `devPortalService` (one new query and function, one controller narrowed, `TenantProductDto` extended, the staging rule, manifest tests), `sharedUIComponents` (tenant product and settings components and stores), and through them adminUi and tenantUi. No production Liquibase changeset in this PBI: `Status`, `ReleaseProductBuildId` and `Arguments` come from 509998 and 509995. No e2e seed changeset either: the tests create the products, versions andBuilds they need.
-- **Consumers:** the API client and e2e helpers (manual Settings POST/DELETE removed); later the deploy pipeline (optional `helm_args` key).
-- **Rollout:** one commit per Task, in the order of section 4; the PR split is the developer's call. Greenfield data (ADR-004 Decision 8), so no backfill.
-- **Rollback:** revert the PR. No schema or data change in this PBI, so a revert is complete.
-
-## 11. Open questions
-
-Answers from the developer, 2026-11-20.
-
-| # | Question | Owner | Answer |
-|---|---|---|---|
-| D-1 | Re-check eligibility at Submit / Approve (section 7) | Developer | Narrowed: reject staging a Deprecated or Removed version (422) here; no Submit/Approve re-check; the rest deferred to a future PBI |
-| Q1 | Scope split with AB#510000 | Developer | Listing here; the narrow D-1 rule also here; the rest out of this PBI |
-| Q2 | `helm_args` key name and value type | Developer | A single optional string, omitted when empty. Delivered by AB#509995 (PR #372) |
-| Q3 | Configuration "Update" (re-resolve Expression) action | Developer | Reversed 2026-12-01: dropped, with its Undo. The AC says users cannot add, editor remove Configurations or Secrets from Tenant Management. Admin value overrides belong to AB#499843 (ADR-001 Decision 4); the existing `DeploymentRequestSettingVersions` endpoints stay untouched |
-| Q4 | Stub Expression values (`stub-{field}`) for "resolved values" | Developer | Fine for now |
-| Q5 | `version` carries the Build tag, `docker_image_tag` stays an optional override | Developer | Resolved: the dev portal doesn't define the YAML's shape, so the current behavior stays (`version` always the Build tag; `docker_image_tag` written only when the Build has one) |
-| Q6 | PBI effort 2 vs Tasks 8 h | Developer | Keep the estimate as is |
-
-_AI-assisted_
-Co-authored-by: Kiro (AI) <kiro-ai@noreply.infios.com>
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
+1. Flujo actual de Template Management, desde la UI hasta la persistencia.
+2. Funcionalidades que Peter ya implementó y que podemos reutilizar directamente.
+3. Funcionalidades que podemos reutilizar con ajustes.
+4. Funcionalidades que requieren nueva implementación.
+5. Matriz individual de los 14 Acceptance Criteria, indicando estado, evidencia en código, archivos relevantes y trabajo pendiente.
+6. Validación adicional de las Business Rules, especialmente la conservación de versiones previamente asociadas y la diferenciación visual entre Settings heredados y propios.
+7. Análisis del comportamiento cuando varias Product Versions comparten una Configuration o Secret, incluyendo cambios y eliminación de versiones.
+8. Dependencias, riesgos, contradicciones y preguntas que realmente requieren aclaración.
+9. Pruebas existentes reutilizables y escenarios unitarios, API y E2E que faltaría cubrir.
+
+Sustenta cada conclusión con rutas de archivos, nombres de métodos y referencias concretas al código.
+
+Distingue entre hechos comprobados, hipótesis y propuestas. No declares un criterio cumplido únicamente porque existe una implementación similar en Tenant Management.
+
+## Restricciones obligatorias
+
+- No modifiques ni generes archivos, incluyendo documentos de diseño o planificación.
+- No implementes código.
+- No crees tareas en Azure DevOps.
+- No realices commits, push, merge ni cambios de rama.
+- No modifiques el repositorio neptune-sdlc-config ni sus cambios locales.
+- No investigues Docker, Dev Containers ni la configuración del ambiente.
+- No ejecutes suites de pruebas durante esta actividad; identifica su cobertura mediante la revisión del código.
+- No inventes requerimientos, métodos, endpoints ni resultados.
+- No tomes decisiones de arquitectura o alcance sin autorización.
+- No realices refactorizaciones ni investigaciones fuera del alcance.
+- Evita investigaciones redundantes y optimiza el consumo de créditos.
+
+Entrega el resultado directamente en esta conversación de Kiro. Detente al finalizar el análisis y espera autorización antes de continuar con el diseño o la implementación.
