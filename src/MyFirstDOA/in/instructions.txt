@@ -1,405 +1,88 @@
-• Propuesta de diseño técnico: AB#498940, Product Versions en Template Management
-  
-  Esta propuesta usa solo lo investigado antes y dos verificaciones puntuales de lectura. No se modificó ningún archivo ni se ejecutó nada.
-  [H] marca un hecho comprobado en el código, [Hip] una hipótesis y [P] una propuesta que requiere tu aprobación.
-  
-  0. Premisas
-  
-  AB#487065 y AB#487067 usan nombres históricos. Los mapeo a los modelos vigentes:
-  
-  ┌─────────────────────────────────────────────┬────────────────────────────────────────────────────┐
-  │ Nombre histórico                            │ Modelo vigente                                     │
-  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┤
-  │ TemplateConfig / TemplateSecret             │ TemplateSetting (Domain/Models/TemplateSetting.cs) │
-  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┤
-  │ ProductVersionConfig / ProductVersionSecret │ ProductVersionSetting (ProductVersionSetting.cs)   │
-  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┤
-  │ "ProductVersion" a nivel de build           │ ProductBuild, hijo de ProductVersion (ADR-004)     │
-  └─────────────────────────────────────────────┴────────────────────────────────────────────────────┘
-  
-  Qué implica 487065 para el diseño:
-  - Los Settings heredados no se almacenan en la plantilla. "Derived ... not stored on the template" y "Templates never duplicate what the
-  product versions already declare" descartan materializarlos como TemplateSetting.
-  - Esto confirma la recomendación 2. La estructura vigente ya lo permite: TemplateSetting no guarda valores.
-  - Las versiones Released están bajo release lock (ADR-004 §5, ProductVersionSettingService). Su conjunto de Settings no cambia mientras
-  estén asignadas, así que el cálculo en lectura no tiene riesgo de desfase.
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  1. Diseño técnico propuesto
-  
-  1.1 Selección de versiones Released (AC01 a AC04)
-  
-  Se usan los endpoints existentes y no se implementa AB#510000.
-  
-  - Fuente: GET ProductVersions (admin) con $filter=status eq 'Released' y $expand=product,releaseProductBuild. Se pagina con getAllPages
-  (services/odataPaging.ts), porque el servidor corta en 100 filas.
-  - Mapeo a EligibleProductVersionDto:
-    - productBuildId = releaseProductBuildId
-    - buildVersion y registeredAt salen de releaseProductBuild
-    - version viene del campo calculado Version, que está serializado pero es [NotFilterable]
-  
-  - Add: se reutiliza addableProductsFromEligible(eligible, templateProducts, true) (helpers/tenantProductFilters.ts). Hay que limitar a
-  productos globales (customerId == null), como hoy hace getAddableProductsFilterForTemplate.
-  - Update: se reutiliza sortEligibleVersionsNewestFirst con las versiones del producto, igual que ProductTabPanel.openPanel.
-  - Confirmación: ProductDrawer ya emite targetProductBuildId desde el valor de la opción. El store templateProduct no cambia en su
-  contrato.
-  - Hipótesis por verificar con una prueba [Hip]: que status eq 'Released' funcione sobre ProductVersions (hay precedente solo en
-  DeploymentRequests) y que product/customerId eq null funcione como filtro de navegación. Si el segundo falla, el respaldo es filtrar por
-  hasCustomer en el cliente.
-  
-  1.2 Versión actual y estado (regla "ya asociadas siguen disponibles")
-  
-  - TemplateProductDto gana CurrentProductVersionId y CurrentVersionStatus, igual que TenantProductDto. La proyección está en
-  TemplateRepository.GetTemplateProducts, que ya une ProductVersions.
-  - ProductDrawer.subtextOf ya marca "(Deprecated)" cuando recibe currentVersionStatus, y selectValueOf ya tolera que la versión actual no
-  esté en la lista.
-  - Efecto: una plantilla con una versión Deprecated, InDevelopment o con una Build no release la sigue mostrando como actual y no la
-  ofrece como destino. No se tocan filas existentes.
-  
-  1.3 Settings heredados: dos alternativas
-  
-  Alternativa A: composición en el cliente. [Recomendada]
-  - Se consulta productVersionSettings con $filter=productVersionId in (...) y el mismo $expand que getProductVersionSettings.
-  - Los ids vienen de templateProducts[].currentProductVersionId (§1.2).
-  - Una función pura une los Settings propios (getTemplateSettings, sin cambios) con los heredados, sin duplicados, y marca el origen.
-  - Es la ruta más corta y no crea endpoints, ni DTOs, ni cambios de EDM.
-  - Ya existe un patrón equivalente en el cliente: las pestañas de Settings de Product Management leen productVersionSettings directamente.
-  - Costo: la lógica de unión vive en el cliente. Si una función futura de "aplicar plantilla" necesita el mismo conjunto en el servidor,
-  habrá una segunda implementación. AB#487065 prevé esa derivación "at request-creation time", así que ese caso es previsible y ya no
-  existe en el repositorio [H].
-  
-  Alternativa B: función OData en el servidor. Algo como Templates({key})/GetTemplateSettings, con el patrón de
-  TenantRepository.GetTenantConfigurations.
-  - Una sola fuente de verdad, reutilizable por el servidor.
-  - Costo: DTO nuevo, repositorio, controlador, pruebas del EDM y trabajo adicional. Para Tenant se justificó por tier y resolución de
-  Build, y aquí no aplica.
-  
-  Recomendación: A, con la unión aislada en un helper puro y probado. Si luego aparece un consumidor en el servidor, B se agrega sin
-  deshacer A.
-  
-  1.4 Settings propios
-  
-  - Sin cambios en TemplateSettingsController, TemplateSettingService ni TemplateSetting. Add y Remove de asociaciones siguen igual.
-  - No se cierran PUT ni PATCH. A diferencia de Tenant, aquí se conserva la administración.
-  
-  1.5 Reactividad (AC13 y AC14)
-  
-  - Hoy TemplateDashboard monta los paneles de Settings y estos cargan solo en onMounted.
-  - Los Settings heredados se derivan de templateProducts. Un watch sobre el conjunto de currentProductVersionId recarga los heredados tras
-  Add, Change o Remove de productos. No hace falta tocar TemplateProductTabPanel para esto, porque comparten el store.
-  
-  1.6 Diferenciación visual
-  
-  - Fila heredada: indicador de origen (chip "Product Version") y sin acciones de fila. Nota de solo lectura, como la de Tenant
-  (data-testid="inherited-settings-note").
-  - Fila propia: chip "Template" y Remove, como hoy.
-  - Reutilizar el patrón de chip de ConfigurationTabPanel.vue. Mostrar de qué versión viene es opcional [P].
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  2. Preguntas abiertas, con alternativas
-  
-  Q2: Edit en Settings propios (AC11, AC12)
-  
-  Hecho [H]: hoy no hay nada editable en TemplateSetting. Edit existía cuando la plantilla guardaba su copia de la definición (fe7719df) y
-  se quitó con el cambio a FK (487065, a7fe9b02).
-  
-  ┌─────────────────────────────────────┬────────────────────────────────────┬──────────────────────────────────────────────────────┐
-  │ Alternativa                         │ Qué implica                        │ Consecuencias                                        │
-  ├─────────────────────────────────────┼────────────────────────────────────┼──────────────────────────────────────────────────────┤
-  │ A. No hay Edit; AC11 y AC12 se      │ Sin cambios de código. Se          │ Coherente con 487065 ("structural declarations", sin │
-  │ cumplen con Add y Remove de         │ documenta que "edit" no aplica al  │ valores). Necesita que el PO confirme que "edit" ya  │
-  │ asociaciones. [Recomendada]         │ modelo vigente.                    │ no corresponde.                                      │
-  ├─────────────────────────────────────┼────────────────────────────────────┼──────────────────────────────────────────────────────┤
-  │ B. Acción "Reemplazar Setting"      │ Nuevo modo en TemplateConfigDrawer │ Cambio pequeño, pero equivale a Remove más Add. Hay  │
-  │ (PATCH del SettingId)               │ y TemplateSecretDrawer, usando la  │ que decidir qué hacer si el nuevo Setting ya existe  │
-  │                                     │ API existente.                     │ (409).                                               │
-  ├─────────────────────────────────────┼────────────────────────────────────┼──────────────────────────────────────────────────────┤
-  │ C. Editar la definición del Setting │ Crear un SettingVersion desde el   │ Afecta al catálogo global y a todos los consumidores │
-  │ desde la plantilla                  │ cliente de plantillas.             │ (ADR-003 Decisiones 1 y 5). Contradice tu            │
-  │                                     │                                    │ recomendación 5. No lo propongo.                     │
-  └─────────────────────────────────────┴────────────────────────────────────┴──────────────────────────────────────────────────────┘
-  
-  Recomendación: A. B queda como respaldo si el PO exige una acción visible de Edit.
-  
-  Q3: Coincidencia entre un Setting propio y uno heredado
-  
-  La restricción única (TemplateId, SettingId) no cubre esto, porque el heredado no es una fila de TemplateSetting. Hay dos momentos:
-  
-  - Al agregar un propio que ya es heredado. El selector de TemplateConfigDrawer ya excluye los asociados (existingSettingIds).
-  - Más tarde, cuando un cambio de versión trae un Setting que ya era propio.
-  
-  ┌─────────────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────────┐
-  │ Alternativa                                                                         │ Consecuencias                              │
-  ├─────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
-  │ A. Excluir los heredados del selector y, ante una coincidencia posterior, mostrar   │ Sin duplicados visibles y sin mutar datos. │
-  │ una sola fila como heredada con una marca "también agregado a esta plantilla". El   │ La fila no se puede quitar mientras esté   │
-  │ propio se conserva y reaparece como propio si la versión deja de declararlo.        │ heredada.                                  │
-  │ [Recomendada]                                                                       │                                            │
-  ├─────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
-  │ B. Además, validar en el servidor (TemplateSettingService.ValidateModel contra      │ Agrega dependencias nuevas. Es una regla   │
-  │ ProductVersionSetting)                                                              │ que no es invariante, porque cambiar de    │
-  │                                                                                     │ versión puede romperla después. No la      │
-  │                                                                                     │ recomiendo.                                │
-  ├─────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
-  │ C. Mostrar ambas filas                                                              │ Visualmente duplicado. Contradice "never   │
-  │                                                                                     │ duplicate".                                │
-  ├─────────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
-  │ D. Borrar el propio cuando aparece el heredado                                      │ Muta datos del usuario sin acción          │
-  │                                                                                     │ explícita. Lo descarto.                    │
-  └─────────────────────────────────────────────────────────────────────────────────────┴────────────────────────────────────────────┘
-  
-  Recomendación: A.
-  
-  Q6: CreateFromTenant
-  
-  [H] TemplateService.CreateFromTenant copia todos los Settings desplegados del tenant como TemplateSetting. Hoy eso duplica los heredados
-  de las versiones. AB#487065 dice que la plantilla no debe duplicar lo que declaran las versiones.
-  
-  ┌──────────────────────────────┬───────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Alternativa                  │ Consecuencias                                                                                     │
-  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ A. Dejarlo como está         │ Crea propios que duplican heredados, y con Q3-A aparecerían marcados "también agregado". Es       │
-  │                              │ funcional, pero contradice 487065.                                                                │
-  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ B. Copiar solo los Settings  │ Reutiliza IProductVersionSettingRepository.GetSettingIdsByProductBuildAsync (ya usado por         │
-  │ que no declaran las          │ DeploymentRequestSettingPopulationService). TemplateService recibe una dependencia nueva y hay    │
-  │ versiones de las Builds      │ que actualizar TemplateServiceTests. Los Settings de productos con cliente (que no se copian)     │
-  │ copiadas. [Recomendada]      │ siguen copiándose como extras, igual que hoy.                                                     │
-  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ C. Restar los Settings de    │ Más estricto, pero cambia qué se copia respecto a hoy, y puede perder Settings que el usuario     │
-  │ todos los productos del      │ esperaba.                                                                                         │
-  │ tenant, incluidos los de     │                                                                                                   │
-  │ cliente                      │                                                                                                   │
-  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ D. No copiar Settings        │ Cambia el comportamiento actual de forma amplia.                                                  │
-  └──────────────────────────────┴───────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Fuera de alcance, para documentar: CreateFromTenant y CreateFromTemplate copian Builds sin validar estado. Eso es la pregunta abierta de
-  ADR-004 (línea 247) y toca la elegibilidad de AB#510000. Recomendación: no cambiarlo en este PBI y dejarlo anotado.
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  3. Archivos y métodos a modificar
-  
-  Backend (devPortalService)
-  
-  ┌──────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────┐
-  │ Archivo                                          │ Cambio                                                                        │
-  ├──────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ Dto/TemplateProductDto.cs                        │ Agregar CurrentProductVersionId, CurrentVersionStatus.                        │
-  ├──────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ Infrastructure/Repositories/TemplateRepository.c │ Proyectar v.Id y v.Status (la unión con ProductVersions ya existe).           │
-  │ s → GetTemplateProducts                          │                                                                               │
-  ├──────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ Domain.Services/TemplateService.cs →             │ Solo si se aprueba Q6-B: inyectar IProductVersionSettingRepository y excluir  │
-  │ CreateFromTenant                                 │ los Settings de las Builds copiadas.                                          │
-  └──────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────┘
-  
-  No se tocan TemplateSettingsController, TemplateProductBuildsController ni el modelo de datos. No hay migración.
-  
-  Frontend (sharedUIComponents/src)
-  
-  ┌────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Archivo                                │ Cambio                                                                                  │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ models/templateProduct.ts              │ Agregar currentProductVersionId? y currentVersionStatus?.                               │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ services/productVersionService.ts      │ Función nueva para listar versiones Released con releaseProductBuild y product,         │
-  │                                        │ paginada.                                                                               │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ services/productVersionSettingService. │ Función para listar por varias versiones (productVersionId in (...)).                   │
-  │ ts                                     │                                                                                         │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ helpers/ (nuevo helper de plantilla)   │ Mapear a EligibleProductVersionDto, y unir Settings propios y heredados con origen.     │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ components/TemplateProductTabPanel.vue │ Add y Update consumen los nuevos servicios. Se quitan getProductBuilds,                 │
-  │ → openPanel                            │ activeBuildsOfProductsParams, expandActiveProductBuilds y productBuildsOf.              │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ stores/templateSetting.ts              │ Estado y acción para Settings heredados, y vistas de Config y Secrets con origen.       │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ components/TemplateConfigTabPanel.vue, │ Mostrar origen, nota de solo lectura, y acciones solo en filas propias.                 │
-  │ TemplateSecretTabPanel.vue             │                                                                                         │
-  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ components/TemplateDashboard.vue       │ Disparar la recarga de heredados al cambiar los productos.                              │
-  └────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Código que quedaría sin uso (requiere autorización, ver §8): getAddableProductsFilterForTemplate, expandActiveProductBuilds,
-  activeBuildsOfProductsParams y productBuildsOf en helpers/tenantProductFilters.ts. Además, la rama productBuilds de ProductDrawer.vue.
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  4. Funcionalidades de Peter reutilizadas
-  
-  ┌───────────────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────┐
-  │ Elemento                                                              │ Uso                                                       │
-  ├───────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ ProductDrawer.vue, rama eligibleVersions (versionOptionsOf,           │ Selección de versión y marca "(Deprecated)", sin cambios. │
-  │ displayOf, selectValueOf, subtextOf)                                  │                                                           │
-  ├───────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ EligibleProductVersionDto (front)                                     │ Forma de las opciones.                                    │
-  ├───────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ addableProductsFromEligible, sortEligibleVersionsNewestFirst,         │ Armar y ordenar las listas.                               │
-  │ compareSemver, parseSemver                                            │                                                           │
-  ├───────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ Protección saving/busy                                                │ Ya aplicada en TemplateProductTabPanel.                   │
-  ├───────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ getAllPages y el patrón de productVersionSettingService               │ Paginación y lectura de Settings por versión.             │
-  ├───────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ Patrón visual de ConfigurationTabPanel                                │ Nota de solo lectura y chip de origen.                    │
-  ├───────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ Ideas de e2e de Peter (ProductPanel.wrapper.ts, TenantSettingsTab.ts) │ Referencia para page objects.                             │
-  └───────────────────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────┘
-  
-  No se reutiliza TenantRepository.GetEligibleProductVersions: depende del tenant y su tier.
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  5. Matriz de cobertura de los 14 AC
-  
-  ┌──────┬──────────────────────────────────────────────────────────────────────────────────┬─────────────────────────────────────────┐
-  │ AC   │ Cómo se cubre                                                                    │ Verificación                            │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  │ AC01 │ Add lista solo versiones Released (§1.1).                                        │ Vitest TemplateProductTabPanel; e2e UI. │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  │ AC02 │ InDevelopment no se pide en el $filter.                                          │ Vitest y e2e API.                       │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  │ AC03 │ Deprecated no se pide en el $filter.                                             │ Idem.                                   │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  ┌──────┬─────────────────────────────────────────────────────────────────────────────────────────────┬─────────────────────────────┐
-  │ AC   │ Cómo se cubre                                                                               │ Verificación                │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC01 │ Add lista solo versiones Released (§1.1).                                                   │ Vitest                      │
-  │      │                                                                                             │ TemplateProductTabPanel;    │
-  │      │                                                                                             │ e2e UI.                     │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC02 │ InDevelopment no se pide en el $filter.                                                     │ Vitest y e2e API.           │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC03 │ Deprecated no se pide en el $filter.                                                        │ Idem.                       │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC04 │ Update usa la misma lista Released.                                                         │ Vitest; e2e UI.             │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC05 │ Heredadas Config desde productVersionSettings (§1.3).                                       │ Vitest del helper y del     │
-  │      │                                                                                             │ store; e2e UI.              │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC06 │ Idem Secrets, separadas por ManifestPlacement.                                              │ Idem.                       │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC07 │ Filas heredadas con indicador y sin acciones.                                               │ Vitest de los paneles; e2e  │
-  │      │                                                                                             │ UI.                         │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC08 │ Idem Secrets.                                                                               │ Idem.                       │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC09 │ UI sin acciones en heredadas; no existe fila de TemplateSetting que proteger en el          │ Vitest; e2e UI.             │
-  │      │ servidor.                                                                                   │                             │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC10 │ Idem Secrets.                                                                               │ Idem.                       │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC11 │ Add y Remove de asociaciones propias. Edit pendiente de Q2.                                 │ Vitest existentes; e2e UI.  │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC12 │ Idem Secrets.                                                                               │ Idem.                       │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC13 │ watch sobre las versiones de los productos recarga los heredados (§1.5).                    │ Vitest; e2e UI.             │
-  ├──────┼─────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────────────────┤
-  │ AC14 │ La regla de pertenencia: un Setting es heredado si al menos una versión asignada lo         │ Vitest del helper (casos de │
-  │      │ declara. Cubre el caso de varias versiones que lo comparten.                                │ §6); e2e API/UI.            │
-  └──────┴─────────────────────────────────────────────────────────────────────────────────────────────┴─────────────────────────────┘
-  
-  Estado honesto: AC11 y AC12 quedan completos solo si el PO acepta Q2-A. Si exige Edit, entra Q2-B.
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  6. Cobertura de las Business Rules
-  
-  ┌──────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────┐
-  │ Regla                                        │ Cobertura                                                                          │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Asignación de producto por Product Version   │ §1.1: se elige una versión y se pina su release Build.                             │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Solo Released; InDevelopment y Deprecated no │ Filtro status eq 'Released'. Sin rechazo en servidor, que es AB#510000 (brecha     │
-  │                                              │ documentada).                                                                      │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Cambiar solo a otra Released                 │ Update usa la misma lista.                                                         │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Versiones ya asociadas siguen disponibles    │ §1.2: no se tocan filas, y se muestran con su estado.                              │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Config y Secrets se cargan automáticamente   │ §1.3: derivados en lectura.                                                        │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Heredados de solo lectura                    │ §1.6.                                                                              │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ No editar ni quitar heredados                │ UI sin acciones. Con Settings calculados, no hay fila que borrar.                  │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Propios con create, edit, remove             │ Add y Remove hoy. Edit según Q2.                                                   │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Distinguibles visualmente                    │ Chip de origen y nota.                                                             │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Al quitar una versión, quitar sus Settings   │ Automático: al quitar el producto, deja de contar en la unión.                     │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ Conservar los usados por otras versiones     │ La regla de pertenencia. Caso pedido: A y B comparten S, A pasa a una versión sin  │
-  │                                              │ S, luego se quita B. Resultado: S desaparece, salvo que quede una asociación       │
-  │                                              │ propia (Q3).                                                                       │
-  └──────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────┘
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  7. Pruebas necesarias
-  
-  Unitarias backend (xUnit)
-  - TemplateRepositoryTests: GetTemplateProducts devuelve CurrentProductVersionId y CurrentVersionStatus, incluidos los casos Deprecated e
-  InDevelopment.
-  - TemplateServiceTests (solo con Q6-B): CreateFromTenant no copia los Settings declarados por las versiones copiadas, sí copia el resto,
-  y conserva el comportamiento actual con productos con cliente.
-  
-  Unitarias frontend (Vitest)
-  - TemplateProductTabPanel.spec.ts: reescribir loads Change Versions Builds by productVersion/productId. Verificar Add y Update con solo
-  Released, que se pida status eq 'Released', que se postee el productBuildId del release, y que una versión actual no Released se muestre.
-  - Helper de unión (nuevo): sin duplicados, origen correcto, Setting compartido, A y B con S → A cambia → se quita B, coincidencia propio
-  y heredado.
-  - stores/templateSetting y los paneles de Config y Secrets: filas heredadas sin acciones, propias con Remove, recarga al cambiar
-  productos.
-  - Servicios: las dos funciones nuevas (parámetros y paginación).
-  
-  API e2e (Playwright)
-  - No existe infraestructura de plantillas: hay que agregar acciones de plantilla en e2e/shared/client/actions.ts (hoy solo
-  getDataSourceOptions) y helpers en e2e/ui/src/utils/ApiHelpers.ts.
-  - Casos: filtros Released sobre ProductVersions, release Build correcta, y las dos hipótesis de §1.1.
-  
-  UI e2e (adminUi)
-  - Escenarios para AC01 a AC14 con page objects nuevos para el dashboard de plantillas y sus pestañas.
-  - Convenciones ADR-005: @pbi-498940, un tag de área por describe, títulos en oración y sin ID, archivo <Area><Behavior>.test.ts. No hay
-  área de plantillas en la lista del README (decisión pendiente).
-  
-  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  
-  8. Riesgos y decisiones pendientes de autorización
-  
-  Riesgos
-  1. Sin enforcement en servidor. Un POST, PUT o PATCH directo a TemplateProductBuilds puede asociar una Build no Released. Es la misma
-  ventana que Peter aceptó, asignada a AB#510000.
-  2. Dos hipótesis de filtro sin prueba previa (§1.1).
-  3. changeVersions no es atómico (delete y luego create). Si falla el create, la plantilla pierde el producto y, con él, sus Settings
-  heredados. Es pre-existente, pero ahora tiene más efecto visible.
-  4. Lógica de unión en el cliente. Se duplicaría si un consumidor del servidor la necesita (§1.3).
-  5. Conflictos con el PR #384 de Peter si cambia ProductDrawer.vue o helpers/tenantProductFilters.ts.
-  6. Sin red de seguridad e2e actual para plantillas.
-  7. [Hip] El texto de AC11 y AC12 se escribió con el modelo anterior a 487065. No lo puedo verificar en el repositorio.
-  
-  Decisiones que necesito de ti
-  1. Recomendación 1: selección con endpoints existentes y brecha de enforcement documentada.
-  2. Recomendación 2 y 3: Settings heredados derivados, con composición en el cliente (A) o función de servidor (B).
-  3. Q2 (Edit): A, B o C.
-  4. Q3 (coincidencias): A, B, C o D.
-  5. Q6 (CreateFromTenant): A, B, C o D.
-  6. Retiro de código huérfano (helpers y rama productBuilds de ProductDrawer): dejarlo o retirarlo, con riesgo de conflicto con Peter.
-  7. changeVersions atómico (PATCH de ProductBuildId en lugar de delete y create): mantener o cambiar.
-  8. Área de tag e2e para plantillas: pedir a Quality un área nueva o usar una existente.
-  9. Confirmación del PO sobre el significado de "edit" en AC11 y AC12.
-  
-  Me detengo aquí y espero tu autorización.
- 
-▸ Credits: turn 4.22 • session 22.43 | Time: 1m 55s
+Autorizamos comenzar la implementación del primer bloque del PBI AB#498940 — Support Product Versions in Template Management.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 20%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+La descripción oficial, Business Rules y Acceptance Criteria son la fuente de verdad. Las recomendaciones técnicas de tus análisis anteriores están subordinadas al cumplimiento de estos requerimientos.
 
-›  ask a question or describe a task ↵
+## Alcance autorizado
+
+Implementar los siguientes criterios de aceptación:
+
+AC01. When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
+
+AC02. Product Versions with status In Development are not displayed as selectable options.
+
+AC03. Product Versions with status Deprecated are not displayed as selectable options.
+
+AC04. When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
+
+También debes cumplir las siguientes Business Rules:
+
+- Product assignment within a Template shall be performed using Product Versions.
+- Users may change the selected Product Version only to another Released Product Version.
+- Product Versions already associated with a Template shall continue to be available until changed by the user.
+
+## Implementación autorizada
+
+- Utilizar los endpoints existentes para consultar Product Versions Released.
+- Verificar que las consultas OData propuestas funcionen correctamente antes de depender de ellas.
+- Utilizar el Release Build correspondiente a la Product Version seleccionada, conforme a ADR-004.
+- Reutilizar ProductDrawer, DTOs y helpers de Peter siempre que sean compatibles con los requerimientos de Template Management.
+- Incorporar los datos necesarios para identificar la Product Version actualmente asociada y su estado.
+- Conservar las asociaciones existentes, aunque su versión ya no sea elegible para nuevas selecciones.
+- Preservar las restricciones existentes de selección de productos en Template Management.
+- Respetar la paginación de la API.
+
+## Pruebas
+
+Desarrolla y ejecuta las pruebas unitarias correspondientes a este bloque.
+
+Incluye escenarios que comprueben:
+
+- Add Product únicamente ofrece versiones Released.
+- In Development y Deprecated no aparecen como opciones seleccionables.
+- Removed tampoco aparece como opción seleccionable.
+- Change Version únicamente permite seleccionar otra versión Released.
+- La asociación utiliza el Release Build correcto.
+- Una versión previamente asociada que posteriormente deja de ser elegible permanece visible y asociada hasta que el usuario decida cambiarla.
+- Un producto sin versiones Released no puede agregarse mediante el selector.
+- La paginación no excluye versiones elegibles.
+- No se introducen regresiones en los componentes compartidos con Tenant Management.
+
+Identifica y prepara los escenarios de API y E2E correspondientes conforme a ADR-005. No inventes tags de área ni cambies las convenciones existentes. Si existe una decisión pendiente sobre la organización de las pruebas E2E, repórtala sin ampliar el alcance.
+
+## Restricciones
+
+- No implementar AB#510000.
+- No crear la función de elegibilidad de Templates asignada a AB#510000.
+- Documentar la limitación existente de enforcement de elegibilidad en servidor. No presentar dicha validación como implementada.
+- No modificar Configurations ni Secrets todavía.
+- No modificar CreateFromTenant ni CreateFromTemplate.
+- No eliminar código existente que pudiera quedar sin uso.
+- No modificar el mecanismo de persistencia de Change Version sin autorización.
+- No modificar funcionalidades de Tenant Management.
+- No realizar refactorizaciones fuera del alcance.
+- No realizar migraciones ni cambios de esquema.
+- No modificar neptune-sdlc-config.
+- No crear commits, push, merge ni Pull Requests.
+- No modificar los criterios de aceptación.
+- Si encuentras una limitación que impida cumplir algún requerimiento autorizado, detente y presenta evidencia antes de adoptar una solución diferente.
+
+Reutiliza las investigaciones anteriores. No repitas el análisis general del repositorio.
+
+## Entregable
+
+Al finalizar, presenta:
+
+1. Resumen de la implementación.
+2. Archivos modificados y justificación de cada cambio.
+3. Funcionalidades reutilizadas de Peter.
+4. Resultados reales de las pruebas ejecutadas.
+5. Evidencia individual de cumplimiento de AC01, AC02, AC03 y AC04.
+6. Evidencia de cumplimiento de las Business Rules incluidas en este bloque.
+7. Pruebas API y E2E pendientes, si existen.
+8. Limitaciones, errores y riesgos de incumplimiento identificados.
+
+No declares un criterio cumplido sin evidencia suficiente.
+
+Responde en español. El código, comentarios y nombres de pruebas deben estar en inglés.
+
+Detente al finalizar este bloque. No avances a los siguientes criterios sin autorización.
