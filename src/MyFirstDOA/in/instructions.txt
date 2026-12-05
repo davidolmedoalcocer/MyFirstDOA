@@ -1,26 +1,110 @@
-Hemos completado exitosamente la validación manual del primer bloque de AB#498940 contra el backend, PostgreSQL y Admin UI del ambiente local.
+• pnpm check pasa completo (0 errores; tsc, ESLint, Prettier y verificación de tags con 365 pruebas). Confirmo que las ejecuciones fallidas
+  de UI no dejaron datos y el estado final del árbol.
+    ▸ 1 step · ran 1 command                                                                                                           0.0s
 
-Confirmamos:
-- AC01: únicamente se ofrecen versiones Released y se puede agregar el producto.
-- AC02: las versiones In Development no aparecen.
-- AC03: las versiones Deprecated no aparecen.
-- AC04: únicamente se permite cambiar a otra versión Released y el cambio persiste al recargar.
-- Business Rule: una versión previamente asociada permanece en el Template cuando pasa a Deprecated, se identifica como versión actual Deprecated y deja de ofrecerse como destino seleccionable.
+• Pruebas E2E del bloque 1 de AB#498940
+  
+  Las pruebas de API están implementadas y pasan contra el backend y PostgreSQL reales. Las de UI están escritas, pero no pude ejecutarlas.
+  Chromium no arranca en este contenedor porque faltan 14 librerías del sistema (libnspr4, libnss3, libatk-1.0, libgbm, libasound y otras).
+  Instalarlas exige cambiar el ambiente y no tengo privilegios, así que no lo hice. Los 4 escenarios de UI no tienen evidencia de
+  ejecución.
+  
+  Cómo ejecuté
+  
+  - Destino: el stack de desarrollo, con variables de entorno solo en la línea de comandos: BASE_URL=172.17.0.1 API_PORT=35000
+  ADMIN_PORT=35001. No toqué configuración, permisos ni datos manuales.
+  - Datos y limpieza: cada prueba crea sus propios productos, versiones y plantillas con nombres aleatorios e2e-…. Después de las
+  ejecuciones consulté la API: no quedan plantillas ni productos e2e-.
+  
+  Resultados reales
+  
+  ┌─────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────┐
+  │ Comprobación                                            │ Resultado                                                              │
+  ├─────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────┤
+  │ API: TemplateProductVersions.test.ts (8 pruebas,        │ 8 pasan (2.3 s)                                                        │
+  │ PostgreSQL real)                                        │                                                                        │
+  ├─────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────┤
+  │ API: ApiClientActions para getTemplateProducts          │ 1 pasa                                                                 │
+  ├─────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────┤
+  │ UI: TemplateProductVersions.test.ts (4 pruebas)         │ 4 fallan al lanzar el navegador (libnspr4.so). Ningún cuerpo de prueba │
+  │                                                         │ se ejecutó.                                                            │
+  ├─────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────┤
+  │ pnpm check (tsc, ESLint, Prettier, verificación de      │ Pasa: 0 errores, 365 pruebas con @pbi- y un área cada una              │
+  │ tags)                                                   │                                                                        │
+  ├─────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────┤
+  │ playwright --list en admin-ui                           │ Carga las 4 pruebas de UI con sus tags                                 │
+  └─────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────┘
+  
+  Los 83 avisos de ESLint de pnpm check son de archivos que ya existían. Mis archivos no generan ninguno.
+  
+  Archivos
+  
+  Pruebas nuevas
+  - e2e/api/tests/TemplateProductVersions.test.ts: 8 escenarios de API.
+  - e2e/ui/tests/adminUi/TemplateProductVersions.test.ts: 4 escenarios de UI.
+  
+  Soporte nuevo
+  - e2e/api/data/templates/TemplateDataHelper.ts (createTemplate, addBuildToTemplate) y su exportación en e2e/api/data/index.ts.
+  - e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts y su exportación en pages/index.ts.
+  
+  Archivos existentes modificados
+  - e2e/shared/client/actions.ts y types.ts: acción templates.getTemplateProducts y los tipos ITemplate, ITemplateProductBuild e
+  ITemplateProduct.
+  - e2e/api/tests/ApiClientActions.test.ts: una prueba de la acción nueva, como pide el README.
+  - e2e/ui/src/utils/ApiHelpers.ts: createTemplate, addProductBuildToTemplate y getTemplateProducts.
+  - e2e/ui/src/pages/ProductTab.wrapper.ts: un parámetro opcional productList. El valor por defecto es el locator anterior, así que Tenant
+  no cambia. Lo agregué porque la lista de productos de plantillas no tiene data-testid="product-list".
+  
+  No modifiqué código funcional en este paso.
+  
+  Escenarios cubiertos
+  
+  API (ejecutados y en verde):
+  1. La consulta de versiones Released devuelve solo la Released de un producto que tiene versiones en los cuatro estados (AC01, AC02,
+  AC03).
+  2. La consulta fija la release Build y no una Build más nueva de la misma versión. También comprueba el $expand de producto y Build.
+  3. Un producto sin versión Released no devuelve filas.
+  4. Una versión Released de un producto de cliente no se devuelve.
+  5. Paginación con 101 versiones Released: la primera página trae 100 y @odata.nextLink, la segunda trae 1, y no se pierde ninguna.
+  6. Una plantilla asociada a una versión Released guarda la release Build (verificada en TemplateProductBuilds y en GetTemplateProducts).
+  7. Una versión que pasa a Deprecated tras asociarse sigue en la plantilla con estado Deprecated y deja de aparecer en la consulta
+  Released.
+  8. Cambiar de versión fija la release Build de la otra versión y persiste al releer (AC04).
+  
+  UI (escritos, sin ejecutar):
+  1. Add New Products ofrece solo la versión Released y la plantilla queda con su release Build.
+  2. Add New Products no lista un producto sin versión Released.
+  3. Change Versions ofrece solo versiones Released, y la nueva persiste tras recargar la página.
+  4. Una versión Deprecated asociada queda como versión actual marcada "(Deprecated)", no se ofrece como destino, y cerrar el drawer no
+  cambia nada.
+  
+  Cobertura que falta o no está probada
+  
+  - Los 4 escenarios de UI. Para ejecutarlos hace falta un entorno donde Chromium arranque, como el stack de pruebas con Docker que
+  describe el README. Puede haber fallos de locators o de render de uikit que no he visto. Mientras tanto, la verificación de lo que cada
+  paso cubre sigue descansando en las pruebas unitarias del bloque 1.
+  - Un Admin UI accesible desde este contenedor. Respondió con una redirección a /devportal/adminui. Con la UI de pruebas que expone
+  ROUTES.ADMIN_UI no tendría problema.
+  - Enforcement en servidor. No hay prueba de rechazo (422) de una Build no Released en una plantilla. Es AB#510000 y no lo presento como
+  implementado.
+  - Plantillas con producto de cliente en Change Versions. No hay prueba.
+  
+  Decisión pendiente
+  
+  Tag de área. Ninguna de las áreas autorizadas es de plantillas. Usé @product-versions, que es la más cercana porque lo que se prueba es
+  qué versiones, según su estado, puede tomar una plantilla. No inventé @templates. Si Quality prefiere otra área, el cambio es una línea
+  por describe en cada archivo. Prefiero que lo confirmes antes de dar por buena la elección.
+  
+  Observación
+  
+  Las pruebas de API duplican en releasedQuery() el texto de la consulta de getReleasedProductVersions. Lo dejé comentado con la referencia
+  a la función. Si alguien cambia la consulta del frontend sin tocar la prueba, se desincronizan.
+  
+  No hice commits, push ni merge. Me detengo aquí.
+ 
+▸ Credits: turn 47.25 • session 98.04 | Time: 7m 57s
 
-Ahora necesitamos automatizar estos escenarios mediante pruebas E2E de API y UI conforme a ADR-005 y las convenciones vigentes del repositorio.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 43%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Reutiliza los patrones, fixtures, helpers y page objects existentes, incluyendo el trabajo de Peter.
-
-Las pruebas deben crear sus propios datos y realizar su limpieza correspondiente. No deben depender de los productos ni Templates utilizados durante nuestra validación manual.
-
-Utiliza el tag @pbi-498940. Respecto al tag de área, respeta las convenciones existentes. Si ninguna área autorizada corresponde a estos escenarios, presenta la limitación antes de inventar una nueva.
-
-Implementa y ejecuta las pruebas E2E correspondientes al primer bloque, incluyendo la verificación de la Release Build persistida y la consulta OData contra PostgreSQL real.
-
-No modifiques código funcional sin autorización. Si una prueba revela un defecto, repórtalo con evidencia.
-
-No implementes AB#510000 ni AC05 en adelante. No modifiques datos manuales existentes, configuración del ambiente, permisos ni neptune-sdlc-config. No realices commits, push o merge.
-
-Reporta archivos modificados, escenarios cubiertos, resultados reales de ejecución y cualquier criterio que permanezca sin cobertura.
-
-Responde en español. Código y nombres de pruebas en inglés.
+›  ask a question or describe a task ↵
