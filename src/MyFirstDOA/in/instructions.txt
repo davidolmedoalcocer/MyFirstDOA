@@ -1,157 +1,19 @@
-• Suite backend completa en verde. Dejo documentada en el código la limitación de enforcement en servidor, junto a las lecturas que
-  dependen de ella.
-    ▸ 1 step · ran 1 command                                                                                                           2.2s
+Durante la validación manual de AB#498940 confirmamos exitosamente AC01 a AC04.
 
-• Bloque 1 de AB#498940: selección de versiones Released en Template Management
-  
-  Implementé AC01 a AC04 con los endpoints existentes. Las pruebas unitarias pasan, pero no existen pruebas API ni E2E para plantillas. Un
-  POST directo a TemplateProductBuilds sigue aceptando cualquier Build, porque el servidor no valida elegibilidad (AB#510000).
-  
-  No hice commits, push, merge, PR, cambios de rama, migraciones, ni toqué neptune-sdlc-config.
-  
-  1. Resumen de la implementación
-  
-  - Qué se ofrece: Add y Change Version ahora listan Product Versions con estado Released. Antes listaban todas las Builds activas.
-  - Qué se asocia: la opción elegida lleva el Release Build de la versión (releaseProductBuild.id), y ese id es el que se guarda en
-  TemplateProductBuild.
-  - De dónde sale: una consulta nueva a ProductVersions: status eq 'Released' and product/customerId eq null, con
-  $expand=product,releaseProductBuild. Change Version agrega and productId in (...). No se creó la función de elegibilidad de AB#510000.
-  - Versión ya asociada: TemplateProductDto ahora devuelve CurrentProductVersionId y CurrentVersionStatus. La versión actual se sigue
-  mostrando aunque ya no sea elegible (por ejemplo con la marca "(Deprecated)"). No se modifica ni borra ninguna asociación.
-  - Paginación: la lectura usa getAllPages y sigue el @odata.nextLink del límite de 100 filas.
-  - Restricciones de productos: se conservan. Solo productos globales y sin los que ya están en la plantilla.
-  
-  2. Archivos modificados
-  
-  ┌─────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Archivo                             │ Cambio                                                                                     │
-  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ devPortalService/src/Dto/TemplatePr │ Agrega CurrentProductVersionId y CurrentVersionStatus.                                     │
-  │ oductDto.cs                         │                                                                                            │
-  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ devPortalService/src/Infrastructure │ GetTemplateProducts proyecta v.Id y v.Status (la unión ya existía).                        │
-  │ /Repositories/TemplateRepository.cs │                                                                                            │
-  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ sharedUIComponents/src/services/pro │ Nueva getReleasedProductVersions(productIds?), paginada, con la limitación documentada.    │
-  │ ductVersionService.ts               │                                                                                            │
-  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ sharedUIComponents/src/helpers/temp │ releasedVersionsToEligible: mapea cada versión a la forma de EligibleProductVersionDto,    │
-  │ lateProductVersions.ts (nuevo) y    │ con el Release Build como productBuildId. Descarta filas que no sean Released, que sean de │
-  │ helpers/index.ts                    │ cliente o sin Release Build cargado.                                                       │
-  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ sharedUIComponents/src/components/T │ Add y Update usan las funciones anteriores. Se quitan los imports que ya no se usan.       │
-  │ emplateProductTabPanel.vue          │                                                                                            │
-  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ sharedUIComponents/src/models/templ │ Campos de tipos: versión actual y estado, y releaseProductBuild.                           │
-  │ ateProduct.ts,                      │                                                                                            │
-  │ models/productVersion.ts            │                                                                                            │
-  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Pruebas (ver §4)                    │ Nuevas y ajustadas.                                                                        │
-  └─────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  No se borró código existente. Quedan sin uso getAddableProductsFilterForTemplate, expandActiveProductBuilds, activeBuildsOfProductsParams
-   y productBuildsOf, y también la rama productBuilds de ProductDrawer.vue.
-  
-  3. Reutilizado de Peter
-  
-  - ProductDrawer.vue sin cambios, usando su rama eligibleVersions: selector, orden, marca "(Deprecated)" y "Older version".
-  - EligibleProductVersionDto, addableProductsFromEligible, sortEligibleVersionsNewestFirst, getAllPages, y el patrón de pruebas de Startup
-  (WebApplicationFactory con servicio simulado).
-  
-  No se tocó ningún archivo de Tenant Management.
-  
-  4. Resultados reales de las pruebas
-  
-  ┌───────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────┐
-  │ Suite                                             │ Resultado                                                                     │
-  ├───────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ Frontend completo (pnpm test, sharedUIComponents) │ 87 archivos, 1268 pruebas, todas pasan                                        │
-  ├───────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ Backend completo (dotnet test)                    │ 1899 pasan, 0 fallan, 15 omitidas (las 15 son                                 │
-  │                                                   │ ProductVersionRowLockPostgresTests, que ya venían omitidas; ver §8 sobre cómo │
-  │                                                   │ las ejecuté)                                                                  │
-  ├───────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ vue-tsc --noEmit                                  │ Sin errores nuevos. Los dos únicos en archivos tocados (require en líneas 21  │
-  │                                                   │ y 39 del spec) ya existían en los mocks.                                      │
-  └───────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────┘
-  
-  La suite del frontend incluye las pruebas de ProductDrawer y ProductTabPanel de Tenant, que no cambiaron y pasan.
-  
-  Pruebas nuevas, nombres en inglés:
-  - ReleasedProductVersionsQueryTests.cs (4): verifica contra el pipeline OData real el filtro de estado, el filtro de cliente por
-  navegación, el $expand, productId in (...) y el @odata.nextLink con 125 filas.
-  - TemplateRepositoryTests (+3 casos): versión actual y estado InDevelopment, Released y Deprecated.
-  - templateProductVersions.spec.ts (9), productVersionService.spec.ts (+4).
-  - TemplateProductTabPanel.spec.ts: 19 nuevas. Reemplacé la prueba que verificaba la consulta de Builds por productVersion/productId,
-  porque esa consulta ya no existe.
-  
-  5. Evidencia por criterio
-  
-  ┌──────┬────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ AC   │ Evidencia                                                                                                                  │
-  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC01 │ offers the Released versions of a product, newest first, each pinning its release Build; Add Product: only Released        │
-  │      │ versions are selectable and the release Build is what gets added (con el ProductDrawer real, solo rb-v-g1 queda como       │
-  │      │ opción).                                                                                                                   │
-  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC02 │ does not offer a In Development version, even if the service sent it; offers only the Released version of a product that   │
-  │      │ also has In Development, Deprecated and Removed ones.                                                                      │
-  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC03 │ does not offer a Deprecated version, even if the service sent it; mismo caso mixto.                                        │
-  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC04 │ Change Version: only another Released version is selectable and its release Build replaces the current one (opciones       │
-  │      │ ['rb-v-a2','rb-v-a1'], con 3.0.0 InDevelopment y 0.9.0 Deprecated excluidas); offers only Released versions, each pinning  │
-  │      │ its release Build.                                                                                                         │
-  └──────┴────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  6. Business Rules de este bloque
-  
-  - Asignación por Product Version: el selector muestra versiones y la opción lleva el Release Build. Probado hasta addProducts(…,
-  targetProductBuildId: 'rb-v-g1').
-  - Cambiar solo a otra Released: el caso de AC04. El botón de confirmar sigue deshabilitado hasta elegir otra versión (confirm stays
-  disabled until another version is chosen).
-  - Versión ya asociada sigue visible: keeps a version that is no longer selectable as the current one, with its status y a Deprecated
-  current version stays visible as the current one and is not offered as a target. Se comprueba además que no se llama a changeVersions,
-  removeProducts ni addProducts hasta que el usuario confirma.
-  - Removed no aparece: probado en el panel con el servicio devolviéndolo, y en el helper.
-  - Producto sin versiones Released: a product with no Released version has no selector.
-  - Release Build correcto: pins its release Build en Add y Update, más el payload del drawer real.
-  
-  7. Pruebas API y E2E pendientes (no escritas)
-  
-  - API (Playwright, e2e/api/tests): no existe infraestructura de plantillas; actions.ts solo tiene templates.getDataSourceOptions. Hay que
-  agregar acciones y helpers para crear plantilla, agregar producto y listar. Escenarios:
-    - La consulta Released contra Postgres real (el test de Startup usa una lista en memoria, no traducción a SQL).
-    - Una versión InDevelopment, una Deprecated y una Released del mismo producto: solo la última cumple el filtro.
-    - El Release Build queda en TemplateProductBuild.
-    - Más de 100 versiones Released.
-    - Una plantilla ya asociada a una versión que luego pasa a Deprecated conserva la fila y currentVersionStatus.
-  
-  - UI e2e (adminUi): Add, Change Version y versión actual Deprecated, sobre page objects de plantillas que no existen.
-  - ADR-005: @pbi-498940, un tag de área por describe, título sin ID y archivo <Area><Behavior>.test.ts. Decisión pendiente: la lista de
-  áreas del README no incluye plantillas y el README dice que Quality las agrega. No inventé ninguna.
-  
-  8. Limitaciones, errores y riesgos
-  
-  1. Sin enforcement en servidor. TemplateProductBuildService.Create sigue sin validar estado de versión. Está documentado en el comentario
-  de getReleasedProductVersions y en TemplateProductTabPanel.vue. Esto no implementa ni sustituye AB#510000.
-  2. Consulta no probada contra Postgres. El test de Startup prueba que el pipeline OData acepta y da forma a la consulta, no cómo EF la
-  traduce a SQL. Eso queda para el e2e de API.
-  3. Ambiente de build. dotnet test falló en el repositorio con access denied al escribir
-  src/obj/Debug/net10.0/DevPortalService.MvcApplicationPartsAssemblyInfo.cs. No investigué la causa. Compilé y probé en una copia en
-  /tmp/dp-build, con el mismo código. Conviene reproducir el backend en el ambiente normal.
-  4. Update con producto de cliente. Si una plantilla tuviera un producto con cliente (por API), Change Version no le ofrecería versiones,
-  porque la consulta exige producto global. La versión actual se sigue mostrando. No hay datos que lo demuestren, y es coherente con la
-  restricción de Add.
-  5. Ordenación. Version no admite $orderby en el servidor; el orden lo hace el cliente.
-  6. No verificado por mí: el comportamiento visual real en el navegador. Las pruebas de componentes usan elementos personalizados sin
-  uikit registrado.
-  
-  Los cambios están sin commit en el árbol de trabajo. Me detengo aquí y no avanzo a AC05 en adelante sin tu autorización.
- 
-▸ Credits: turn 25.87 • session 48.30 | Time: 6m 20s
+Ahora estamos validando la Business Rule que exige conservar una Product Version previamente asociada cuando pasa a Deprecated.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 28%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+Asociamos la versión Released 2.0.0 del producto pbi-494910-manual-test al Template Analytics Pipeline.
 
-›  ask a question or describe a task ↵
+En Product Management, al presionar Deprecate sobre esa versión, aparentemente no ocurre nada.
+
+Revisa exclusivamente la implementación del botón Deprecate y determina:
+
+- Si tiene un handler implementado.
+- Si existe alguna regla de negocio que impida la operación.
+- Qué mecanismo existente y soportado podemos utilizar para preparar este escenario de prueba.
+
+Sustenta tus conclusiones con referencias al código.
+
+No modifiques archivos ni datos, no corrijas bugs y no ejecutes operaciones que cambien el estado de la versión.
+
+Responde en español.
