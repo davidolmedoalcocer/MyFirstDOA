@@ -1,19 +1,89 @@
-Durante la validación manual de AB#498940 confirmamos exitosamente AC01 a AC04.
+• Ya tengo el panorama completo. Un último vistazo al header de ApiHelpers para confirmar el mecanismo de preparación que ya usan los
+  tests.
+    ▸ 1 step · ran 1 command                                                                                                           0.0s
 
-Ahora estamos validando la Business Rule que exige conservar una Product Version previamente asociada cuando pasa a Deprecated.
+• Botón Deprecate en Product Management
+  
+  No hace nada porque no tiene handler. El backend sí implementa la operación. El botón de la UI no está conectado. No encontré ninguna
+  regla de negocio que la bloquee.
+  
+  1. ¿Tiene handler?
+  
+  No. sharedUIComponents/src/components/ProductManagementDashboard.vue, líneas 160-166:
+  
+  <infios-button
+    v-else-if="selectedVersion?.status === ProductVersionStatus.Released"
+    data-testid="deprecate-version"
+    variant="secondary-danger">
+    Deprecate
+  </infios-button>
+  
+  - No tiene @click, a diferencia del botón Release (línea 157, @click="showReleaseDrawer = true").
+  - El comentario de la línea 148 lo dice: "Remove and Deprecate are out of scope for PBI 495005 and render without behavior."
+  - El comentario de la línea 226 vuelve a decirlo: "Remove and Deprecate still render without behavior: they are not implemented yet."
+  - Tampoco hay ninguna función para Deprecate en la capa de UI:
+    - stores/productManagement.ts exporta releaseVersion (línea 388) y no tiene deprecateVersion.
+    - services/productVersionService.ts tiene releaseProductVersion (línea 63) y no tiene una función equivalente para Deprecate.
+  
+  El clic se pierde sin error ni notificación, por eso parece que no ocurre nada.
+  
+  Cobertura de pruebas de la UI. ProductManagementDashboard.spec.ts solo verifica que el botón exista y se muestre en una versión Released
+  (líneas 547-554). Nada comprueba que haga algo. La prueba de la línea 559 confirma que no aparece en una versión Deprecated.
+  
+  2. ¿Hay regla de negocio que lo impida?
+  
+  No. La operación del servidor está implementada y no tiene condiciones adicionales:
+  
+  - Endpoint: devPortalService/src/Api/Controllers/OData/ProductVersionsController.cs, líneas 91-98. POST
+  OData/ProductVersions({key})/Deprecate, sin prefijo de cliente, así que es solo admin.
+  - Servicio: ProductVersionService.Deprecate (Domain.Services/ProductVersionService.cs, líneas 241-248). Llama a TransitionAsync(id,
+  Released, Deprecated, null, "deprecated").
+  - Transición: TransitionAsync (líneas 265-288) usa productVersionRepository.TryTransitionAsync, que hace la transición solo si el estado
+  actual es Released. Si no lo es, responde 422.
+  - Lo que no comprueba: ni referencias de tenants o solicitudes, ni Builds en uso, ni la relación con plantillas. Eso es coherente con
+  ADR-004 §5 (transición irreversible desde Released) y §6 (las versiones Deprecated siguen desplegables).
+  
+  Ese endpoint de backend sí se usa en tests: e2e/shared/client/actions.ts línea 103 y e2e/ui/src/utils/ApiHelpers.ts línea 530,
+  deprecateProductVersion.
+  
+  Dato relevante para la plantilla. Deprecate no toca TemplateProductBuild. La asociación de Analytics Pipeline a 2.0.0 se conserva. Esto
+  cumple la Business Rule que estás validando.
+  
+  3. Mecanismo soportado para preparar el escenario
+  
+  Son dos caminos. Ninguno requiere cambiar código ni el botón.
+  
+  Opción A (recomendada para validar): llamada a la API del servicio. Es el mismo mecanismo que usan los tests E2E.
+  
+  POST /admin/odata/ProductVersions({id-de-2.0.0})/Deprecate
+  
+  - Sin cuerpo.
+  - Responde 200 con la versión ya en status: Deprecated.
+  - Si la versión no está Released, responde 422 con "ProductVersion is X; only a Released version can be deprecated".
+  - Irreversible: una vez Deprecated no vuelve a Released.
+  
+  Con eso la plantilla queda con una versión Deprecated asociada. Para comprobar la Business Rule, lo que se ve es:
+  - En Template Management, la versión actual sigue apareciendo con "(Deprecated)".
+  - No aparece como opción en Change Version.
+  - La asociación no se pierde.
+  
+  Requisito: que la UI que pruebes incluya el cambio de CurrentVersionStatus (TemplateProductDto, lo implementado en el bloque 1). Si tu
+  entorno corre una versión anterior, la marca "(Deprecated)" no aparecerá aunque el dato sea correcto.
+  
+  Opción B: prueba de la UI (solo si lo que quieres validar es el botón). Hoy no puede hacerse porque el botón no hace nada.
+  
+  Notas
+  
+  - No modifiqué archivos ni datos, y no ejecuté ninguna operación.
+  - No corregí el botón. Implementarlo queda fuera de este bloque y requiere autorización. El cambio necesario sería un handler, un método
+  en el store y una función de servicio para ProductVersions({id})/Deprecate, con una confirmación similar a la de Release.
+  - Un detalle para el PBI de Deprecate: no hay test que compruebe que la acción funcione desde la UI. Si se implementa, conviene probarlo
+  antes de dar por cerrado el flujo.
+ 
+▸ Credits: turn 2.48 • session 50.78 | Time: 32s
 
-Asociamos la versión Released 2.0.0 del producto pbi-494910-manual-test al Template Analytics Pipeline.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-haiku-5.5 · thinking · medium · ◑ 28%                                                           /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-En Product Management, al presionar Deprecate sobre esa versión, aparentemente no ocurre nada.
-
-Revisa exclusivamente la implementación del botón Deprecate y determina:
-
-- Si tiene un handler implementado.
-- Si existe alguna regla de negocio que impida la operación.
-- Qué mecanismo existente y soportado podemos utilizar para preparar este escenario de prueba.
-
-Sustenta tus conclusiones con referencias al código.
-
-No modifiques archivos ni datos, no corrijas bugs y no ejecutes operaciones que cambien el estado de la versión.
-
-Responde en español.
+›  ask a question or describe a task ↵
