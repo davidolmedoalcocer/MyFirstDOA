@@ -1,8 +1,24 @@
-Key:
-3dad8bde-3bf8-4c7f-8316-cb2e2570ab87
+Durante la validación manual de AB#498940 detectamos un problema visual en Template Management, en las pestañas Configurations y Secrets.
 
+La nueva columna Source y la nota informativa parecen provocar un desbordamiento horizontal de toda la página. El nombre del producto y su versión quedan cortados y el campo de búsqueda queda demasiado reducido.
 
-Request body:
-{
-  "isActive": true
-}
+Revisa exclusivamente este problema visual.
+
+Considera reutilizar la clase compartida .wrap-anywhere implementada anteriormente en AB#518333, ubicada en sharedUIComponents/src/styles/text.css, si resulta aplicable.
+
+Identifica la causa real y corrige el layout para que:
+
+- No exista desbordamiento horizontal de la página causado por estos elementos.
+- El contenido de Source sea legible.
+- La nota informativa pueda ajustarse al espacio disponible.
+- El buscador conserve un tamaño adecuado.
+- Configurations y Secrets tengan un comportamiento visual consistente.
+- No se afecten otras pantallas ni componentes compartidos.
+
+Realiza únicamente los cambios visuales necesarios y las pruebas afectadas.
+
+No modifiques lógica de negocio, no repitas investigaciones anteriores y no realices commit, push ni merge.
+
+Reporta la causa, los archivos modificados y los resultados de las pruebas.
+
+Responde en español.
