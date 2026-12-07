@@ -1,53 +1,186 @@
-Realiza una revisión de código de solo lectura del primer bloque de AB#498940 — Support Product Versions in Template Management.
+      
+      Now I want to log this as F1 in the gate using the prxref command, pointing to the TemplateProductVersions test file and line.
+• Registro el hallazgo que solicita cambios en el gate de revisión.
+    ▸ 1 step · ran 1 command                                                                                                           0.1s
 
-Rama actual:
-pbi/498940_support-product-versions-in-template-management
+• Revisión de código: bloque 1 de AB#498940 (solo lectura)
+  
+  Revisé únicamente los cambios locales de la rama (17 archivos modificados y 7 sin seguimiento) contra HEAD (7f60a485, base de Peter). No
+  ejecuté pruebas. Los resultados de pruebas de este informe vienen de lo que ustedes me reportaron y no pude verificarlos.
+  
+  NEEDS_CHANGES: un hallazgo solicita cambios, es una prueba E2E de UI que puede pasar sin demostrar lo que afirma (H1). El código de
+  producción cumple AC01 a AC04 y no encontré defectos en él.
+  
+  Cobertura de AC01 a AC04 y Business Rules
+  
+  ┌──────────────┬──────────────────────────────────────────────────────────────────────┬─────────────────────────────────┬──────────┐
+  │ Requisito    │ Código                                                               │ Pruebas                         │ Estado   │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────┼─────────────────────────────────┼──────────┤
+  │ AC01 Add:    │ TemplateProductTabPanel.vue:88-97 consulta                           │ Spec del panel (líneas          │ Cubierto │
+  │ solo         │ getReleasedProductVersions() y addableProductsFromEligible;          │ 380-450),                       │          │
+  │ Released     │ productVersionService.ts:58-67 filtra status eq 'Released' and       │ ReleasedProductVersionsQueryTes │          │
+  │              │ product/customerId eq null                                           │ ts.cs, API e2e, UI e2e 1        │          │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────┼─────────────────────────────────┼──────────┤
+  │ AC02 No In   │ El mismo filtro, más la guarda de templateProductVersions.ts (status │ Spec it.each (400), helper      │ Cubierto │
+  │ Development  │ !== Released)                                                        │ spec, API e2e                   │          │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────┼─────────────────────────────────┼──────────┤
+  │ AC03 No      │ Idem                                                                 │ Idem, más la prueba de versión  │ Cubierto │
+  │ Deprecated   │                                                                      │ que pasa a Deprecated           │          │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────┼─────────────────────────────────┼──────────┤
+  │ AC04 Change: │ TemplateProductTabPanel.vue:115-133 con                              │ Spec "Change Version" con el    │ Cubierto │
+  │ solo         │ getReleasedProductVersions(selectedIds)                              │ drawer real, API e2e, UI e2e 3  │          │
+  │ Released     │                                                                      │                                 │          │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────┼─────────────────────────────────┼──────────┤
+  │ Asignar por  │ La opción lleva releaseProductBuild.id y se guarda en                │ Spec con drawer real; API e2e   │ Cubierto │
+  │ Product      │ TemplateProductBuild (ADR-004 §3 y §6)                               │ "stores its release Build"      │          │
+  │ Version      │                                                                      │                                 │          │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────┼─────────────────────────────────┼──────────┤
+  │ Cambiar solo │ Mismo código que AC04                                                │ Spec y UI e2e 3                 │ Cubierto │
+  │ a otra       │                                                                      │                                 │          │
+  │ Released     │                                                                      │                                 │          │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────┼─────────────────────────────────┼──────────┤
+  │ Versión ya   │ Las filas no se tocan. TemplateRepository.cs:26-28 y                 │ Repo tests                      │ Cubierto │
+  │ asociada     │ TemplateProductDto.cs:11-21 exponen versión y estado.                │ (Released/InDevelopment/Depreca │          │
+  │ sigue        │ TemplateProductTabPanel.vue:121-127 los pasa al drawer               │ ted), spec, API e2e, UI e2e 4   │          │
+  │ disponible   │                                                                      │                                 │          │
+  └──────────────┴──────────────────────────────────────────────────────────────────────┴─────────────────────────────────┴──────────┘
+  
+  Otras definiciones de lo que nombra el ticket, fuera del diff:
+  
+  ┌──────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────────────┐
+  │ Definición                               │ Estado                                                                                │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────┤
+  │ TemplateProductBuildService.Create y     │ Fuera de alcance por AB#510000. Está documentado en productVersionService.ts:51-54 y  │
+  │ PUT/PATCH de                             │ TemplateProductTabPanel.vue:92. La cita textual del comentario de Peter vive en Azure │
+  │ TemplateProductBuildsController aceptan  │ DevOps; no puedo leerla desde el repositorio (ver H5).                                │
+  │ cualquier Build                          │                                                                                       │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────┤
+  │ CreateFromTenant y CreateFromTemplate    │ Fuera de alcance explícito de este bloque                                             │
+  │ copian Builds sin validar estado         │                                                                                       │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────┤
+  │ Tenant ProductTabPanel.openPanel         │ Código de Peter, no modificado                                                        │
+  └──────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Pruebas de API: no hay servicios hermanos. Los TemplatesControllerTests y TemplateProductBuildsControllerTests están dentro de las 1899
+  pruebas backend que ustedes reportan (copia del repositorio, 15 omitidas).
+  
+  Hallazgos
+  
+  Solicitan cambios
+  
+  H1 (Medio, defecto de prueba comprobado por lectura). e2e/ui/tests/adminUi/TemplateProductVersions.test.ts:96-120, "does not list a
+  product that has no Released version".
+  - La única aserción es ...filter({ visible: true })).toHaveCount(0). Ese conteo ya es 0 antes de que el drawer cargue su lista:
+  showDrawer se activa de inmediato y fetchProducts corre en onMounted. toBeVisible() sobre el drawer no espera esa carga.
+  - No hay un control positivo. La prueba análoga de Peter (AddProducts.test.ts, "does not offer a product whose only version is
+  Deprecated…") comenta "The list has loaded once the eligible product shows, so the other two are really absent" y espera ese producto
+  antes de afirmar la ausencia del otro.
+  - Intenté refutarlo: searchProducts solo filtra la lista ya cargada, y nada espera a que exista. No se refuta.
+  - Que la prueba haya pasado es compatible con este defecto. Si la lista no cargara, también pasaría.
+  - Consecuencia: AC01 a AC03 sí están probadas por otras pruebas (spec, API e2e). Lo que esta prueba pretende cubrir en UI real no tiene
+  garantía.
+  - Corrección: crear un segundo producto con versión Released en la misma prueba, esperar a que aparezca en el drawer y entonces comprobar
+  que el producto sin Released no está (toBeHidden()). Registrado en el gate como rv-b65e355e0a.
+  
+  Recomendaciones opcionales (no bloquean)
+  
+  H2 (Bajo). e2e/api/tests/TemplateProductVersions.test.ts:150-168, producto de cliente.
+  - Termina en expect(await releasedVersions(api, productId)).toEqual([]). Nada afirma que registered.productId sea productId.
+  - Si el registro hubiera creado otro producto en lugar de reutilizar el de cliente, la consulta devolvería [] aunque el filtro customerId
+  eq null estuviera roto.
+  - Sugerencia: afirmar registered.productId === productId, o leer la versión sin el filtro de cliente como control.
+  
+  H3 (Bajo, convención). TemplateProductVersions.test.ts (UI) líneas 77, 154 y 203 leen expect(await
+  productPanel.getProductBuildOptions(...)) de una sola vez.
+  - e2e/ui/README.md, sección Waiting, punto 2, pide envolver lecturas de page objects en toPass({ timeout }).
+  - Peter lo hace en AddProducts.test.ts:263 pero no en la 202, así que la práctica no es uniforme. Las lecturas van precedidas de esperas,
+  por lo que el riesgo de flakiness es bajo.
+  
+  H4 (Bajo, tag de área).
+  - Cumple lo documentado. @product-versions está en tags.ts y el README, hay un tag de área por describe de nivel superior, y pnpm check
+  pasó.
+  - Fit semántico dudoso. Todos los describes con @product-versions tratan de la entidad ProductVersion: lifecycle, release lock, settings,
+  builds, configurations y secrets (8 describes). Las pruebas que ofrecen versiones en una superficie se etiquetan por la superficie:
+  @tenants en EligibleProductVersions.test.ts:52 y TenantSettingsReadOnly.test.ts:57, y @products en AddProducts.test.ts:34 y
+  ChangeVersions.test.ts:8.
+  - Recomendación: no hay área de plantillas. El README dice "Ask Quality to add an area; don't invent one". Dejar @product-versions y
+  confirmar con Quality en el PR. No hay evidencia en el repositorio de que sea el área esperada.
+  
+  H5 (Bajo, proceso). La exclusión de la validación en servidor se apoya en el comentario de Peter del 20 de noviembre, que vive en Azure
+  DevOps y no en el repositorio. Conviene citar ese texto en la descripción del PR. docs/design/pbi-498936… §4 lo respalda, pero no es una
+  cita del ticket.
+  
+  H6 (Bajo, exactitud de un comentario). productVersionService.ts:51-54 dice que "ADR-004 Decision 6 puts that enforcement … in AB#510000".
+  - ADR-004 nombra a AB#510000 solo para el staging de tenants (líneas 135 y 243). La Decisión 6 de plantillas dice "enforced server-side"
+  sin ticket.
+  - La atribución a 510000 para plantillas viene del diseño de Peter y de su comentario, no del ADR. Basta redactar "ADR-004 Decision 6
+  requires it; AB#510000 owns it per the PBI comment".
+  
+  H7 (Bajo, pruebas unitarias). TemplateProductTabPanel.spec.ts:390 se titula "…all pages" pero solo afirma toHaveBeenCalledWith(); la
+  paginación se prueba en productVersionService.spec.ts. En la línea 400 el título genera "a In Development" (gramática).
+  
+  Observaciones sin acción requerida
+  
+  - Tres copias de la misma consulta: getReleasedProductVersions, la constante en ReleasedProductVersionsQueryTests.cs y releasedQuery() en
+  el API e2e. Ya hay comentarios que las enlazan. Un cambio en la consulta del frontend exige tocar las tres.
+  - La guarda de releasedVersionsToEligible es redundante con el filtro del servidor (comentario "could not be offered whatever the server
+  answered"). Si el filtro de estado se perdiera, la UI seguiría mostrando solo Released, pero cargaría todas las versiones. El spec de
+  servicio fija el texto del filtro, así que no pasa inadvertido.
+  - Costo de carga: Add trae todas las versiones Released globales con paginación de 100. Peter subió el límite del lado del servidor para
+  Tenant. Aquí son N solicitudes con catálogos grandes.
+  - Duplicación de registerProductInEveryState: copia reducida de la función local de EligibleProductVersions.test.ts (Peter).
+  - Lista de productos de la plantilla sin marca "(Deprecated)" (TemplateProductTabPanel.vue:37), a diferencia de ProductTabPanel de
+  Tenant. La Business Rule no lo exige y el drawer sí lo marca.
+  - getTemplates no pagina (templateService.ts, corta en 100). Es previo a este bloque, pero las pruebas de UI dependen de que la plantilla
+  de prueba aparezca en esa lista.
+  
+  Calidad, convenciones y ADR
+  
+  - Código funcional: limpio y acotado. Reutiliza ProductDrawer, addableProductsFromEligible, sortEligibleVersionsNewestFirst, getAllPages
+  y EligibleProductVersionDto sin modificarlos. Cumple ADR-004 §3 y §6 en lo que corresponde a la UI. No se eliminó código huérfano, como
+  se pidió.
+  - ADR-005 / README e2e: archivos por comportamiento (TemplateProductVersions.test.ts), tags @pbi-498940 en cada prueba, un área por
+  describe, títulos en oración, datos propios con cleanup, page object con readonly page, y builder en api/data. ApiClientActions.test.ts
+  incluye la prueba de la acción nueva, como exige el README.
+  - Backend: TemplateProductDto y TemplateRepository.cs:26-28 agregan solo dos campos de lectura, y los tests cubren los tres estados.
+  
+  Impacto en Tenant Management
+  
+  Sin cambios de código funcional en Tenant. ProductDrawer.vue, ProductTabPanel.vue, tenantProductFilters.ts y el backend de tenants no se
+  modificaron. Dos cambios compartidos son compatibles hacia atrás:
+  - ProductTab.wrapper.ts (constructor): el nuevo parámetro productList tiene como valor por defecto el locator anterior.
+  - models/productVersion.ts: solo se agregó releaseProductBuild? como campo opcional.
+  
+  Fuera de alcance
+  
+  No encontré cambios innecesarios ni avance hacia AC05. Las adiciones de shared/client, ApiHelpers, TemplateDashboardPage y la prueba de
+  Startup son soporte directo de este bloque.
+  
+  Resumen
+  
+  ┌───────────┬─────────────────────────────────────────────────┬──────────────────────────────────────┐
+  │ Severidad │ Hallazgo                                        │ Tipo                                 │
+  ├───────────┼─────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ Medio     │ H1: prueba de UI que no puede fallar            │ Defecto comprobado, solicita cambios │
+  ├───────────┼─────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ Bajo      │ H2 control positivo en prueba de API de cliente │ Recomendación                        │
+  ├───────────┼─────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ Bajo      │ H3 lecturas de una sola vez                     │ Recomendación                        │
+  ├───────────┼─────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ Bajo      │ H4 tag de área sin área de plantillas           │ Confirmar con Quality                │
+  ├───────────┼─────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ Bajo      │ H5 cita de la exclusión de AB#510000            │ Proceso                              │
+  ├───────────┼─────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ Bajo      │ H6 comentario impreciso sobre ADR-004           │ Recomendación                        │
+  ├───────────┼─────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ Bajo      │ H7 nombres del spec                             │ Recomendación                        │
+  └───────────┴─────────────────────────────────────────────────┴──────────────────────────────────────┘
+  
+  No ejecuté nada, no modifiqué archivos ni hice operaciones de Git. Me detengo aquí.
+ 
+▸ Credits: turn 17.95 • session 116.00 | Time: 5m 19s
 
-Fue creada desde la rama de Peter correspondiente a AB#498936, cuyo PR #384 continúa abierto.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-sonnet-5.5 · medium · ◑ 48%    /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Revisa exclusivamente nuestros cambios locales, incluyendo los archivos nuevos sin seguimiento. No atribuyas a nuestro PBI los cambios previamente implementados por Peter.
-
-Los requerimientos oficiales de este bloque son:
-
-- AC01: When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
-- AC02: Product Versions with status In Development are not displayed as selectable options.
-- AC03: Product Versions with status Deprecated are not displayed as selectable options.
-- AC04: When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
-
-Business Rules:
-
-- Product assignment within a Template shall be performed using Product Versions.
-- Only Product Versions with status Released shall be available for selection.
-- Users may change the selected Product Version only to another Released Product Version.
-- Product Versions already associated with a Template shall continue to be available until changed by the user.
-
-Resultados obtenidos:
-
-- 1268 pruebas frontend exitosas.
-- 1899 pruebas backend exitosas en una copia del repositorio, 15 omitidas.
-- 9 pruebas E2E API exitosas contra PostgreSQL real.
-- 4 pruebas E2E UI exitosas mediante el ambiente Docker de pruebas el 7 de diciembre.
-- Validación manual exitosa.
-- pnpm check sin errores.
-
-Revisa:
-
-1. Cumplimiento individual de los cuatro criterios y las Business Rules.
-2. Defectos potenciales, regresiones y casos no cubiertos.
-3. Calidad del código y cumplimiento de las convenciones del repositorio y ADR aplicables.
-4. Calidad y suficiencia de las pruebas.
-5. Posibles afectaciones a Tenant Management.
-6. Cambios innecesarios o fuera del alcance.
-7. Si el tag @product-versions utilizado en E2E cumple las convenciones documentadas.
-
-AB#510000 está fuera de nuestro alcance. La validación de elegibilidad en el servidor pertenece a ese PBI, conforme al comentario de Peter del 20 de noviembre.
-
-Clasifica los hallazgos por severidad y distingue los defectos comprobados de las recomendaciones opcionales.
-
-Sustenta cada hallazgo con archivo, línea y evidencia concreta.
-
-No modifiques archivos, no ejecutes pruebas nuevamente, no generes documentación, no realices commits, push, merge ni refactorizaciones.
-
-No avances a AC05 ni a los criterios posteriores.
-
-Responde en español y detente al finalizar la revisión.
+›  ask a question or describe a task ↵
