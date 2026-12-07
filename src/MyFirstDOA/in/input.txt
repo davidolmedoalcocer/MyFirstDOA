@@ -1,119 +1,78 @@
-• Propuesta para AC11 y AC12 (Edit y operaciones sobre Settings propios del Template)
-  
-  Es una propuesta sin código. Solo releí el estado actual de TemplateConfigDrawer.vue, settingService.ts y TemplateSettingDtoValidator.cs.
-  
-  Lo documentado y lo que necesita autorización
-  
-  ┌───────────────────────────────────────────────────────────────────────────────────┬───────────────────────────────────────────────┐
-  │ Documentado                                                                       │ Fuente                                        │
-  ├───────────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ TemplateSetting guarda solo (TemplateId, SettingId): extras, sin valores. La      │ AB#487065                                     │
-  │ resolución vive en el catálogo. Los requisitos de producto se derivan y la        │                                               │
-  │ plantilla "never duplicates" lo que declaran las versiones.                       │                                               │
-  ├───────────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ El Setting y sus revisiones son globales. Una nueva revisión se vuelve de         │ ADR-003 (Decisiones 1, 4 y 5)                 │
-  │ inmediato la vigente para todos los consumidores.                                 │                                               │
-  ├───────────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ Los pickers del catálogo reemplazaron el texto libre. Edit desapareció porque la  │ AB#487067, commits fe7719df, 487065, a7fe9b02 │
-  │ plantilla dejó de tener una copia de la definición propia.                        │                                               │
-  ├───────────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ La API de TemplateSettings ya admite PUT y PATCH.                                 │ Código                                        │
-  │ TemplateSettingService.ValidateUpdate valida existencia y duplicados (409)        │                                               │
-  │ excluyendo la fila editada. El validador exige solo TemplateId y SettingId.       │                                               │
-  ├───────────────────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────┤
-  │ Decisión que necesita autorización: qué significa "edit" en AC11 y AC12. El texto │ —                                             │
-  │ no lo define, y el requisito se escribió cuando Edit modificaba una copia propia. │                                               │
-  └───────────────────────────────────────────────────────────────────────────────────┴───────────────────────────────────────────────┘
-  
-  1 y 2. Qué significa Edit y cómo implementarlo
-  
-  Recomendación: Edit cambia la asociación, es decir, qué Setting del catálogo apunta la fila propia. No modifica la definición global.
-  
-  - Es la única lectura compatible con lo documentado. El único dato que el Template posee es la asociación (TemplateId, SettingId). Editar
-  la definición no sería "Template-specific": por ADR-003 afectaría a las versiones de producto, tenants, solicitudes y otras plantillas
-  que usen ese Setting.
-  - La edición de definiciones ya tiene su lugar. Es el catálogo de Settings (nueva revisión). Duplicarla en la plantilla no aporta nada y
-  contradice la restricción de no tocar las definiciones globales.
-  - Cómo funciona:
-    - Modo Edit en TemplateConfigDrawer y TemplateSecretDrawer, con el selector precargado con el Setting actual.
-    - El selector excluye los demás Settings propios, pero conserva el actual y mantiene la restricción de placement de cada pestaña. Así
-  la fila no cambia de pestaña.
-    - Se guarda con un PATCH del settingId. Es atómico y conserva el id de la fila. La alternativa Remove más Add no lo es.
-    - Botón de editar (pencil, como en TemplateInformation) solo en filas propias, junto a Remove.
-  
-  Alternativas descartadas:
-  - Editar la definición del Setting desde la plantilla: impacto global, sin soporte documental y prohibido por la restricción vigente. Si
-  el PO la quisiera, es otra funcionalidad con otra autorización.
-  - Omitir Edit: deja AC11 y AC12 incompletos.
-  
-  Si el PO confirma otra interpretación, cambia el diseño.
-  
-  3. Coincidencias entre Settings propios y heredados
-  
-  AB#487065 documenta que la plantilla no duplica lo que declaran las versiones, así que crear un propio que ya es heredado contradice un
-  requisito documentado. Propongo separar tres casos:
-  
-  ┌───────────────────────────────────────────┬──────────────────────────────────────────────────────────────────┬───────────────────┐
-  │ Caso                                      │ Propuesta                                                        │ Estado            │
-  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┼───────────────────┤
-  │ Add y Edit que producirían un duplicado   │ Los selectores excluyen los Settings heredados                   │ Documentado por   │
-  │                                           │ (existingSettingIds más los heredados).                          │ 487065. La forma  │
-  │                                           │                                                                  │ exacta es         │
-  │                                           │                                                                  │ decisión.         │
-  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┼───────────────────┤
-  │ Duplicados que ya existen (creados por    │ Mantener dos filas: la heredada de solo lectura y la propia con  │ Necesita          │
-  │ CreateFromTenant) o que aparecen después, │ un aviso visual "también requerido por un Product Version". La   │ autorización      │
-  │ cuando un cambio de versión trae el       │ propia sigue pudiendo quitarse. Sin cambios automáticos de       │                   │
-  │ Setting                                   │ datos.                                                           │                   │
-  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┼───────────────────┤
-  │ Impedirlo también en el servidor (422 si  │ Opcional. Cubre llamadas directas a la API, pero solo en el      │ Necesita          │
-  │ el Setting ya lo declara una versión de   │ momento de escribir: un cambio de versión posterior puede crear  │ autorización      │
-  │ la plantilla)                             │ la coincidencia.                                                 │                   │
-  └───────────────────────────────────────────┴──────────────────────────────────────────────────────────────────┴───────────────────┘
-  
-  Esta opción mantiene AC12 (se puede quitar lo propio), AC07 a AC10 (lo heredado no se toca) y no elimina ni convierte nada sin decisión
-  del usuario. Corregir CreateFromTenant (que genera los duplicados) sigue siendo la pregunta Q6, fuera de este bloque.
-  
-  4. Cambios y pruebas estrictamente necesarios
-  
-  Frontend (sharedUIComponents)
-  - services/templateSettingService.ts: updateTemplateSetting(id, settingId) por PATCH.
-  - stores/templateSetting.ts: updateTemplateSetting(...), con el mismo patrón (toast, error y re-lectura) de add y remove.
-  - TemplateConfigDrawer.vue, TemplateSecretDrawer.vue: modo Edit.
-  - TemplateConfigTabPanel.vue, TemplateSecretTabPanel.vue: acción Edit en filas propias, nunca en heredadas; rama Edit en la confirmación;
-  selectores sin los heredados; aviso de coincidencia si se autoriza.
-  
-  Backend (necesario)
-  - TemplateSettingService solo recalcula el estado de referencias en Create y Delete. Al cambiar el SettingId por PATCH, el estado de
-  referencias del Setting anterior y del nuevo quedaría desactualizado en el catálogo (el candado de borrado y su stream en vivo). Hace
-  falta recalcular ambos en la actualización. Es un cambio funcional pequeño que requiere tu autorización.
-  - Sin migraciones ni cambios de esquema.
-  
-  Pruebas
-  - Unitarias: servicio (PATCH), store (éxito, error, toast, re-lectura), drawers (Edit precargado, excluye otros propios, conserva el
-  actual, confirmar deshabilitado sin cambios, payload con id), paneles (Edit en filas propias, ninguna acción en heredadas, cierra al
-  éxito y se mantiene abierto al fallar). Backend: la actualización recalcula ambos Settings, duplicado 409 y Setting inexistente 422 (ya
-  cubiertos para Create).
-  - Se reescriben las pruebas que hoy fijan la ausencia de Edit: TemplateConfigDrawer.spec ("does not offer Edit mode"),
-  TemplateSecretDrawer.spec y TemplateConfigTabPanel.spec ("offers only a Remove row action (no Edit)").
-  - API e2e (PostgreSQL): PATCH cambia la asociación y persiste, 409 por duplicado, Setting inexistente, estado de referencias del Setting
-  anterior y del nuevo tras editar.
-  - UI e2e: crear, editar (con persistencia al recargar) y quitar un Setting propio en Configurations y en Secrets, el selector excluye
-  heredados, y las filas heredadas no ofrecen editar.
-  
-  Decisiones que necesito de ti
-  
-  1. Significado de Edit: asociación (recomendado) o definición. Confirmación del PO.
-  2. Backend: autorización para que TemplateSettingService recalcule referencias en la actualización.
-  3. Coincidencias: exclusión en los selectores (documentado por 487065, falta que confirmes la forma), dos filas con aviso para las que ya
-  existen, y si además se rechaza en servidor (422).
-  4. Alcance de Edit: el selector queda limitado al placement de su pestaña, como hoy en Add.
-  
-  No modifiqué archivos, no ejecuté pruebas ni usé Git. Espero tu autorización.
- 
-▸ Credits: turn 7.91 • session 215.53 | Time: 1m 9s
+Autorizamos la implementación de AC11 y AC12 de AB#498940.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◕ 66%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+## Criterios de aceptación
 
-›  ask a question or describe a task ↵
+- AC11: Users can continue to create, edit, and remove Template-specific Configurations.
+- AC12: Users can continue to create, edit, and remove Template-specific Secrets.
+
+## Decisiones autorizadas
+
+1. Implementar Edit como modificación de la asociación del Template con un Setting del catálogo mediante PATCH, conservando el identificador de TemplateSetting.
+2. No modificar las definiciones globales ni crear revisiones de Settings.
+3. Reutilizar los drawers existentes para Edit, precargando el Setting actual.
+4. Limitar la selección al placement correspondiente a Configurations o Secrets.
+5. Recalcular las referencias del Setting anterior y del nuevo en TemplateSettingService cuando se modifica una asociación. Reutilizar los mecanismos existentes de actualización de referencias.
+6. Excluir los Settings heredados de los selectores Add y Edit para impedir nuevas asociaciones duplicadas desde la UI.
+7. Conservar las asociaciones coincidentes que ya existan, mostrando ambas filas con un aviso visual en la propia. La heredada permanece read-only y la propia conserva sus acciones.
+8. No eliminar ni convertir automáticamente asociaciones existentes.
+9. No agregar nuevas restricciones de escritura en el servidor para coincidencias con Settings heredados en este bloque. Reportar esta limitación para la revisión final.
+10. Mantener todas las protecciones implementadas para AC05–AC10.
+
+La interpretación de Edit queda registrada como una decisión de implementación sustentada en ADR-003 y AB#487065, pendiente de confirmación funcional antes del cierre definitivo del PBI.
+
+## Pruebas
+
+Implementa las pruebas unitarias, API y E2E necesarias para verificar:
+
+- Create, Edit y Remove de Configurations propias.
+- Create, Edit y Remove de Secrets propios.
+- Persistencia de la modificación después de recargar.
+- Precarga del Setting actual en Edit.
+- Confirmación deshabilitada cuando no hay cambios.
+- Exclusión de Settings heredados en los selectores.
+- Protección contra duplicados propios.
+- Restricción de placement.
+- Ausencia de acciones Edit y Remove en filas heredadas.
+- Conservación de asociaciones coincidentes existentes.
+- Actualización correcta de referencias del Setting anterior y del nuevo.
+- Conservación de referencias cuando existen otros consumidores.
+- Manejo de errores sin perder la asociación original.
+- Ausencia de modificaciones a las definiciones globales.
+
+Actualiza las pruebas existentes que establecían la ausencia de Edit.
+
+Ejecuta las pruebas unitarias y API afectadas, además de las verificaciones estáticas correspondientes.
+
+Prepara las pruebas E2E de UI para ejecutarlas mediante E2E: Run Tests de VS Code.
+
+No repitas pruebas o investigaciones anteriores que no estén afectadas por esta implementación.
+
+## Restricciones
+
+- No modificar Tenant Management.
+- No modificar CreateFromTenant ni CreateFromTemplate.
+- No modificar el esquema de base de datos.
+- No implementar AB#510000.
+- No introducir cambios ajenos al alcance autorizado.
+- No modificar el ambiente ni instalar dependencias.
+- No realizar commit, push, merge ni Pull Request.
+- No modificar el gate ni cerrar rv-b65e355e0a.
+- No declarar AC13 y AC14 completados todavía.
+- No tomar decisiones adicionales sin autorización.
+
+## Entregable
+
+Reporta:
+
+1. Implementación realizada.
+2. Archivos modificados y justificación.
+3. Evidencia individual de AC11 y AC12.
+4. Resultados reales de las pruebas ejecutadas.
+5. Pruebas E2E pendientes de ejecución.
+6. Riesgos, limitaciones y decisiones pendientes.
+
+Distingue claramente lo implementado, probado y pendiente.
+
+Responde en español. Código, comentarios y nombres de pruebas en inglés.
+
+Detente al finalizar el alcance autorizado.
