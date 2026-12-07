@@ -1,1 +1,28 @@
-git grep -n -i -C 8 release -- sharedUIComponents/src/components/ProductManagementDashboard.vue
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git grep -n -i -C 8 release -- sharedUIComponents/src/components/ProductManagementDashboard.vue
+sharedUIComponents/src/components/ProductManagementDashboard.vue-15-    cancel-label="Keep"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-16-    confirm-label="Remove"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-17-    confirm-variant="danger"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-18-    :confirm-disabled="removeCheckPending || !!removeBlockedReason || loading"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-19-    data-testid="remove-product-dialog"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-20-    @cancel="showRemoveConfirm = false"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-21-    @confirm="onRemoveConfirmed" />
+sharedUIComponents/src/components/ProductManagementDashboard.vue-22-  <ConfirmationDialog
+sharedUIComponents/src/components/ProductManagementDashboard.vue:23:    :open="!!pendingReleaseBuild"
+sharedUIComponents/src/components/ProductManagementDashboard.vue:24:    label="Release Version"
+sharedUIComponents/src/components/ProductManagementDashboard.vue:25:    message="Once released, the version and its Builds can't be changed."
+sharedUIComponents/src/components/ProductManagementDashboard.vue:26:    :name-line="releaseConfirmLine"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-27-    cancel-label="Cancel"
+sharedUIComponents/src/components/ProductManagementDashboard.vue:28:    confirm-label="Release"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-29-    :confirm-disabled="releasing"
+sharedUIComponents/src/components/ProductManagementDashboard.vue:30:    data-testid="release-version-dialog"
+sharedUIComponents/src/components/ProductManagementDashboard.vue:31:    @cancel="pendingReleaseBuildId = undefined"
+sharedUIComponents/src/components/ProductManagementDashboard.vue:32:    @confirm="onReleaseConfirmed" />
+sharedUIComponents/src/components/ProductManagementDashboard.vue-33-  <infios-page-header>
+sharedUIComponents/src/components/ProductManagementDashboard.vue-34-    Product Management
+sharedUIComponents/src/components/ProductManagementDashboard.vue-35-    <div slot="actions" class="infios-flex infios-gap-sm infios-align-items-center">
+sharedUIComponents/src/components/ProductManagementDashboard.vue-36-      <infios-select
+sharedUIComponents/src/components/ProductManagementDashboard.vue-37-        class="product-select"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-38-        data-testid="product-select"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-39-        placeholder="Select product"
+sharedUIComponents/src/components/ProductManagementDashboard.vue-40-        accessible-name="Select product"
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
