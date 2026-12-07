@@ -1,1 +1,53 @@
-gh pr view 384 --json number,title,state,mergedAt,baseRefName,headRefName
+Realiza una revisión de código de solo lectura del primer bloque de AB#498940 — Support Product Versions in Template Management.
+
+Rama actual:
+pbi/498940_support-product-versions-in-template-management
+
+Fue creada desde la rama de Peter correspondiente a AB#498936, cuyo PR #384 continúa abierto.
+
+Revisa exclusivamente nuestros cambios locales, incluyendo los archivos nuevos sin seguimiento. No atribuyas a nuestro PBI los cambios previamente implementados por Peter.
+
+Los requerimientos oficiales de este bloque son:
+
+- AC01: When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
+- AC02: Product Versions with status In Development are not displayed as selectable options.
+- AC03: Product Versions with status Deprecated are not displayed as selectable options.
+- AC04: When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
+
+Business Rules:
+
+- Product assignment within a Template shall be performed using Product Versions.
+- Only Product Versions with status Released shall be available for selection.
+- Users may change the selected Product Version only to another Released Product Version.
+- Product Versions already associated with a Template shall continue to be available until changed by the user.
+
+Resultados obtenidos:
+
+- 1268 pruebas frontend exitosas.
+- 1899 pruebas backend exitosas en una copia del repositorio, 15 omitidas.
+- 9 pruebas E2E API exitosas contra PostgreSQL real.
+- 4 pruebas E2E UI exitosas mediante el ambiente Docker de pruebas el 7 de diciembre.
+- Validación manual exitosa.
+- pnpm check sin errores.
+
+Revisa:
+
+1. Cumplimiento individual de los cuatro criterios y las Business Rules.
+2. Defectos potenciales, regresiones y casos no cubiertos.
+3. Calidad del código y cumplimiento de las convenciones del repositorio y ADR aplicables.
+4. Calidad y suficiencia de las pruebas.
+5. Posibles afectaciones a Tenant Management.
+6. Cambios innecesarios o fuera del alcance.
+7. Si el tag @product-versions utilizado en E2E cumple las convenciones documentadas.
+
+AB#510000 está fuera de nuestro alcance. La validación de elegibilidad en el servidor pertenece a ese PBI, conforme al comentario de Peter del 20 de noviembre.
+
+Clasifica los hallazgos por severidad y distingue los defectos comprobados de las recomendaciones opcionales.
+
+Sustenta cada hallazgo con archivo, línea y evidencia concreta.
+
+No modifiques archivos, no ejecutes pruebas nuevamente, no generes documentación, no realices commits, push, merge ni refactorizaciones.
+
+No avances a AC05 ni a los criterios posteriores.
+
+Responde en español y detente al finalizar la revisión.
