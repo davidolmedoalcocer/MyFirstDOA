@@ -1,24 +1,40 @@
-La corrección visual anterior no es satisfactoria.
+• Quité max-width="320px" de la columna Source en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue. No lo he comprobado en el
+  navegador, porque Chromium no arranca en el contenedor.
+  
+  Causa
+  
+  Esa era la causa más probable del espacio vacío a la derecha. Las tablas del repo (SettingConfigTabPanel, ProductSecretsTabPanel,
+  ProductBuildsTabPanel) no fijan anchos y dejan que uikit reparta las columnas según su contenido. Al poner un tope solo a Source, rompí
+  ese reparto: Source se quedó en 320 px y el resto de la tabla no se estiró hasta el borde.
+  
+  Cambio
+  
+  - Ancho de Source: ahora no tiene ancho fijado, igual que las demás tablas.
+  - Lo demás sigue como estaba:
+    - Source sigue saltando de línea gracias a su celda (flex-wrap, overflow-wrap: anywhere).
+    - La nota sigue en el footer.
+    - El toolbar solo tiene el buscador y el botón Add.
+    - Los iconos de acciones de las filas propias no cambian.
+  
+  No toqué estilos globales ni lógica.
+  
+  Pruebas
+  
+  - TemplateConfigTabPanel.spec y TemplateSecretTabPanel.spec: 71 pasan.
+  - No ejecuté la suite completa ni los E2E.
+  
+  Qué comprobar
+  
+  - Que las columnas llenen todo el ancho y el encabezado quede alineado con las filas.
+  - Que Source salte de línea con versiones largas.
+  - Que no haya scroll horizontal.
+  
+  Si Source todavía no salta de línea cuando falta ancho, el siguiente paso sería un min-width en porcentaje en las columnas, como hace
+  SettingRevisionView.vue (25%). No lo apliqué porque es una dimensión que no pediste.
+ 
+▸ Credits: turn 1.25 • session 337.30 | Time: 18s
 
-La tabla de Configurations presenta un espacio vacío considerable a la derecha. Las columnas no ocupan todo el ancho disponible y el encabezado queda visualmente incompleto.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 14%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Corrige exclusivamente el layout de TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue.
-
-Requisitos visuales:
-
-- Las columnas deben distribuirse correctamente en todo el ancho disponible.
-- El encabezado y las filas deben quedar alineados.
-- Source debe permitir texto en múltiples líneas sin cortar contenido.
-- No debe existir scroll horizontal innecesario.
-- Mantener el buscador con su ancho normal.
-- Mantener la nota informativa en el footer.
-- Respetar el diseño estándar de las tablas existentes de Dev Portal.
-- Conservar los iconos de acciones en las filas propias.
-
-Revisa especialmente si max-width="320px" está provocando la distribución incorrecta.
-
-No introduzcas dimensiones arbitrarias ni modificaciones globales de CSS. Reutiliza las capacidades existentes de uikit.
-
-No modifiques lógica funcional, no repitas pruebas innecesarias y no realices commit.
-
-Reporta los cambios y las pruebas afectadas.
+›  ask a question or describe a task ↵
