@@ -1,1 +1,1 @@
-Hi Eli, I prefer having the scrum early in the morning because it helps me align with the team and organize my priorities for the rest of the day. However, if the proposed time works better for everyone, I'm willing to adjust to the team's schedule.
+gh pr view 384 --json number,title,state,mergedAt,baseRefName,headRefName
