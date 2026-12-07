@@ -1,111 +1,161 @@
-Autorizamos la implementación del segundo bloque de AB#498940 — Support Product Versions in Template Management.
+• Segundo bloque de AB#498940 (AC05 a AC10)
+  
+  El frontend, el store y las pruebas unitarias y de API están implementados y en verde. Las 5 pruebas E2E de UI están escritas y listas,
+  pero no se ejecutaron.
+  
+  1. Resumen
+  
+  Las Configurations y Secrets de las versiones de un Template se derivan al cargar y no se guardan como TemplateSetting (AB#487065).
+  
+  - Origen de los datos: GetTemplateProducts da el currentProductVersionId de cada producto. Con esos ids se consulta
+  productVersionSettings con productVersionId in ('…','…'), con todas las páginas.
+  - Dónde se muestran: el placement (hasPlacement) las reparte entre las pestañas Configurations y Secrets.
+  - Señal de origen: cada fila tiene una columna Source con un chip, "Product Version" o "Template". Las heredadas muestran además producto
+  versión.
+  - Solo lectura: las filas heredadas no ofrecen ninguna acción. Las filas propias conservan Add y Remove. La nota inherited-settings-note
+  aparece en ambas pestañas.
+  - Shared: un Setting que declaran varias versiones es una sola fila con todas sus versiones de origen.
+  - Estado y errores: hay estado de carga y de error propios. Una respuesta tardía de otro Template se ignora, y solo se muestran filas del
+  Template activo.
+  - Refresco: al cambiar los productos de la plantilla se vuelve a leer. Esto es necesario para AC05 y AC06, porque las pestañas ya están
+  abiertas cuando el usuario elige una versión.
+  
+  2. Archivos modificados
+  
+  Código funcional (sharedUIComponents/src)
+  
+  ┌───────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Archivo                               │ Cambio                                                                                   │
+  ├───────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ models/templateSetting.ts             │ Tipos InheritedTemplateSetting, TemplateSettingRow, TemplateSettingSource y              │
+  │                                       │ isInheritedSetting.                                                                      │
+  ├───────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ services/productVersionSettingService │ Nueva getProductVersionSettingsOfVersions(ids): paginada, sin petición si no hay ids.    │
+  │ .ts                                   │                                                                                          │
+  ├───────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ helpers/templateSettingRows.ts        │ Funciones puras: orígenes, unión por settingId, firma de versiones, textos de la         │
+  │ (nuevo)                               │ columna. Exportado desde helpers/index.ts.                                               │
+  ├───────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ stores/templateSetting.ts             │ Estado y fetchInheritedSettings con guarda de petición y reutilización de la petición en │
+  │                                       │ curso. Vistas por placement y refresco ante cambio de versiones.                         │
+  ├───────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ components/TemplateConfigTabPanel.vue │ Filas heredadas, columna Source, nota, sin acciones en heredadas y guarda en openDrawer. │
+  │ , TemplateSecretTabPanel.vue          │                                                                                          │
+  └───────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Pruebas y soporte
+  
+  ┌─────────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────────────┐
+  │ Archivo                                                                         │ Cambio                                         │
+  ├─────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Specs: panels Config y Secret, store, servicio, helper                          │ Ver sección 6.                                 │
+  ├─────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ devPortalService/test/Startup.Test/ProductVersionSettingsOfVersionsQueryTests.c │ Verifica la consulta OData contra el pipeline  │
+  │ s (nuevo)                                                                       │ real.                                          │
+  ├─────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ e2e/api/tests/TemplateInheritedSettings.test.ts (nuevo)                         │ 6 escenarios de API.                           │
+  ├─────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts (nuevo)                  │ 5 escenarios de UI.                            │
+  ├─────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ e2e/ui/src/pages/TemplateSettingsTab.ts (nuevo),                                │ Page object que reutiliza TenantSettingsTab, y │
+  │ TemplateDashboardPage.wrapper.ts, pages/index.ts, utils/ApiHelpers.ts           │ addSettingToTemplate.                          │
+  └─────────────────────────────────────────────────────────────────────────────────┴────────────────────────────────────────────────┘
+  
+  No hay cambios de backend funcional, Tenant, esquema, CreateFromTenant, CreateFromTemplate ni definiciones globales de Settings.
+  
+  3. Reutilizado
+  
+  getAllPages, expandSetting/expandSettingVersions, hasPlacement, latestSettingVersion, formatSettingResolution, getTemplateProducts, el
+  patrón de chip y nota de Peter (ConfigurationTabPanel), y su TenantSettingsTab para el page object y la lectura de acciones de fila.
+  También ProductTab y los helpers de datos de E2E.
+  
+  4. Evidencia de AC05 a AC10 (implementado y probado; E2E de UI pendiente)
+  
+  ┌────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Criterio   │ Evidencia                                                                                                            │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC05       │ Store: carga y reparto por placement. API e2e en PostgreSQL: las Configurations vuelven con manifestPlacement:       │
+  │            │ Config. Panel: lista las filas heredadas. Store: refresco al agregar un producto.                                    │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC06       │ Lo mismo con Secrets: placement Secret; el panel muestra Vault Key y Vault ID.                                       │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC07, AC08 │ Panel: cada fila lleva source y la nota está presente.                                                               │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC09, AC10 │ Panel: rowActionsRenderer devuelve undefined en filas heredadas y openDrawer('Remove', fila heredada) no abre nada   │
+  │            │ ni llama a removeTemplateSetting. Estructura: las filas heredadas no son TemplateSetting, y el API e2e comprueba     │
+  │            │ TemplateSettings en 0.                                                                                               │
+  └────────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  5. Business Rules
+  
+  ┌─────────────────────────────────────┬────────────────────────────────────────────────────────┐
+  │ Regla                               │ Cobertura                                              │
+  ├─────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ Cargadas automáticamente            │ Sí: al montar las pestañas y al cambiar las versiones. │
+  ├─────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ Solo lectura y sin editar ni quitar │ Sí: sin acciones de fila y guarda en el drawer.        │
+  ├─────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ Distinguibles                       │ Sí: columna Source con chip y origen, más nota.        │
+  └─────────────────────────────────────┴────────────────────────────────────────────────────────┘
+  
+  Cubierto naturalmente de AC13 y AC14, sin darlos por completados: el refresco ante cambio de productos y la unión por pertenencia. No hay
+  prueba de que cambiar una versión o quitar un producto actualice y limpie correctamente las filas, y AC13 y AC14 no se verificaron como
+  criterios.
+  
+  6. Resultados reales
+  
+  ┌──────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────┐
+  │ Verificación                                         │ Resultado                                                                 │
+  ├──────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ Frontend completo (pnpm test)                        │ 88 archivos, 1319 pruebas, todas pasan                                    │
+  ├──────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ Specs de panel Config / Secret / store / servicio /  │ 26 / 29 / 24 / (4 nuevas) / 17 pasan                                      │
+  │ helper                                               │                                                                           │
+  ├──────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ Backend: ProductVersionSettingsOfVersionsQueryTests  │ 3 pasan                                                                   │
+  │ (copia en /tmp)                                      │                                                                           │
+  ├──────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ API e2e TemplateInheritedSettings contra PostgreSQL  │ 6 pasan (2.8 s), sin datos residuales                                     │
+  │ del stack local                                      │                                                                           │
+  ├──────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ pnpm check en e2e/                                   │ 0 errores, 376 pruebas con @pbi- y un área cada una                       │
+  ├──────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ vue-tsc                                              │ Sin errores nuevos en archivos fuente. Quedan avisos previos y el patrón  │
+  │                                                      │ require de los mocks.                                                     │
+  └──────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────┘
+  
+  La suite backend completa no se repitió: solo se añadió una prueba nueva.
+  
+  Cobertura de los escenarios pedidos: recuperación de Configurations y de Secrets, su separación, identificación visual, ausencia de
+  acciones, operaciones de filas propias, Setting compartido, Template sin productos, paginación (101 Settings en API y OData), error de
+  carga, cambio de Template con petición pendiente y no materialización como TemplateSetting.
+  
+  7. E2E de UI preparados, no ejecutados
+  
+  Cinco escenarios para E2E: Run Tests de VS Code (--grep @pbi-498940 o el archivo): carga en pestañas con origen Product Version y
+  separación Config/Secret, filas heredadas solo lectura frente a propias con trash-can, Setting compartido una vez con ambas versiones,
+  Template sin productos, y agregar un producto sin recargar. Al no poder ejecutar Chromium aquí, no tienen evidencia de ejecución: pueden
+  requerir ajustes de locators, en particular expectRowActionIcons(key, ['trash-can']) para filas propias.
+  
+  Tag de área: @product-versions, como en el bloque 1. Sigue abierta la confirmación con Quality (H4).
+  
+  8. Decisiones pendientes y riesgos
+  
+  - Coincidencia entre un Setting propio y uno heredado: no la decidí. Sin una regla, la unión no las cruza. Hoy, si el mismo Setting es
+  propio e heredado, aparecen dos filas, cada una con su chip. La heredada no ofrece acciones y la propia conserva Remove. Es una
+  consecuencia de no tener regla, no una decisión, y ninguna prueba la fija. Necesito tu decisión sobre las alternativas (una fila marcada,
+  dos filas, o impedir el alta del propio). El selector Add sigue excluyendo solo los propios.
+  - Edit (Q2) y CreateFromTenant (Q6) siguen sin tocar.
+  - Riesgo: al cambiar de Template, las pestañas se montan de nuevo y el refresco por producto vuelve a leer, así que hay peticiones extra,
+  aunque correctas.
+  - Riesgo: una pestaña mostraría datos viejos si la petición falla y el usuario no vuelve a abrirla, ya que el error borra las filas.
+  - Pendiente de verificación humana: el comportamiento visual real del chip y de la nota dentro de la tabla uikit.
+  
+  Sin commits, push, Pull Requests ni cambios en el gate (rv-b65e355e0a sigue como estaba). Me detengo aquí.
+ 
+▸ Credits: turn 57.53 • session 207.62 | Time: 10m 9s
 
-La descripción oficial, Business Rules y Acceptance Criteria son la fuente de verdad. Las recomendaciones técnicas están subordinadas al cumplimiento del requerimiento.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◕ 65%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-## Alcance autorizado
-
-AC05. When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
-
-AC06. When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
-
-AC07. Configurations inherited from a Product Version are displayed as read-only.
-
-AC08. Secrets inherited from a Product Version are displayed as read-only.
-
-AC09. Users cannot edit or remove Configurations inherited from a Product Version.
-
-AC10. Users cannot edit or remove Secrets inherited from a Product Version.
-
-Business Rules:
-- Configurations and Secrets defined within a Product Version shall be automatically loaded into the Template.
-- Inherited Configurations and Secrets shall be read-only.
-- Users shall not be able to edit or remove inherited Configurations or Secrets.
-- Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries within the user interface.
-
-## Diseño autorizado
-
-- Derivar los Settings heredados en el frontend utilizando los endpoints existentes.
-- Utilizar currentProductVersionId obtenido mediante GetTemplateProducts.
-- Reutilizar los servicios, helpers, componentes y patrones existentes identificados en tu propuesta.
-- Validar la consulta OData sobre ProductVersionSettings y garantizar la recuperación de todas las páginas.
-- Utilizar los mecanismos existentes para determinar placement y resolver los metadatos de Settings.
-- No almacenar los Settings heredados como TemplateSetting, conforme a AB#487065.
-- Identificar visualmente el origen de los Settings mediante el patrón existente de Peter.
-- Impedir cualquier acción de edición o eliminación sobre las filas heredadas desde Template Management.
-- Preservar el comportamiento existente de los Settings propios.
-- Evitar respuestas obsoletas al cambiar de Template.
-- Evitar duplicar visualmente Settings compartidos entre varias Product Versions, conservando la información de sus orígenes.
-- Mantener el diseño compatible con AC11–AC14.
-
-## Decisión no autorizada
-
-No está autorizada ninguna regla definitiva para resolver coincidencias entre Settings propios del Template y Settings heredados.
-
-No elimines, conviertas ni modifiques automáticamente asociaciones propias.
-
-Si para implementar la unión de Settings necesitas adoptar un comportamiento sobre estas coincidencias, detente únicamente en ese punto, presenta la evidencia y continúa con las partes independientes que sí están autorizadas.
-
-No interpretes esta restricción como autorización para omitir criterios de aceptación.
-
-## Pruebas
-
-Implementa las pruebas unitarias, API y E2E correspondientes conforme a ADR-005 y las convenciones vigentes.
-
-Comprueba los siguientes escenarios:
-
-- Recuperación automática de todas las Configurations heredadas.
-- Recuperación automática de todos los Secrets heredados.
-- Separación correcta entre Configurations y Secrets.
-- Identificación visual de Settings propios y heredados.
-- Ausencia de acciones de edición y eliminación en filas heredadas.
-- Conservación de las operaciones existentes sobre filas propias.
-- Settings compartidos por múltiples Product Versions.
-- Template sin productos asociados.
-- Recuperación paginada de Settings.
-- Manejo de errores de carga.
-- Cambio de Template mientras existe una petición pendiente.
-- Los Settings heredados no se materializan como TemplateSetting.
-
-Utiliza datos de prueba independientes y realiza su limpieza correspondiente.
-
-Ejecuta las pruebas unitarias y verificaciones estáticas afectadas.
-
-Prepara las pruebas E2E para ejecutarlas mediante E2E: Run Tests de VS Code. No intentes ejecutar Chromium directamente dentro del Dev Container ni instalar dependencias.
-
-Respeta los tags de área existentes y utiliza @pbi-498940. No inventes nuevas áreas.
-
-## Restricciones
-
-- No repetir investigaciones ni validaciones del primer bloque sin una razón técnica concreta.
-- No modificar funcionalidades de Tenant Management.
-- No modificar las definiciones globales de Settings.
-- No implementar la funcionalidad Edit de AC11 y AC12 todavía.
-- No ampliar deliberadamente el alcance hacia AC13 y AC14. Si la solución cubre naturalmente parte de estos criterios, reportarlo sin declararlos completados.
-- No modificar CreateFromTenant ni CreateFromTemplate.
-- No implementar AB#510000.
-- No realizar migraciones, cambios de esquema ni refactorizaciones innecesarias.
-- No modificar el ambiente, permisos ni neptune-sdlc-config.
-- No realizar commits, push, merge ni Pull Requests.
-- No modificar el gate ni cerrar el hallazgo pendiente rv-b65e355e0a.
-- No tomar decisiones funcionales o técnicas adicionales sin autorización.
-
-## Entregable
-
-Presenta:
-
-1. Resumen de la implementación.
-2. Archivos modificados y justificación.
-3. Funcionalidades reutilizadas.
-4. Evidencia individual de cumplimiento de AC05–AC10.
-5. Cobertura de las Business Rules correspondientes.
-6. Resultados reales de las pruebas ejecutadas.
-7. Pruebas E2E preparadas y pendientes de ejecución.
-8. Decisiones pendientes y riesgos concretos de incumplimiento.
-
-Distingue claramente lo implementado, lo probado y lo pendiente.
-
-No declares cumplido ningún criterio sin evidencia suficiente.
-
-Responde en español. El código, comentarios y nombres de pruebas deben estar en inglés.
-
-Detente al finalizar el alcance autorizado.
+›  ask a question or describe a task ↵
