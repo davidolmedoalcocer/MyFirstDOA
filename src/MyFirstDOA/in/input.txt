@@ -1,69 +1,24 @@
-• Las cinco correcciones están aplicadas y las verificaciones estáticas y unitarias pasan. No ejecuté E2E, y el hallazgo rv-b65e355e0a
-  sigue abierto en el gate: lo cierra el verificador cuando ustedes corran las pruebas.
-  
-  Cambios
-  
-  ┌──────────┬───────────────┬───────────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Hallazgo │ Archivo       │ Cambio                                                                                                │
-  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ H1       │ e2e/ui/tests/ │ El escenario "does not list a product that has no Released version" crea además                       │
-  │          │ adminUi/Templ │ e2e-tpl-eligible-<suffix> con una versión Released. Busca por el sufijo común, que deja en la lista   │
-  │          │ ateProductVer │ solo esos dos productos. Espera toBeVisible() del elegible y entonces comprueba toBeHidden() del      │
-  │          │ sions.test.ts │ producto sin Released, como en AddProducts.test.ts. Ya no usa toHaveCount(0). Ambos productos se      │
-  │          │               │ crean con createProductWithVersions, que registra su limpieza.                                        │
-  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ H2       │ e2e/api/tests │ Tras el registro del producto de cliente agrega expect(registered.productId).toBe(productId), con un  │
-  │          │ /TemplateProd │ comentario que explica el falso positivo que evita.                                                   │
-  │          │ uctVersions.t │                                                                                                       │
-  │          │ est.ts        │                                                                                                       │
-  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ H3       │ TemplateProdu │ Las tres lecturas de getProductBuildOptions (escenarios Add, Change Versions y versión Deprecated)    │
-  │          │ ctVersions.te │ van dentro de expect(async () => …).toPass({ timeout: 5000 }). No toqué otros escenarios.             │
-  │          │ st.ts (UI)    │                                                                                                       │
-  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ H6       │ sharedUICompo │ El comentario ahora dice que ADR-004 Decision 6 requiere el enforcement en servidor. Dice también que │
-  │          │ nents/src/ser │ AB#510000 es dueño de ese enforcement y de la variante de elegibilidad para Templates, según el       │
-  │          │ vices/product │ comentario de Peter del 20 de noviembre.                                                              │
-  │          │ VersionServic │                                                                                                       │
-  │          │ e.ts          │                                                                                                       │
-  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ H7       │ sharedUICompo │ "…all pages" pasó a "asks the service for the Released versions of every global product, with no      │
-  │          │ nents/.../Tem │ product filter". "does not offer a %s version" pasó a "does not offer a version that is %s", que      │
-  │          │ plateProductT │ elimina el "a In Development".                                                                        │
-  │          │ abPanel.spec. │                                                                                                       │
-  │          │ ts            │                                                                                                       │
-  └──────────┴───────────────┴───────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  No modifiqué código funcional ni el tag @product-versions. No hice commits, push ni merge, ni toqué el ambiente.
-  
-  Resultados
-  
-  ┌──────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────┐
-  │ Verificación                                                 │ Resultado                                                         │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ pnpm check en e2e/ (tsc, ESLint, Prettier, tag check)        │ Pasa: 0 errores, 365 pruebas con @pbi- y un área cada una. Los 83 │
-  │                                                              │ avisos de ESLint son de archivos que no toqué.                    │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ Prettier sobre los dos archivos E2E editados                 │ Sin cambios pendientes                                            │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ Vitest: TemplateProductTabPanel.spec.ts,                     │ 3 archivos, 57 pruebas, todas pasan                               │
-  │ productVersionService.spec.ts y                              │                                                                   │
-  │ templateProductVersions.spec.ts                              │                                                                   │
-  └──────────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────┘
-  
-  Pendiente por parte de ustedes
-  
-  La prueba corregida de H1 tiene que ejecutarse con la tarea E2E: Run Tests de VS Code. Antes se ejecutaba sin control positivo, así que
-  el resultado anterior de 17.9 s no demuestra que ese escenario pudiera fallar.
-  
-  Con H1, la prueba depende de que la búsqueda por sufijo muestre el producto elegible. Si en su ambiente la lista del drawer tardara más
-  de 5 s en cargar, fallaría por timeout y no por un defecto del producto.
-  
-  Me detengo aquí.
- 
-▸ Credits: turn 10.39 • session 126.40 | Time: 1m 30s
+Verifica exclusivamente las correcciones de los hallazgos H1, H2, H3, H6 y H7 de tu revisión anterior de AB#498940.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 50%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+El agente sdlc-dev aplicó las cinco correcciones autorizadas sin modificar el comportamiento funcional.
 
-›  ask a question or describe a task ↵
+Resultados posteriores a las correcciones:
+
+- Vitest: 57 pruebas exitosas.
+- pnpm check: 0 errores.
+- E2E UI mediante Docker: 4 passed (16.9s).
+- E2E API mediante Docker: 9 passed (4.4s).
+
+Las ejecuciones E2E fueron realizadas manualmente por el desarrollador mediante la tarea E2E: Run Tests de VS Code.
+
+Verifica especialmente que H1 tenga un control positivo efectivo y que ya no pueda pasar simplemente porque la lista de productos todavía no cargó.
+
+Comprueba el estado del hallazgo rv-b65e355e0a y sigue el procedimiento oficial del framework SDLC para su verificación y cierre.
+
+No asumas comandos ni procedimientos del gate: consulta las instrucciones existentes.
+
+No repitas la revisión completa, no ejecutes nuevamente las pruebas, no modifiques código funcional ni archivos de pruebas y no realices operaciones de Git.
+
+Determina si el primer bloque cumple AC01–AC04 y sus Business Rules, y si existe algún hallazgo que impida continuar.
+
+Responde en español.
