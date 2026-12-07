@@ -1,40 +1,38 @@
-• Quité max-width="320px" de la columna Source en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue. No lo he comprobado en el
-  navegador, porque Chromium no arranca en el contenedor.
-  
-  Causa
-  
-  Esa era la causa más probable del espacio vacío a la derecha. Las tablas del repo (SettingConfigTabPanel, ProductSecretsTabPanel,
-  ProductBuildsTabPanel) no fijan anchos y dejan que uikit reparta las columnas según su contenido. Al poner un tope solo a Source, rompí
-  ese reparto: Source se quedó en 320 px y el resto de la tabla no se estiró hasta el borde.
-  
-  Cambio
-  
-  - Ancho de Source: ahora no tiene ancho fijado, igual que las demás tablas.
-  - Lo demás sigue como estaba:
-    - Source sigue saltando de línea gracias a su celda (flex-wrap, overflow-wrap: anywhere).
-    - La nota sigue en el footer.
-    - El toolbar solo tiene el buscador y el botón Add.
-    - Los iconos de acciones de las filas propias no cambian.
-  
-  No toqué estilos globales ni lógica.
-  
-  Pruebas
-  
-  - TemplateConfigTabPanel.spec y TemplateSecretTabPanel.spec: 71 pasan.
-  - No ejecuté la suite completa ni los E2E.
-  
-  Qué comprobar
-  
-  - Que las columnas llenen todo el ancho y el encabezado quede alineado con las filas.
-  - Que Source salte de línea con versiones largas.
-  - Que no haya scroll horizontal.
-  
-  Si Source todavía no salta de línea cuando falta ancho, el siguiente paso sería un min-width en porcentaje en las columnas, como hace
-  SettingRevisionView.vue (25%). No lo apliqué porque es una dimensión que no pediste.
- 
-▸ Credits: turn 1.25 • session 337.30 | Time: 18s
+Durante la validación manual de AB#498940 confirmamos que la distribución horizontal de las tablas de Configurations y Secrets mejoró correctamente.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 14%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+Sin embargo, cuando el contenido de la columna Source ocupa dos o más líneas, el espaciado vertical es insuficiente y la fila se ve demasiado apretada.
 
-›  ask a question or describe a task ↵
+Cuando el contenido cabe en una sola línea, el diseño actual se ve correctamente y debe conservarse.
+
+Realiza exclusivamente el ajuste visual necesario en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue.
+
+Requisitos:
+
+- Conservar la altura y el espaciado actuales de las filas de una sola línea.
+- Permitir que las filas con dos o más líneas crezcan naturalmente.
+- Proporcionar suficiente espaciado vertical cuando el contenido ocupa varias líneas.
+- Mantener el contenido centrado verticalmente.
+- No forzar un salto de línea entre el chip Product Version y el texto de origen.
+- Mantener la alineación de encabezados y columnas.
+- Evitar el desbordamiento horizontal.
+- Reutilizar los estilos y tokens existentes de uikit.
+- Mantener consistencia visual entre Configurations y Secrets.
+
+Restricciones:
+
+- No establecer alturas fijas.
+- No modificar los anchos de las columnas.
+- No modificar el toolbar ni el footer.
+- No modificar estilos globales.
+- No modificar componentes de Tenant Management.
+- No modificar lógica de negocio.
+- No introducir refactorizaciones innecesarias.
+- Ejecutar únicamente las pruebas unitarias afectadas.
+- No ejecutar nuevamente la suite completa.
+- No realizar commit, push ni merge.
+
+Reporta brevemente los cambios realizados, los archivos modificados y los resultados de las pruebas.
+
+No declares la corrección visual validada hasta que la comprobemos manualmente en el navegador.
+
+Responde en español. Código y comentarios en inglés.
