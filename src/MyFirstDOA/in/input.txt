@@ -1,24 +1,48 @@
-Durante la validación manual de AB#498940 detectamos un problema visual en Template Management, en las pestañas Configurations y Secrets.
+• Cambié el layout de las pestañas Configurations y Secrets en dos archivos, pero no he visto el resultado en un navegador. Chromium no
+  arranca en el contenedor, así que la causa sale de leer el CSS de uikit y los cambios no están verificados visualmente.
+  
+  Causa
+  
+  1. La nota estaba en el toolbar. El toolbar de infios-table (.table-header-tools) es una sola fila flex sin salto de línea y de altura
+  fija. Su slot main-actions no aporta layout propio (lo dice la guía de uikit). La nota era un segundo elemento de esa fila, junto al
+  contenedor del buscador y del botón Add. Esa fila no podía reducirla ni hacerla saltar de línea, y la altura fija tampoco dejaba que
+  creciera. El resultado era ancho extra y el buscador comprimido.
+  2. La columna Source no se ajustaba. El contenedor del chip, el texto de versiones y el aviso era una fila flex que no podía saltar de
+  línea. La columna no tenía ancho máximo, así que el nombre del producto y la versión se cortaban o ensanchaban la tabla.
+  
+  Cambios
+  
+  Solo toqué sharedUIComponents/src/components/TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue, con el mismo cambio en ambos:
+  - Nota: pasó del slot main-actions al slot footer de la tabla, con la clase compartida .wrap-anywhere (AB#518333) y un padding propio.
+  Ahora usa todo el ancho de la tabla y salta de línea. El texto y el data-testid="inherited-settings-note" no cambian. La nota queda
+  debajo de la paginación en vez de en la barra superior.
+  - Toolbar: solo conserva el buscador y el botón Add.
+  - Columna Source: tiene max-width="320px". La celda ahora salta de línea y su texto usa min-width: 0 y overflow-wrap: anywhere. Esas dos
+  declaraciones van en línea y no con la clase. Supongo que la celda se pinta en el DOM interno de la tabla, donde la clase global no
+  llega. No lo comprobé.
+  
+  No toqué text.css, ni ningún otro componente, ni lógica de negocio. Tampoco los paneles de Tenant, que usan el mismo patrón de nota en el
+  toolbar.
+  
+  Pruebas
+  
+  - TemplateConfigTabPanel.spec, TemplateSecretTabPanel.spec y TemplateInheritedSettingsRefresh.spec: 87 pasan.
+  - vue-tsc: sin errores en los dos .vue. Los errores de require en los specs ya existían.
+  - No ejecuté la suite completa ni los E2E de UI. Los E2E de UI son tuyos, en Docker.
+  
+  Falta tu comprobación visual
+  
+  Comprueba en el navegador los puntos siguientes con ambas pestañas, y con una versión de producto de nombre largo:
+  - Que no haya scroll horizontal de la página.
+  - Que el buscador tenga ancho normal.
+  - Que Source se vea completo en varias líneas.
+  - Que la nota en el pie salte de línea.
+  
+  Si el ancho de 320 px de Source no te convence, es un solo valor por pestaña.
+ 
+▸ Credits: turn 7.09 • session 336.05 | Time: 1m 58s
 
-La nueva columna Source y la nota informativa parecen provocar un desbordamiento horizontal de toda la página. El nombre del producto y su versión quedan cortados y el campo de búsqueda queda demasiado reducido.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 13%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Revisa exclusivamente este problema visual.
-
-Considera reutilizar la clase compartida .wrap-anywhere implementada anteriormente en AB#518333, ubicada en sharedUIComponents/src/styles/text.css, si resulta aplicable.
-
-Identifica la causa real y corrige el layout para que:
-
-- No exista desbordamiento horizontal de la página causado por estos elementos.
-- El contenido de Source sea legible.
-- La nota informativa pueda ajustarse al espacio disponible.
-- El buscador conserve un tamaño adecuado.
-- Configurations y Secrets tengan un comportamiento visual consistente.
-- No se afecten otras pantallas ni componentes compartidos.
-
-Realiza únicamente los cambios visuales necesarios y las pruebas afectadas.
-
-No modifiques lógica de negocio, no repitas investigaciones anteriores y no realices commit, push ni merge.
-
-Reporta la causa, los archivos modificados y los resultados de las pruebas.
-
-Responde en español.
+›  ask a question or describe a task ↵
