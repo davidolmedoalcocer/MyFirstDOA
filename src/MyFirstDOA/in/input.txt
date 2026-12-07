@@ -1,38 +1,31 @@
-Durante la validación manual de AB#498940 confirmamos que la distribución horizontal de las tablas de Configurations y Secrets mejoró correctamente.
+• Ajusté el contenedor de Source en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue. No he verificado el resultado en el navegador,
+  así que la corrección visual no está validada.
+  
+  Cambios
+  
+  En ambos archivos, el contenedor de la celda Source tiene ahora:
+  - alignSelf: 'center': el bloque queda centrado verticalmente en la fila.
+  - gap: var(--infios-spacing-2xs) (8 px) en lugar de 4px 8px: el espacio vertical solo aparece entre líneas ajustadas. Con una sola línea,
+  la altura de la fila no cambia.
+  
+  No añadí alturas fijas ni padding vertical, y no cambié anchos, toolbar, footer ni estilos globales. El chip y el texto de origen siguen
+  en el mismo flujo: solo saltan de línea cuando no cabe el texto.
+  
+  Pruebas
+  
+  - TemplateConfigTabPanel.spec.ts y TemplateSecretTabPanel.spec.ts: 71 pasan.
+  - No ejecuté la suite completa ni los E2E.
+  
+  Para validar a mano
+  
+  - Una fila con una sola línea conserva la altura anterior.
+  - Una fila con dos o más líneas en Source tiene separación entre líneas y el contenido queda centrado.
+  - Los encabezados siguen alineados con sus columnas y no hay scroll horizontal.
+ 
+▸ Credits: turn 1.05 • session 338.35 | Time: 22s
 
-Sin embargo, cuando el contenido de la columna Source ocupa dos o más líneas, el espaciado vertical es insuficiente y la fila se ve demasiado apretada.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-haiku-5.5 · thinking · medium · ◔ 13%                                                           /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-Cuando el contenido cabe en una sola línea, el diseño actual se ve correctamente y debe conservarse.
-
-Realiza exclusivamente el ajuste visual necesario en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue.
-
-Requisitos:
-
-- Conservar la altura y el espaciado actuales de las filas de una sola línea.
-- Permitir que las filas con dos o más líneas crezcan naturalmente.
-- Proporcionar suficiente espaciado vertical cuando el contenido ocupa varias líneas.
-- Mantener el contenido centrado verticalmente.
-- No forzar un salto de línea entre el chip Product Version y el texto de origen.
-- Mantener la alineación de encabezados y columnas.
-- Evitar el desbordamiento horizontal.
-- Reutilizar los estilos y tokens existentes de uikit.
-- Mantener consistencia visual entre Configurations y Secrets.
-
-Restricciones:
-
-- No establecer alturas fijas.
-- No modificar los anchos de las columnas.
-- No modificar el toolbar ni el footer.
-- No modificar estilos globales.
-- No modificar componentes de Tenant Management.
-- No modificar lógica de negocio.
-- No introducir refactorizaciones innecesarias.
-- Ejecutar únicamente las pruebas unitarias afectadas.
-- No ejecutar nuevamente la suite completa.
-- No realizar commit, push ni merge.
-
-Reporta brevemente los cambios realizados, los archivos modificados y los resultados de las pruebas.
-
-No declares la corrección visual validada hasta que la comprobemos manualmente en el navegador.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
