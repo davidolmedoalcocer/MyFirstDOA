@@ -1,78 +1,138 @@
-Autorizamos la implementación de AC11 y AC12 de AB#498940.
+• AC11 y AC12: implementación y evidencia
+  
+  Implementé Edit, el aviso de coincidencia y la exclusión de Settings heredados en los selectores, con las pruebas unitarias y de API
+  pasando. Los 10 E2E de UI están preparados, pero no los ejecuté.
+  
+  1. Implementación realizada
+  
+  - Edit como cambio de asociación (decisiones 1 a 4).
+    - Es un PATCH de settingId sobre TemplateSetting, que conserva el id de la fila y no toca definiciones ni crea revisiones.
+    - Los drawers existentes ganan el modo Edit: precargan el Setting actual, mantienen "Save" deshabilitado hasta elegir otro, y listan
+  solo el placement de su pestaña (Configurations o Secrets). El Setting actual sigue en la lista.
+    - Cada fila propia ofrece lápiz (Edit) y papelera (Remove). Las heredadas no ofrecen nada.
+  
+  - Referencias (decisión 5). TemplateSettingService.Update recalcula con ReferenceStatusService.Recompute el Setting anterior y el nuevo.
+  Es el mismo mecanismo que ya usan Create y Delete.
+  - Selectores sin duplicados (decisión 6). Add y Edit excluyen los Settings propios de la plantilla (salvo el actual en Edit) y los
+  heredados de su mismo placement.
+  - Coincidencias (decisiones 7, 8 y 9). Si un Setting propio coincide con uno heredado, se muestran las dos filas. La propia lleva el
+  aviso "Also required by a Product Version" y conserva sus acciones; la heredada sigue en solo lectura. No se elimina ni convierte nada.
+  No agregué restricciones de servidor para coincidencias.
+  - Protecciones de AC05 a AC10 (decisión 10). Siguen intactas: openDrawer ignora filas heredadas, también para Edit.
+  
+  2. Archivos modificados
+  
+  ┌────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                                │ Justificación                                                           │
+  ├──────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ TemplateSettingService.cs                                            │ Override de Update con recálculo de referencias.          │
+  ├──────────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ templateSettingService.ts, stores/templateSetting.ts                 │ updateTemplateSetting (PATCH) y su acción, con el patrón  │
+  ┌───────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                                   │ Justificación                                                        │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ TemplateSettingService.cs                                 │ Override de Update con recálculo de referencias.                     │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ templateSettingService.ts, stores/templateSetting.ts      │ updateTemplateSetting (PATCH) y su acción, con el patrón de add y    │
+  │                                                           │ remove.                                                              │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ TemplateConfigDrawer.vue, TemplateSecretDrawer.vue        │ Modo Edit, precarga, exclusión y restricción de placement.           │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ TemplateConfigTabPanel.vue, TemplateSecretTabPanel.vue    │ Acción Edit, exclusión de heredados, aviso de coincidencia.          │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ helpers/templateSettingRows.ts                            │ alsoInheritedNoticeOf y el texto del aviso.                          │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ Specs unitarios: ambos drawers, ambos paneles, store,     │ Edit, aviso, exclusión, errores. Se reemplazaron las pruebas que     │
+  │ servicio, helper                                          │ fijaban la ausencia de Edit.                                         │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ TemplateSettingServiceTests.cs                            │ 5 pruebas nuevas del recálculo.                                      │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ e2e/api/tests/TemplateOwnSettings.test.ts (nuevo)         │ 15 escenarios de API.                                                │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts (nuevo)  │ 10 escenarios de UI.                                                 │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ e2e/ui/src/pages/TemplateSettingDrawer.ts (nuevo),        │ Page objects y helpers de datos.                                     │
+  │ TemplateSettingsTab.ts, pages/index.ts,                   │                                                                      │
+  │ utils/ApiHelpers.ts                                       │                                                                      │
+  ├───────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
+  │ e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts    │ Ahora usa ApiHelpers.createReleasedProductRequiring y espera         │
+  │                                                           │ ['pencil','trash-can'] en filas propias. Es mi propio test del       │
+  │                                                           │ bloque 2.                                                            │
+  └───────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────┘
+  
+  No toqué Tenant, CreateFromTenant, CreateFromTemplate, esquema, AB#510000, el ambiente ni el gate.
+  
+  3. Evidencia de AC11 y AC12
+  
+  ┌───────────────────────┬───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Capacidad             │ Evidencia (implementado y probado)                                                                        │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Crear (AC11 y AC12)   │ Los drawers de Add y los paneles ya cubrían crear; sigue pasando. API (PostgreSQL): crear y listar una    │
+  │                       │ asociación de Configuration y de Secret.                                                                  │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Editar                │ Drawers: etiqueta "Edit …", Setting actual precargado, Save deshabilitado sin cambio, payload con id.     │
+  │                       │ Store, servicio y paneles: PATCH, toast, refresco, y error sin perder la asociación. API: el PATCH cambia │
+  │                       │ el Setting, conserva el id de fila y persiste.                                                            │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Quitar                │ API y paneles: Remove sigue funcionando, también cuando hay una fila heredada coincidente.                │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Definiciones intactas │ API: las revisiones de ambos Settings son idénticas antes y después. Servicio: PATCH a                    │
+  │                       │ /templateSettings(...), nunca al catálogo.                                                                │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Duplicado propio      │ API: PATCH a un Setting ya asociado responde 409 y la asociación original queda. UI: los selectores lo    │
+  │                       │ excluyen.                                                                                                 │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Placement             │ Drawers: Configurations lista solo Config y Secrets solo Secret, incluso en Edit.                         │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Heredados             │ Selectores de Add y Edit los excluyen; sin Edit ni Remove en filas heredadas.                             │
+  ├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Referencias           │ Backend y API: se recalculan el anterior y el nuevo (mensajes en el stream). El anterior sigue            │
+  │                       │ referenciado si un producto lo requiere.                                                                  │
+  └───────────────────────┴───────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  4. Resultados reales
+  
+  ┌───────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────┐
+  │ Verificación                                      │ Resultado                                                        │
+  ├───────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ Frontend completo (pnpm test)                     │ 88 archivos, 1359 pruebas pasan                                  │
+  ├───────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ Backend completo (copia en /tmp)                  │ 1907 pasan, 0 fallan, 15 omitidas (las mismas Postgres de antes) │
+  ├───────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ API e2e TemplateOwnSettings contra el stack local │ 15 pasan (2.0 s), sin datos residuales                           │
+  ├───────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ pnpm check de e2e                                 │ 0 errores, 401 pruebas con @pbi- y un área cada una              │
+  ├───────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ vue-tsc                                           │ Sin errores nuevos en archivos fuente                            │
+  └───────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────┘
+  
+  La prueba de referencias por stream pasó contra el stack local, lo que indica que ese stack ya corría el código nuevo. Es una inferencia,
+  no verificación directa.
+  
+  5. E2E de UI pendientes de ejecución
+  
+  Diez escenarios en TemplateOwnSettings.test.ts, cinco por Configuration y por Secret: crear, editar (con persistencia tras recargar),
+  quitar, pickers y coincidencia. Además, TemplateInheritedSettings.test.ts cambió una expectativa. Se ejecutan con E2E: Run Tests de VS
+  Code. Pueden necesitar ajustes de locators o tiempos al no haberse corrido.
+  
+  6. Riesgos, limitaciones y decisiones pendientes
+  
+  - Interpretación de Edit sigue pendiente de confirmación funcional (cierre del PBI).
+  - Sin restricción de servidor por coincidencias o placement. Una llamada directa a la API puede crear o editar una asociación con un
+  Setting heredado, o de otro placement. Es la limitación que debe reportarse para la revisión final. Las pruebas de API no fijan ese
+  comportamiento.
+  - Coincidencias existentes. Las que genera CreateFromTenant no se corrigen aquí.
+  - Etiqueta de área. Estas pruebas usan @settings. Las de AC05 a AC10 usan @product-versions. Sigue abierto el hallazgo H4 sobre la falta
+  de un área de plantillas.
+  - AC13 y AC14 no están completados. El refresco al cambiar productos ya existe por AC05 y AC06, pero no hay pruebas dedicadas de cambiar
+  o quitar una versión.
+  - Lo que no probé: el comportamiento visual real de los drawers, el aviso y los íconos de acción en uikit.
+  
+  Sin commits, push, PR, ni cambios en el gate (rv-b65e355e0a sigue abierto). Me detengo aquí.
+ 
+▸ Credits: turn 74.54 • session 290.08 | Time: 10m 40s
 
-## Criterios de aceptación
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◕ 76%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-- AC11: Users can continue to create, edit, and remove Template-specific Configurations.
-- AC12: Users can continue to create, edit, and remove Template-specific Secrets.
-
-## Decisiones autorizadas
-
-1. Implementar Edit como modificación de la asociación del Template con un Setting del catálogo mediante PATCH, conservando el identificador de TemplateSetting.
-2. No modificar las definiciones globales ni crear revisiones de Settings.
-3. Reutilizar los drawers existentes para Edit, precargando el Setting actual.
-4. Limitar la selección al placement correspondiente a Configurations o Secrets.
-5. Recalcular las referencias del Setting anterior y del nuevo en TemplateSettingService cuando se modifica una asociación. Reutilizar los mecanismos existentes de actualización de referencias.
-6. Excluir los Settings heredados de los selectores Add y Edit para impedir nuevas asociaciones duplicadas desde la UI.
-7. Conservar las asociaciones coincidentes que ya existan, mostrando ambas filas con un aviso visual en la propia. La heredada permanece read-only y la propia conserva sus acciones.
-8. No eliminar ni convertir automáticamente asociaciones existentes.
-9. No agregar nuevas restricciones de escritura en el servidor para coincidencias con Settings heredados en este bloque. Reportar esta limitación para la revisión final.
-10. Mantener todas las protecciones implementadas para AC05–AC10.
-
-La interpretación de Edit queda registrada como una decisión de implementación sustentada en ADR-003 y AB#487065, pendiente de confirmación funcional antes del cierre definitivo del PBI.
-
-## Pruebas
-
-Implementa las pruebas unitarias, API y E2E necesarias para verificar:
-
-- Create, Edit y Remove de Configurations propias.
-- Create, Edit y Remove de Secrets propios.
-- Persistencia de la modificación después de recargar.
-- Precarga del Setting actual en Edit.
-- Confirmación deshabilitada cuando no hay cambios.
-- Exclusión de Settings heredados en los selectores.
-- Protección contra duplicados propios.
-- Restricción de placement.
-- Ausencia de acciones Edit y Remove en filas heredadas.
-- Conservación de asociaciones coincidentes existentes.
-- Actualización correcta de referencias del Setting anterior y del nuevo.
-- Conservación de referencias cuando existen otros consumidores.
-- Manejo de errores sin perder la asociación original.
-- Ausencia de modificaciones a las definiciones globales.
-
-Actualiza las pruebas existentes que establecían la ausencia de Edit.
-
-Ejecuta las pruebas unitarias y API afectadas, además de las verificaciones estáticas correspondientes.
-
-Prepara las pruebas E2E de UI para ejecutarlas mediante E2E: Run Tests de VS Code.
-
-No repitas pruebas o investigaciones anteriores que no estén afectadas por esta implementación.
-
-## Restricciones
-
-- No modificar Tenant Management.
-- No modificar CreateFromTenant ni CreateFromTemplate.
-- No modificar el esquema de base de datos.
-- No implementar AB#510000.
-- No introducir cambios ajenos al alcance autorizado.
-- No modificar el ambiente ni instalar dependencias.
-- No realizar commit, push, merge ni Pull Request.
-- No modificar el gate ni cerrar rv-b65e355e0a.
-- No declarar AC13 y AC14 completados todavía.
-- No tomar decisiones adicionales sin autorización.
-
-## Entregable
-
-Reporta:
-
-1. Implementación realizada.
-2. Archivos modificados y justificación.
-3. Evidencia individual de AC11 y AC12.
-4. Resultados reales de las pruebas ejecutadas.
-5. Pruebas E2E pendientes de ejecución.
-6. Riesgos, limitaciones y decisiones pendientes.
-
-Distingue claramente lo implementado, probado y pendiente.
-
-Responde en español. Código, comentarios y nombres de pruebas en inglés.
-
-Detente al finalizar el alcance autorizado.
+›  ask a question or describe a task ↵
