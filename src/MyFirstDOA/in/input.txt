@@ -1,45 +1,69 @@
-La revisión independiente del primer bloque de AB#498940 realizada por sdlc-reviewer concluyó NEEDS_CHANGES.
+• Las cinco correcciones están aplicadas y las verificaciones estáticas y unitarias pasan. No ejecuté E2E, y el hallazgo rv-b65e355e0a
+  sigue abierto en el gate: lo cierra el verificador cuando ustedes corran las pruebas.
+  
+  Cambios
+  
+  ┌──────────┬───────────────┬───────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Hallazgo │ Archivo       │ Cambio                                                                                                │
+  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H1       │ e2e/ui/tests/ │ El escenario "does not list a product that has no Released version" crea además                       │
+  │          │ adminUi/Templ │ e2e-tpl-eligible-<suffix> con una versión Released. Busca por el sufijo común, que deja en la lista   │
+  │          │ ateProductVer │ solo esos dos productos. Espera toBeVisible() del elegible y entonces comprueba toBeHidden() del      │
+  │          │ sions.test.ts │ producto sin Released, como en AddProducts.test.ts. Ya no usa toHaveCount(0). Ambos productos se      │
+  │          │               │ crean con createProductWithVersions, que registra su limpieza.                                        │
+  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H2       │ e2e/api/tests │ Tras el registro del producto de cliente agrega expect(registered.productId).toBe(productId), con un  │
+  │          │ /TemplateProd │ comentario que explica el falso positivo que evita.                                                   │
+  │          │ uctVersions.t │                                                                                                       │
+  │          │ est.ts        │                                                                                                       │
+  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H3       │ TemplateProdu │ Las tres lecturas de getProductBuildOptions (escenarios Add, Change Versions y versión Deprecated)    │
+  │          │ ctVersions.te │ van dentro de expect(async () => …).toPass({ timeout: 5000 }). No toqué otros escenarios.             │
+  │          │ st.ts (UI)    │                                                                                                       │
+  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H6       │ sharedUICompo │ El comentario ahora dice que ADR-004 Decision 6 requiere el enforcement en servidor. Dice también que │
+  │          │ nents/src/ser │ AB#510000 es dueño de ese enforcement y de la variante de elegibilidad para Templates, según el       │
+  │          │ vices/product │ comentario de Peter del 20 de noviembre.                                                              │
+  │          │ VersionServic │                                                                                                       │
+  │          │ e.ts          │                                                                                                       │
+  ├──────────┼───────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H7       │ sharedUICompo │ "…all pages" pasó a "asks the service for the Released versions of every global product, with no      │
+  │          │ nents/.../Tem │ product filter". "does not offer a %s version" pasó a "does not offer a version that is %s", que      │
+  │          │ plateProductT │ elimina el "a In Development".                                                                        │
+  │          │ abPanel.spec. │                                                                                                       │
+  │          │ ts            │                                                                                                       │
+  └──────────┴───────────────┴───────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  No modifiqué código funcional ni el tag @product-versions. No hice commits, push ni merge, ni toqué el ambiente.
+  
+  Resultados
+  
+  ┌──────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────┐
+  │ Verificación                                                 │ Resultado                                                         │
+  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ pnpm check en e2e/ (tsc, ESLint, Prettier, tag check)        │ Pasa: 0 errores, 365 pruebas con @pbi- y un área cada una. Los 83 │
+  │                                                              │ avisos de ESLint son de archivos que no toqué.                    │
+  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Prettier sobre los dos archivos E2E editados                 │ Sin cambios pendientes                                            │
+  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Vitest: TemplateProductTabPanel.spec.ts,                     │ 3 archivos, 57 pruebas, todas pasan                               │
+  │ productVersionService.spec.ts y                              │                                                                   │
+  │ templateProductVersions.spec.ts                              │                                                                   │
+  └──────────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────┘
+  
+  Pendiente por parte de ustedes
+  
+  La prueba corregida de H1 tiene que ejecutarse con la tarea E2E: Run Tests de VS Code. Antes se ejecutaba sin control positivo, así que
+  el resultado anterior de 17.9 s no demuestra que ese escenario pudiera fallar.
+  
+  Con H1, la prueba depende de que la búsqueda por sufijo muestre el producto elegible. Si en su ambiente la lista del drawer tardara más
+  de 5 s en cargar, fallaría por timeout y no por un defecto del producto.
+  
+  Me detengo aquí.
+ 
+▸ Credits: turn 10.39 • session 126.40 | Time: 1m 30s
 
-No encontró defectos en el código funcional ni incumplimientos de AC01–AC04, pero identificó problemas en la calidad de algunas pruebas.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 50%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-El 7 de diciembre ejecutamos las cuatro pruebas E2E de UI mediante la tarea E2E: Run Tests de VS Code. Las cuatro pasaron en 17.9 segundos.
-
-Se autorizan exclusivamente las siguientes correcciones:
-
-H1. Obligatorio.
-En e2e/ui/tests/adminUi/TemplateProductVersions.test.ts, escenario "does not list a product that has no Released version", agrega un control positivo que garantice que la lista terminó de cargar antes de comprobar la ausencia del producto no elegible.
-
-Reutiliza el patrón existente de Peter en AddProducts.test.ts. Crea un producto elegible con una versión Released, espera a que aparezca y posteriormente verifica la ausencia del producto sin versiones Released. Conserva la limpieza de todos los datos de prueba.
-
-Referencia del hallazgo registrado en el gate: rv-b65e355e0a.
-
-H2.
-En e2e/api/tests/TemplateProductVersions.test.ts, escenario de producto de cliente, agrega la comprobación de que registered.productId corresponde al producto creado para la prueba. Evita que una consulta vacía produzca un falso positivo.
-
-H3.
-Ajusta las lecturas de getProductBuildOptions señaladas por el reviewer conforme a la sección Waiting del README de e2e/ui, reutilizando el patrón existente de toPass. No refactorices otros escenarios.
-
-H6.
-Corrige el comentario de productVersionService.ts que atribuye a ADR-004 Decision 6 la asignación del enforcement de Templates a AB#510000.
-
-La evidencia correcta es:
-- ADR-004 Decision 6 requiere enforcement en servidor.
-- El comentario de Peter del 20 de noviembre en AB#510000 asigna explícitamente a ese PBI el enforcement en servidor y la variante de elegibilidad para Templates.
-
-H7.
-Corrige los nombres imprecisos de las pruebas en TemplateProductTabPanel.spec.ts. El nombre que menciona "all pages" debe reflejar lo que realmente comprueba. Corrige también el error gramatical "a In Development".
-
-Restricciones:
-
-- No modificar código funcional.
-- No modificar el tag @product-versions.
-- No implementar AB#510000.
-- No avanzar a AC05 ni criterios posteriores.
-- No realizar refactorizaciones adicionales.
-- No modificar el ambiente, permisos ni configuración.
-- No realizar commits, push o merge.
-- No cerrar unilateralmente el hallazgo del gate de revisión.
-
-Ejecuta las pruebas unitarias afectadas y las verificaciones estáticas correspondientes.
-
-Las pruebas E2E las ejecutaremos mediante la tarea E2E: Run Tests de VS Code, utilizando el ambiente Docker de pruebas que ya
+›  ask a question or describe a task ↵
