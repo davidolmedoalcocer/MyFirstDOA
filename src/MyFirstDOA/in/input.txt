@@ -1,9 +1,30 @@
-Consulta exclusivamente las reglas y documentación del framework SDLC.
+• Respuesta corta: no es obligatorio hacer commit ni cerrar rv-b65e355e0a antes de implementar AC05 a AC14. Sí es obligatorio cerrarlo
+  antes de que el PR se revise o se considere listo, porque el cierre se hace en la re-revisión.
+  
+  Fundamento en la documentación del framework:
+  
+  - El cierre exige commit. infios-sdlc prxref verify rechazó --fixed con: "rv-b65e355e0a was raised on 7f60a4853f; commit the fix, then
+  mark it fixed". La regla está en el CLI, y su ayuda dice que verify rv-<id> --fixed limpia un hallazgo confirmado "after the fix commit".
+  - El gate no bloquea la implementación. infios-sdlc prxref gate sale con 0 cuando no queda ningún hallazgo rojo sin verificar ni
+  confirmado. Los hallazgos abiertos del revisor generan solo un aviso (WARN). El FAIL se convierte en bloqueo únicamente bajo mode: block.
+  team-config.yaml no define ese bloque, y el FAIL actual se debe también a "no prxref run on this branch yet".
+  - Las instrucciones de la persona sdlc-reviewer ubican el cierre en la re-revisión. Pide ejecutar prxref gate primero y dar un veredicto
+  a cada rv- abierto. Eso ocurre tras las correcciones, en una nueva pasada de revisión.
+  - La revisión de código va en la fase de PR. skill::pull-requests dice: "Code review discussion happens during the PR phase, not after
+  merge."
+  - El framework no fija fases obligatorias. infios-sdlc-delegation, según el steering de Kiro, indica que los comandos llevan sus propios
+  pasos y que no hay tracker de fases que bloquee.
+  
+  Qué no pude verificar: no leí docs/PM_PATH.md ni los archivos de .kiro/quality-gates/, porque la shell quedó bloqueada en este turno. Si
+  esos documentos fijan un orden distinto, prevalece su texto.
+  
+  Recomendación: seguir con AC05 a AC14. Hacer commit de la corrección de H1 cuando convenga, ejecutar verify rv-b65e355e0a --fixed con
+  evidencia (sin <, >, ;, & ni |, que el filtro de seguridad bloquea) y pedir la re-revisión antes de abrir el PR.
+ 
+▸ Credits: turn 3.78 • session 143.33 | Time: 1m 9s
 
-¿Es obligatorio realizar un commit y cerrar el hallazgo rv-b65e355e0a antes de continuar implementando AC05–AC14 del mismo PBI 498940, o podemos cerrar el hallazgo al finalizar la implementación completa, antes de crear el Pull Request?
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-haiku-5.5 · thinking · medium · ◑ 46%                                                      /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-Sustenta tu respuesta con la documentación oficial del framework.
-
-No revises nuevamente el código, no ejecutes pruebas, no modifiques archivos ni el gate y no realices operaciones de Git.
-
-Responde brevemente en español.
+›  ask a question or describe a task ↵
