@@ -1,31 +1,23 @@
-• Ajusté el contenedor de Source en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue. No he verificado el resultado en el navegador,
-  así que la corrección visual no está validada.
-  
-  Cambios
-  
-  En ambos archivos, el contenedor de la celda Source tiene ahora:
-  - alignSelf: 'center': el bloque queda centrado verticalmente en la fila.
-  - gap: var(--infios-spacing-2xs) (8 px) en lugar de 4px 8px: el espacio vertical solo aparece entre líneas ajustadas. Con una sola línea,
-  la altura de la fila no cambia.
-  
-  No añadí alturas fijas ni padding vertical, y no cambié anchos, toolbar, footer ni estilos globales. El chip y el texto de origen siguen
-  en el mismo flujo: solo saltan de línea cuando no cabe el texto.
-  
-  Pruebas
-  
-  - TemplateConfigTabPanel.spec.ts y TemplateSecretTabPanel.spec.ts: 71 pasan.
-  - No ejecuté la suite completa ni los E2E.
-  
-  Para validar a mano
-  
-  - Una fila con una sola línea conserva la altura anterior.
-  - Una fila con dos o más líneas en Source tiene separación entre líneas y el contenido queda centrado.
-  - Los encabezados siguen alineados con sus columnas y no hay scroll horizontal.
- 
-▸ Credits: turn 1.05 • session 338.35 | Time: 22s
+La validación visual demuestra que el ajuste anterior de gap y alignSelf no solucionó el problema.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-haiku-5.5 · thinking · medium · ◔ 13%                                                           /workspaces/dev-portal ·
-(pbi/498940_support-product-versions-in-template-management)
+En Secrets, cuando Source ocupa dos líneas, el chip queda demasiado cerca del borde superior y el texto demasiado cerca del borde inferior de la celda.
 
-›  ask a question or describe a task ↵
+En Configurations, cuando Source ocupa una sola línea, el diseño es correcto.
+
+Identifica cómo uikit calcula la altura y el padding de las celdas y corrige el espaciado vertical del contenido multilínea utilizando los mecanismos existentes de uikit.
+
+El resultado debe tener suficiente espacio arriba y abajo del contenido, no solamente entre el chip y el texto.
+
+Requisitos:
+- Conservar la altura normal de las filas de una sola línea.
+- Permitir que las filas multilínea crezcan naturalmente.
+- Mantener el contenido centrado verticalmente.
+- Aplicar el mismo comportamiento en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue.
+- No modificar anchos, toolbar, footer ni estilos globales.
+- No establecer alturas fijas.
+- No modificar lógica funcional.
+- No repetir el ajuste anterior de gap como solución.
+- Ejecutar únicamente las pruebas afectadas.
+- No realizar commit.
+
+Reporta brevemente la solución y los resultados de las pruebas en español.
