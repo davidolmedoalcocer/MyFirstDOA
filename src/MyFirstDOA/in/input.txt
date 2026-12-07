@@ -1,48 +1,24 @@
-• Cambié el layout de las pestañas Configurations y Secrets en dos archivos, pero no he visto el resultado en un navegador. Chromium no
-  arranca en el contenedor, así que la causa sale de leer el CSS de uikit y los cambios no están verificados visualmente.
-  
-  Causa
-  
-  1. La nota estaba en el toolbar. El toolbar de infios-table (.table-header-tools) es una sola fila flex sin salto de línea y de altura
-  fija. Su slot main-actions no aporta layout propio (lo dice la guía de uikit). La nota era un segundo elemento de esa fila, junto al
-  contenedor del buscador y del botón Add. Esa fila no podía reducirla ni hacerla saltar de línea, y la altura fija tampoco dejaba que
-  creciera. El resultado era ancho extra y el buscador comprimido.
-  2. La columna Source no se ajustaba. El contenedor del chip, el texto de versiones y el aviso era una fila flex que no podía saltar de
-  línea. La columna no tenía ancho máximo, así que el nombre del producto y la versión se cortaban o ensanchaban la tabla.
-  
-  Cambios
-  
-  Solo toqué sharedUIComponents/src/components/TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue, con el mismo cambio en ambos:
-  - Nota: pasó del slot main-actions al slot footer de la tabla, con la clase compartida .wrap-anywhere (AB#518333) y un padding propio.
-  Ahora usa todo el ancho de la tabla y salta de línea. El texto y el data-testid="inherited-settings-note" no cambian. La nota queda
-  debajo de la paginación en vez de en la barra superior.
-  - Toolbar: solo conserva el buscador y el botón Add.
-  - Columna Source: tiene max-width="320px". La celda ahora salta de línea y su texto usa min-width: 0 y overflow-wrap: anywhere. Esas dos
-  declaraciones van en línea y no con la clase. Supongo que la celda se pinta en el DOM interno de la tabla, donde la clase global no
-  llega. No lo comprobé.
-  
-  No toqué text.css, ni ningún otro componente, ni lógica de negocio. Tampoco los paneles de Tenant, que usan el mismo patrón de nota en el
-  toolbar.
-  
-  Pruebas
-  
-  - TemplateConfigTabPanel.spec, TemplateSecretTabPanel.spec y TemplateInheritedSettingsRefresh.spec: 87 pasan.
-  - vue-tsc: sin errores en los dos .vue. Los errores de require en los specs ya existían.
-  - No ejecuté la suite completa ni los E2E de UI. Los E2E de UI son tuyos, en Docker.
-  
-  Falta tu comprobación visual
-  
-  Comprueba en el navegador los puntos siguientes con ambas pestañas, y con una versión de producto de nombre largo:
-  - Que no haya scroll horizontal de la página.
-  - Que el buscador tenga ancho normal.
-  - Que Source se vea completo en varias líneas.
-  - Que la nota en el pie salte de línea.
-  
-  Si el ancho de 320 px de Source no te convence, es un solo valor por pestaña.
- 
-▸ Credits: turn 7.09 • session 336.05 | Time: 1m 58s
+La corrección visual anterior no es satisfactoria.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 13%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+La tabla de Configurations presenta un espacio vacío considerable a la derecha. Las columnas no ocupan todo el ancho disponible y el encabezado queda visualmente incompleto.
 
-›  ask a question or describe a task ↵
+Corrige exclusivamente el layout de TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue.
+
+Requisitos visuales:
+
+- Las columnas deben distribuirse correctamente en todo el ancho disponible.
+- El encabezado y las filas deben quedar alineados.
+- Source debe permitir texto en múltiples líneas sin cortar contenido.
+- No debe existir scroll horizontal innecesario.
+- Mantener el buscador con su ancho normal.
+- Mantener la nota informativa en el footer.
+- Respetar el diseño estándar de las tablas existentes de Dev Portal.
+- Conservar los iconos de acciones en las filas propias.
+
+Revisa especialmente si max-width="320px" está provocando la distribución incorrecta.
+
+No introduzcas dimensiones arbitrarias ni modificaciones globales de CSS. Reutiliza las capacidades existentes de uikit.
+
+No modifiques lógica funcional, no repitas pruebas innecesarias y no realices commit.
+
+Reporta los cambios y las pruebas afectadas.
