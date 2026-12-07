@@ -1,24 +1,89 @@
-Verifica exclusivamente las correcciones de los hallazgos H1, H2, H3, H6 y H7 de tu revisión anterior de AB#498940.
+• Verificación de las correcciones H1, H2, H3, H6 y H7
+  
+  Las cinco correcciones son correctas y el hallazgo rv-b65e355e0a no está cerrado: está en confirmed. El framework no permite marcarlo
+  --fixed hasta que la corrección esté en un commit, y yo no puedo hacer commits. Quedó pendiente un solo paso, que es de ustedes.
+  
+  Solo leí los archivos. No ejecuté pruebas, no modifiqué archivos y no usé Git. Los resultados de las ejecuciones (Vitest 57, pnpm check,
+  E2E UI 4 passed en 16.9 s, E2E API 9 passed) vienen de lo que ustedes me reportaron. Tampoco comprobé con git diff que no haya otros
+  cambios fuera de estos cinco puntos; solo vi que las ediciones revisadas son de pruebas y de un comentario.
+  
+  Resultado por corrección
+  
+  ┌──────────┬───────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Hallazgo │ Estado    │ Evidencia                                                                                                  │
+  ├──────────┼───────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H1       │ Corregido │ TemplateProductVersions.test.ts (UI), líneas 104 a 126.                                                    │
+  ├──────────┼───────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H2       │ Corregido │ api/tests/TemplateProductVersions.test.ts, bloque del producto de cliente:                                 │
+  │          │           │ expect(registered.productId).toBe(productId) justo después del registro y antes de moveVersionTo, con un   │
+  │          │           │ comentario que explica por qué.                                                                            │
+  ├──────────┼───────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H3       │ Corregido │ Las tres lecturas de getProductBuildOptions están dentro de await expect(async () => {…}).toPass({         │
+  │          │           │ timeout: 5000 }) (escenarios Add, Change Versions y Deprecated). No se tocó ningún otro escenario.         │
+  ├──────────┼───────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H6       │ Corregido │ productVersionService.ts, líneas 51 a 55: "ADR-004 Decision 6 requires that enforcement on the server.     │
+  │          │           │ AB#510000 owns it, with the server-side eligibility variant for templates, as Peter's comment of 20        │
+  │          │           │ November on that PBI assigns it." Es exactamente la evidencia indicada.                                    │
+  ├──────────┼───────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ H7       │ Corregido │ TemplateProductTabPanel.spec.ts, líneas 390 a 399: "asks the service for the Released versions of every    │
+  │          │           │ global product, with no product filter" (coincide con toHaveBeenCalledWith() sin argumentos) y "does not   │
+  │          │           │ offer a version that is %s, even if the service sent it".                                                  │
+  └──────────┴───────────┴────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  H1: el control positivo es efectivo
+  
+  - Orden de espera: el test crea un producto elegible con versión Released (e2e-tpl-eligible-<suffix>) y busca por el sufijo compartido.
+  Espera toBeVisible() del elegible (línea 125) y solo después afirma toBeHidden() del producto sin Released (línea 126). toHaveCount(0) ya
+  no está.
+  - Por qué no puede pasar con la lista sin cargar: mientras la lista no cargue, el producto elegible no es visible y la aserción sigue
+  reintentando. Nunca llega a la ausencia.
+  - No hay estado intermedio: el drawer asigna tenantProducts en una sola operación después de que getAllPages leyó todas las páginas. Si
+  el elegible es visible, el otro producto ya habría estado en la misma lista.
+  - La ausencia es significativa: el nombre del producto sin Released contiene el sufijo, y el filtro del drawer busca por productName sin
+  distinguir mayúsculas. Si estuviera ofrecido, saldría en esta búsqueda y toBeHidden() fallaría.
+  - Los selectores no se solapan: getProductByName usa coincidencia por subcadena y ninguno de los dos nombres contiene al otro.
+  - Limpieza: ambos productos se crean con createProductWithVersions, y la plantilla con api.createTemplate, así que se registra su
+  borrado.
+  
+  Estado del gate (rv-b65e355e0a)
+  
+  - Procedimiento que seguí: el que muestra infios-sdlc prxref verify --help: verify … --confirmed|--refuted para un hallazgo en revisión y
+  verify rv-<id> --fixed para cerrar uno confirmado "after the fix commit".
+  - Intento de cerrar: --fixed fue rechazado por el framework: "rv-b65e355e0a was raised on 7f60a4853f; commit the fix, then mark it
+  fixed".
+  - Veredicto registrado: --confirmed, con la evidencia de que era un defecto real y de que la corrección está en el árbol de trabajo
+  pendiente de commit.
+  - Gate actual: FAIL, con 0 hallazgos sin veredicto y 1 confirmado por corregir. El FAIL también incluye "no prxref run on this branch
+  yet", que es independiente de este hallazgo.
+  - Lo que falta: cuando hagan el commit con la corrección, hay que ejecutar este comando (usar texto sin <, >, ;, & ni |, porque la regla
+  de seguridad del shell los bloquea): infios-sdlc prxref verify rv-b65e355e0a --fixed --evidence "…"
+  
+  ¿Cumple el bloque AC01 a AC04?
+  
+  Sí. No cambió el código funcional que revisé antes. Los criterios y las Business Rules siguen cubiertos como indiqué en la revisión
+  anterior.
+  
+  ┌──────────────────────────────────────────────────────────────┬───────────┐
+  │ Requisito                                                    │ Estado    │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ AC01, AC02, AC03, AC04                                       │ Cumplidos │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ Asignación por Product Version y cambio solo a otra Released │ Cumplidos │
+  ├──────────────────────────────────────────────────────────────┼───────────┤
+  │ Versión ya asociada sigue disponible                         │ Cumplida  │
+  └──────────────────────────────────────────────────────────────┴───────────┘
+  
+  Pendientes que no impiden continuar:
+  - H4 sigue abierto: confirmar con Quality el tag @product-versions, ya que no hay un área de plantillas.
+  - H5 sigue abierto: citar en el PR el comentario de Peter.
+  - El enforcement en servidor sigue siendo AB#510000.
+  
+  No hay ningún hallazgo de código que impida continuar. Lo único que bloquea el gate es el cierre formal de rv-b65e355e0a, que depende del
+  commit.
+ 
+▸ Credits: turn 13.14 • session 139.55 | Time: 1m 29s
 
-El agente sdlc-dev aplicó las cinco correcciones autorizadas sin modificar el comportamiento funcional.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-sonnet-5.5 · medium · ◑ 51%    /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Resultados posteriores a las correcciones:
-
-- Vitest: 57 pruebas exitosas.
-- pnpm check: 0 errores.
-- E2E UI mediante Docker: 4 passed (16.9s).
-- E2E API mediante Docker: 9 passed (4.4s).
-
-Las ejecuciones E2E fueron realizadas manualmente por el desarrollador mediante la tarea E2E: Run Tests de VS Code.
-
-Verifica especialmente que H1 tenga un control positivo efectivo y que ya no pueda pasar simplemente porque la lista de productos todavía no cargó.
-
-Comprueba el estado del hallazgo rv-b65e355e0a y sigue el procedimiento oficial del framework SDLC para su verificación y cierre.
-
-No asumas comandos ni procedimientos del gate: consulta las instrucciones existentes.
-
-No repitas la revisión completa, no ejecutes nuevamente las pruebas, no modifiques código funcional ni archivos de pruebas y no realices operaciones de Git.
-
-Determina si el primer bloque cumple AC01–AC04 y sus Business Rules, y si existe algún hallazgo que impida continuar.
-
-Responde en español.
+›  ask a question or describe a task ↵
