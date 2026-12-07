@@ -1,1 +1,57 @@
---project=admin-ui --grep @pbi-498940 --workers=1 "Template(Own|Inherited)Settings.test.ts"
+Las 15 pruebas E2E de TemplateOwnSettings y TemplateInheritedSettings pasaron correctamente mediante Docker: 15 passed (1.1m).
+
+Continuaremos con los últimos dos criterios de aceptación de AB#498940.
+
+AC13: Al cambiar una Product Version, las Configurations y Secrets heredados deben actualizarse conforme a la nueva versión.
+
+AC14: Al eliminar una Product Version del Template, sus Configurations y Secrets asociados deben eliminarse de las áreas correspondientes, conservando aquellos requeridos por otras Product Versions.
+
+Consulta el texto oficial de los criterios y Business Rules que ya tenemos en el contexto.
+
+## Alcance autorizado
+
+Reutiliza la lógica existente de refresco y derivación de Settings implementada para AC05–AC10.
+
+Implementa las pruebas dedicadas de AC13 y AC14. Si identificas comportamiento faltante, realiza únicamente los cambios necesarios para cumplir los requerimientos.
+
+No reimplementes funcionalidades que ya existen.
+
+## Escenarios obligatorios
+
+- Cambiar una Product Version actualiza automáticamente Configurations y Secrets sin recargar la página.
+- Los Settings exclusivos de la versión anterior desaparecen.
+- Los Settings de la nueva versión aparecen.
+- Los Settings compartidos con otras Product Versions permanecen.
+- Eliminar un producto retira únicamente los Settings que ya no son requeridos por otras versiones.
+- Eliminar el último producto deja las áreas sin Settings heredados.
+- Los Settings propios del Template permanecen intactos.
+- Las asociaciones propias coincidentes se conservan conforme a las decisiones autorizadas anteriormente.
+- Los cambios persisten después de recargar.
+- Las filas heredadas mantienen sus protecciones de solo lectura.
+
+Implementa las pruebas unitarias, API y E2E necesarias conforme a las convenciones existentes.
+
+Ejecuta las pruebas unitarias y API afectadas. Prepara las pruebas E2E de UI para ejecutarlas mediante E2E: Run Tests de VS Code.
+
+## Restricciones
+
+- No repetir investigaciones anteriores.
+- No repetir pruebas que no estén afectadas.
+- No modificar Tenant Management.
+- No modificar las definiciones globales de Settings.
+- No modificar CreateFromTenant ni CreateFromTemplate.
+- No introducir refactorizaciones innecesarias.
+- No implementar AB#510000.
+- No tomar decisiones adicionales sin autorización.
+- No realizar commit, push, merge ni PR.
+- No modificar el gate SDLC.
+
+## Entregable
+
+Reporta la evidencia individual de cumplimiento de AC13 y AC14, los cambios estrictamente necesarios, resultados reales de pruebas, pruebas E2E pendientes y cualquier riesgo concreto de incumplimiento.
+
+Distingue qué funcionalidad ya existía y cuál fue necesario implementar.
+
+Responde en español. Código, comentarios y nombres de pruebas en inglés.
+
+Detente al finalizar el alcance autorizado.
