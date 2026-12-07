@@ -1,30 +1,49 @@
-• Respuesta corta: no es obligatorio hacer commit ni cerrar rv-b65e355e0a antes de implementar AC05 a AC14. Sí es obligatorio cerrarlo
-  antes de que el PR se revise o se considere listo, porque el cierre se hace en la re-revisión.
-  
-  Fundamento en la documentación del framework:
-  
-  - El cierre exige commit. infios-sdlc prxref verify rechazó --fixed con: "rv-b65e355e0a was raised on 7f60a4853f; commit the fix, then
-  mark it fixed". La regla está en el CLI, y su ayuda dice que verify rv-<id> --fixed limpia un hallazgo confirmado "after the fix commit".
-  - El gate no bloquea la implementación. infios-sdlc prxref gate sale con 0 cuando no queda ningún hallazgo rojo sin verificar ni
-  confirmado. Los hallazgos abiertos del revisor generan solo un aviso (WARN). El FAIL se convierte en bloqueo únicamente bajo mode: block.
-  team-config.yaml no define ese bloque, y el FAIL actual se debe también a "no prxref run on this branch yet".
-  - Las instrucciones de la persona sdlc-reviewer ubican el cierre en la re-revisión. Pide ejecutar prxref gate primero y dar un veredicto
-  a cada rv- abierto. Eso ocurre tras las correcciones, en una nueva pasada de revisión.
-  - La revisión de código va en la fase de PR. skill::pull-requests dice: "Code review discussion happens during the PR phase, not after
-  merge."
-  - El framework no fija fases obligatorias. infios-sdlc-delegation, según el steering de Kiro, indica que los comandos llevan sus propios
-  pasos y que no hay tracker de fases que bloquee.
-  
-  Qué no pude verificar: no leí docs/PM_PATH.md ni los archivos de .kiro/quality-gates/, porque la shell quedó bloqueada en este turno. Si
-  esos documentos fijan un orden distinto, prevalece su texto.
-  
-  Recomendación: seguir con AC05 a AC14. Hacer commit de la corrección de H1 cuando convenga, ejecutar verify rv-b65e355e0a --fixed con
-  evidencia (sin <, >, ;, & ni |, que el filtro de seguridad bloquea) y pedir la re-revisión antes de abrir el PR.
- 
-▸ Credits: turn 3.78 • session 143.33 | Time: 1m 9s
+Continuaremos con el segundo bloque de AB#498940.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-haiku-5.5 · thinking · medium · ◑ 46%                                                      /workspaces/dev-portal ·
-(pbi/498940_support-product-versions-in-template-management)
+AC01–AC04 están implementados, probados y revisados. Las correcciones de la revisión fueron verificadas. El framework permite continuar sin realizar un commit intermedio. El cierre formal del hallazgo rv-b65e355e0a queda pendiente para la fase de revisión del PR.
 
-›  ask a question or describe a task ↵
+Nuestro siguiente alcance corresponde a:
+
+AC05. When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
+
+AC06. When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
+
+AC07. Configurations inherited from a Product Version are displayed as read-only.
+
+AC08. Secrets inherited from a Product Version are displayed as read-only.
+
+AC09. Users cannot edit or remove Configurations inherited from a Product Version.
+
+AC10. Users cannot edit or remove Secrets inherited from a Product Version.
+
+Business Rules correspondientes:
+- Configurations and Secrets defined within a Product Version shall be automatically loaded into the Template.
+- Product Version Configurations and Secrets shall be displayed as read-only.
+- Users shall not be able to edit or remove inherited Configurations or Secrets.
+- Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries within the user interface.
+
+Recuerda la evidencia oficial de AB#487065:
+- Template Settings store extras only.
+- Product-version requirements are derived, not stored on the template.
+- Resolution metadata lives in the catalog.
+- Templates never duplicate what the product versions already declare.
+
+Reutiliza tu propuesta técnica y las investigaciones anteriores. No vuelvas a investigar todo el repositorio.
+
+Presenta una propuesta concreta para implementar AC05–AC10, indicando:
+
+1. Cómo recuperar los Settings heredados utilizando la arquitectura vigente.
+2. Qué componentes, servicios y archivos requieren cambios.
+3. Qué funcionalidades existentes podemos reutilizar.
+4. Cómo garantizar que los Settings heredados sean distinguibles y no puedan editarse ni eliminarse.
+5. Cómo garantizar que este diseño sea compatible con AC11–AC14, sin implementarlos todavía.
+6. Pruebas necesarias para demostrar el cumplimiento de cada criterio.
+7. Decisiones pendientes que realmente puedan afectar el cumplimiento del requerimiento.
+
+La descripción oficial, Business Rules y Acceptance Criteria tienen prioridad sobre cualquier recomendación técnica.
+
+No omitas criterios, no asumas reglas de negocio y no tomes decisiones sin autorización.
+
+No modifiques archivos, no ejecutes pruebas, no repitas validaciones del primer bloque y no realices operaciones de Git.
+
+Responde en español, de manera concreta y sustentada en los hallazgos anteriores.
