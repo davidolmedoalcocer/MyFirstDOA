@@ -1,123 +1,307 @@
-Completa exclusivamente los puntos pendientes de tu revisión integral de AB#498940.
+• Cierre de pendientes de la revisión AB#498940
+  
+  Con el texto oficial, el cumplimiento funcional es completo para los 14 AC, las 19 Business Rules y la Description. Todo lo que cito del
+  código y de las pruebas viene de mi revisión anterior. No repetí ninguna revisión ni prueba.
+  
+  Cuatro piezas de contexto no las tengo en texto: ADR-003, AB#487065, el comentario de Peter del 20-Nov y la lista de decisiones
+  autorizadas. Las uso tal como tú las describes. Marco abajo dónde pesan.
+  
+  1. Acceptance Criteria
+  
+  Los resultados de pruebas son los que reportaste. Los E2E de UI los ejecutaste tú en Docker.
+  
+  ┌──────┬───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┬────────┐
+  │ AC   │ Evidencia                                                                                                         │ Estado │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼────────┤
+  │ AC01 │ getReleasedProductVersions filtra status eq 'Released' and product/customerId eq null. TemplateProductTabPanel    │ Cumple │
+  │      │ arma el Add solo con esas versiones. UI E2E: el Add ofrece solo 1.0.0 y fija su release Build.                    │        │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┼────────┤
+  │ AC02 │ El mismo filtro excluye InDevelopment. UI E2E con 1.1.0 InDevelopment. Un producto sin versión Released no        │ Cumple │
+  │      │ aparece, con un control positivo en la prueba.                                                                    │        │
+  ┌──────┬───────────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────┐
+  │ AC   │ Evidencia                                                                         │ Estado                                 │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ AC01 │ getReleasedProductVersions filtra status eq 'Released' and product/customerId eq  │ Cumple                                 │
+  │      │ null. TemplateProductTabPanel arma el Add solo con esas versiones. UI E2E: el Add │                                        │
+  │      │ ofrece solo 1.0.0 y fija su release Build.                                        │                                        │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ AC02 │ El mismo filtro excluye InDevelopment. UI E2E con 1.1.0 InDevelopment. Un         │ Cumple                                 │
+  │      │ producto sin versión Released no aparece, con un control positivo en la prueba.   │                                        │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ AC03 │ El filtro excluye Deprecated. UI E2E con 1.2.0 Deprecated.                        │ Cumple                                 │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ AC04 │ Change Versions usa la misma consulta, acotada por productId in (...). UI E2E: se │ Cumple                                 │
+  │      │ ofrecen 2.0.0 y 1.0.0, y la nueva versión persiste tras recargar.                 │                                        │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ AC05 │ fetchInheritedSettings toma currentProductVersionId de GetTemplateProducts y lee  │ Cumple                                 │
+  │      │ productVersionSettings. inheritedConfigSettings filtra por placement Config.      │                                        │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ AC06 │ Igual que AC05, con placement Secret en TemplateSecretTabPanel.                   │ Cumple                                 │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
+  ┌──────┬───────────────────────────────────────────────────────────────────────────────────────────────┬───────────────────────────┐
+  │ AC   │ Evidencia                                                                                     │ Estado                    │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────┼───────────────────────────┤
+  │ AC01 │ getReleasedProductVersions filtra status eq 'Released' and product/customerId eq null.        │ Cumple                    │
+  │      │ TemplateProductTabPanel arma el Add solo con esas versiones. UI E2E: el Add ofrece solo 1.0.0 │                           │
+  │      │ y fija su release Build.                                                                      │                           │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────┼───────────────────────────┤
+  │ AC02 │ El mismo filtro excluye InDevelopment. UI E2E con 1.1.0 InDevelopment. Un producto sin        │ Cumple                    │
+  │      │ versión Released no aparece, con un control positivo en la prueba.                            │                           │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────┼───────────────────────────┤
+  │ AC03 │ El filtro excluye Deprecated. UI E2E con 1.2.0 Deprecated.                                    │ Cumple                    │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────┼───────────────────────────┤
+  │ AC04 │ Change Versions usa la misma consulta, acotada por productId in (...). UI E2E: se ofrecen     │ Cumple                    │
+  │      │ 2.0.0 y 1.0.0, y la nueva versión persiste tras recargar.                                     │                           │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────┼───────────────────────────┤
+  │ AC05 │ fetchInheritedSettings toma currentProductVersionId de GetTemplateProducts y lee              │ Cumple                    │
+  │      │ productVersionSettings. inheritedConfigSettings filtra por placement Config.                  │                           │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────┼───────────────────────────┤
+  │ AC06 │ Igual que AC05, con placement Secret en TemplateSecretTabPanel.                               │ Cumple                    │
+  ├──────┼───────────────────────────────────────────────────────────────────────────────────────────────┼───────────────────────────┤
+  │ AC07 │ Las filas heredadas llevan origin: 'inherited', un chip "Product Version" y una nota en la    │ Cumple                    │
+  │      │ tabla. No tienen acciones.                                                                    │                           │
+  ┌──────┬────────────────────────────────────────────────────────────────────────────────────────────┬──────────────────────────────┐
+  │ AC   │ Evidencia                                                                                  │ Estado                       │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC01 │ getReleasedProductVersions filtra status eq 'Released' and product/customerId eq null.     │ Cumple                       │
+  │      │ TemplateProductTabPanel arma el Add solo con esas versiones. UI E2E: el Add ofrece solo    │                              │
+  │      │ 1.0.0 y fija su release Build.                                                             │                              │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC02 │ El mismo filtro excluye InDevelopment. UI E2E con 1.1.0 InDevelopment. Un producto sin     │ Cumple                       │
+  │      │ versión Released no aparece, con un control positivo en la prueba.                         │                              │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC03 │ El filtro excluye Deprecated. UI E2E con 1.2.0 Deprecated.                                 │ Cumple                       │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC04 │ Change Versions usa la misma consulta, acotada por productId in (...). UI E2E: se ofrecen  │ Cumple                       │
+  │      │ 2.0.0 y 1.0.0, y la nueva versión persiste tras recargar.                                  │                              │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC05 │ fetchInheritedSettings toma currentProductVersionId de GetTemplateProducts y lee           │ Cumple                       │
+  │      │ productVersionSettings. inheritedConfigSettings filtra por placement Config.               │                              │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC06 │ Igual que AC05, con placement Secret en TemplateSecretTabPanel.                            │ Cumple                       │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC07 │ Las filas heredadas llevan origin: 'inherited', un chip "Product Version" y una nota en la │ Cumple                       │
+  │      │ tabla. No tienen acciones.                                                                 │                              │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC08 │ Igual que AC07 en Secrets.                                                                 │ Cumple                       │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC09 │ rowActionsRenderer no devuelve nada para una fila heredada, y openDrawer la rechaza.       │ Cumple                       │
+  │      │ Además su id (inherited:<settingId>) no es una fila TemplateSetting, así que ningún        │                              │
+  │      │ endpoint de la plantilla puede editarla o borrarla.                                        │                              │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC10 │ Igual que AC09 en Secrets.                                                                 │ Cumple                       │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC11 │ Add y Remove ya existían. Edit se añadió (ver punto 4). API E2E 15 y UI 10 pasan.          │ Cumple, con una confirmación │
+  │      │                                                                                            │ funcional                    │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC12 │ Igual que AC11 en Secrets.                                                                 │ Cumple, con una confirmación │
+  │      │                                                                                            │ funcional                    │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC13 │ El watch del store vuelve a pedir los Settings heredados cuando cambia                     │ Cumple                       │
+  │      │ productVersionSignature. Prueba de mutación: sin el refresco fallan 12 de 16 pruebas. API  │                              │
+  │      │ 12 y UI pasan.                                                                             │                              │
+  ├──────┼────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ AC14 │ Los heredados se derivan, así que al quitar un producto o cambiar su versión dejan de      │ Cumple, con una confirmación │
+  │      │ calcularse. Los de otras versiones se mantienen por la unión de buildInheritedSettings.    │ funcional sobre el término   │
+  │      │ Cubierto con quitar uno, quitar el último y quitar el único producto.                      │ "removed" (punto 3)          │
+  └──────┴────────────────────────────────────────────────────────────────────────────────────────────┴──────────────────────────────┘
+  
+  2. Business Rules
+  
+  ┌─────┬────────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────┐
+  │ #   │ Regla                                                          │ Estado                                                    │
+  ├─────┼────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ 1   │ La asignación de productos usa Product Versions.               │ Cumple. El Add y el Change parten de versiones y fijan su │
+  │     │                                                                │ release Build.                                            │
+  ├─────┼────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ 2   │ Solo se pueden elegir versiones Released.                      │ Cumple en la UI. El servidor no lo impone, y eso es       │
+  │     │                                                                │ AB#510000.                                                │
+  ├─────┼────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ 3   │ InDevelopment no es seleccionable.                             │ Cumple, igual que la regla 2.                             │
+  ├─────┼────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ 4   │ Deprecated no es seleccionable.                                │ Cumple, igual que la regla 2.                             │
+  ├─────┼────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ 5   │ Solo se puede cambiar a otra versión Released.                 │ Cumple en la UI. El servidor lo deja a AB#510000.         │
+  ├─────┼────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ 6   │ Las versiones ya asociadas siguen disponibles hasta que el     │ Cumple, con una confirmación funcional (ver abajo).       │
+  ┌─────┬───────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────┐
+  │ #   │ Regla                                                     │ Estado                                                         │
+  ├─────┼───────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────┤
+  │ 1   │ La asignación de productos usa Product Versions.          │ Cumple. El Add y el Change parten de versiones y fijan su      │
+  │     │                                                           │ release Build.                                                 │
+  ├─────┼───────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────┤
+  │ 2   │ Solo se pueden elegir versiones Released.                 │ Cumple en la UI. El servidor no lo impone, y eso es AB#510000. │
+  ├─────┼───────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────┤
+  │ 3   │ InDevelopment no es seleccionable.                        │ Cumple, igual que la regla 2.                                  │
+  ├─────┼───────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────┤
+  │ 4   │ Deprecated no es seleccionable.                           │ Cumple, igual que la regla 2.                                  │
+  ├─────┼───────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────┤
+  │ 5   │ Solo se puede cambiar a otra versión Released.            │ Cumple en la UI. El servidor lo deja a AB#510000.              │
+  ├─────┼───────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────┤
+  │ 6   │ Las versiones ya asociadas siguen disponibles hasta que   │ Cumple, con una confirmación funcional (ver abajo).            │
+  │     │ el usuario las cambie.                                    │                                                                │
+  ├─────┼───────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────┤
+  ┌─────┬───────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────┐
+  │ #   │ Regla                                                 │ Estado                                                             │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 1   │ La asignación de productos usa Product Versions.      │ Cumple. El Add y el Change parten de versiones y fijan su release  │
+  │     │                                                       │ Build.                                                             │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 2   │ Solo se pueden elegir versiones Released.             │ Cumple en la UI. El servidor no lo impone, y eso es AB#510000.     │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 3   │ InDevelopment no es seleccionable.                    │ Cumple, igual que la regla 2.                                      │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 4   │ Deprecated no es seleccionable.                       │ Cumple, igual que la regla 2.                                      │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 5   │ Solo se puede cambiar a otra versión Released.        │ Cumple en la UI. El servidor lo deja a AB#510000.                  │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 6   │ Las versiones ya asociadas siguen disponibles hasta   │ Cumple, con una confirmación funcional (ver abajo).                │
+  │     │ que el usuario las cambie.                            │                                                                    │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 7   │ Las Configurations de la versión se cargan solas.     │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 8   │ Los Secrets de la versión se cargan solos.            │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 9   │ Las Configurations heredadas son de solo lectura.     │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 10  │ Los Secrets heredados son de solo lectura.            │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 11  │ No se editan las Configurations heredadas.            │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 12  │ No se quitan las Configurations heredadas.            │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 13  │ No se editan los Secrets heredados.                   │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 14  │ No se quitan los Secrets heredados.                   │ Cumple.                                                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 15  │ Las Configurations propias admiten crear, editar y    │ Cumple, con la confirmación sobre Edit.                            │
+  │     │ quitar.                                               │                                                                    │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 16  │ Los Secrets propios admiten crear, editar y quitar.   │ Cumple, con la confirmación sobre Edit.                            │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 17  │ Lo heredado se distingue de lo propio.                │ Cumple: columna Source con chip y versiones de origen, y un aviso  │
+  │     │                                                       │ en la fila propia coincidente.                                     │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 18  │ Al quitar una versión, se quitan sus Configurations y │ Cumple, con la confirmación del punto 3.                           │
+  │     │ Secrets.                                              │                                                                    │
+  ├─────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ 19  │ Se mantienen los de otras versiones.                  │ Cumple, por la unión que deduplica por Setting.                    │
+  └─────┴───────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────┘
+  
+  Regla 6. Las frases "siguen disponibles" y "Deprecated no seleccionable" admiten dos lecturas. La implementación sigue siendo la versión
+  actual de la plantilla y muestra "Current Version: 1.0.0 (Deprecated)". Sus Settings siguen heredándose. No es una opción de destino, y
+  la actual Released sí aparece en la lista. Con esta lectura ninguna regla se contradice. Falta saber si el producto esperaba además poder
+  volver a elegirla. Elegir otra vez la misma versión no cambia nada, así que el efecto práctico es nulo. Es una confirmación menor.
+  
+  3. Description
+  
+  ┌───────────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────┐
+  │ Párrafo                                                           │ Estado                                                        │
+  ├───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
+  │ Agregar o actualizar productos eligiendo entre versiones del      │ Cumple.                                                       │
+  │ producto                                                          │                                                               │
+  ├───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
+  │ Solo versiones Released                                           │ Cumple en la UI. El enforcement en servidor es AB#510000.     │
+  ├───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
+  │ Configurations y Secrets de la versión se recuperan y muestran    │ Cumple.                                                       │
+  │ solos, de solo lectura                                            │                                                               │
+  ├───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
+  │ Los propios se siguen gestionando de forma independiente          │ Cumple. Las dos listas son independientes en store y paneles. │
+  ├───────────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
+  │ Las Product Versions son la fuente de verdad                      │ Cumple: lo heredado se deriva y no se copia.                  │
+  └───────────────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────┘
+  
+  Término "removed" en AC14 y regla 18. Hay dos lecturas:
+  - La que implementé es quitar el producto o cambiar su versión en la plantilla.
+  - La otra es que la versión pase a estado Removed en el catálogo.
+  
+  Con la segunda, según la documentación de actions.ts que vi, solo una versión InDevelopment puede pasar a Removed. Una plantilla solo
+  acepta versiones Released, así que ese caso no puede ocurrir en una plantilla. La primera lectura es la única aplicable. Es una
+  confirmación menor.
+  
+  4. Edit como cambio de asociación frente a AC11 y AC12
+  
+  Compatibilidad técnica: sí. Parto de lo que describes:
+  - Según AB#487065, TemplateSetting guarda solo extras. Su único campo editable es settingId.
+  - Según ADR-003, la definición de un Setting es global. Si Edit modificara la definición desde la plantilla, la cambiaría para todas las
+  plantillas y versiones, lo que contradice el ADR.
+  
+  Con ese modelo, el único "edit" que no viola ADR-003 ni AB#487065 es cambiar a qué Setting apunta la fila. Eso es lo que hace Edit: la
+  fila conserva su id y no se tocan las definiciones.
+  
+  Confirmación funcional: pendiente. "Continue to… edit" no dice qué se edita. En la base 7f60a485 la UI no tenía Edit, así que "continuar"
+  no apunta a un comportamiento visible. Hay tres lecturas posibles:
+  - Cambiar la asociación, que es lo implementado.
+  - Editar la definición, que contradice ADR-003.
+  - No hacer nada, porque el "edit" ya no existe con el modelo nuevo. Esa lectura deja la mitad "edit" de AC11 y AC12 sin cumplir.
+  
+  La evidencia que falta es un criterio del PO o de Peter sobre qué significa "edit" de un Setting propio tras AB#487065/487067. No tiene
+  coste técnico: quitar Edit son dos botones y el PATCH del servicio.
+  
+  5. Ausencia de validación de coincidencias y de placement en el servidor
+  
+  No es un incumplimiento concreto de este PBI. Cité todas las reglas y ninguna lo exige:
+  - Coincidencias. Ninguna regla ni AC prohíbe que un Setting propio coincida con uno heredado. Lo más cercano es "gestionados de forma
+  independiente", que va en sentido contrario.
+  - Placement. Ninguna regla habla de placement en el servidor. El selector de Edit limitado al placement de la pestaña es una decisión de
+  UX que no viene de ninguna regla.
+  - Edición y borrado de lo heredado. "Users shall not be able to…" se cumple de forma estructural en el servidor. Las filas heredadas no
+  son TemplateSetting, así que ningún endpoint de plantilla puede editarlas o borrarlas.
+  
+  Escenario más cercano: una llamada directa a la API crea una asociación propia con un Setting que la versión ya declara. Resultado: dos
+  filas, y la propia lleva el aviso. No viola ninguna regla.
+  
+  La exigencia de elegibilidad en el servidor (reglas 2, 3, 4 y 5) sí falta, y la asume AB#510000 según el comentario de Peter que citas.
+  No lo trato como una omisión de este PBI.
+  
+  6. Conservar asociaciones propias coincidentes
+  
+  No contradice ningún requisito oficial.
+  - Borrarlas o convertirlas automáticamente sí chocaría con "gestionados de forma independiente" y con "support remove" por parte del
+  usuario.
+  - La regla 19 habla de mantener lo que usan otras versiones. No dice nada de lo propio.
+  - La regla 17 se cumple con la columna Source y el aviso en la fila propia.
+  
+  Tensión menor, no incumplimiento: AB#487065 describe TemplateSetting como "extras only", y una fila coincidente ya no es un extra. Surge
+  sobre todo cuando un cambio de versión introduce un Setting que la plantilla ya tenía como propio. Mantener ambas filas con aviso es la
+  opción menos destructiva.
+  
+  7. Clasificación
+  
+  Obligatorio: los 14 AC y las 19 reglas, todo cumplido en el alcance de este PBI.
+  
+  Dependencias de otros PBIs:
+  - AB#510000: el enforcement de elegibilidad en el servidor. Mientras no llegue, una llamada directa a la API puede fijar un Build no
+  Released.
+  - PR #384 (AB#498936): la rama parte de la rama de Peter, que sigue abierta. El PR de este PBI debe ir apilado o esperar a su merge.
+  
+  Recomendaciones opcionales (no bloquean):
+  - Validar coincidencias y placement en el servidor, si el producto quiere cerrar el hueco por API.
+  - Evitar el PATCH cuando Edit se guarda sin cambios.
+  - Consolidar la consulta que TemplateProductVersions.test.ts replica a mano.
+  - H4 (tag de área) y H5 (citar el comentario de Peter en el PR).
+  
+  Confirmaciones funcionales pendientes (decisiones de producto, no de código):
+  1. El significado de "edit" en AC11 y AC12.
+  2. La lectura de "siguen disponibles" para una versión Deprecated (regla 6).
+  3. El significado de "removed" en AC14 y la regla 18.
+  
+  8. Veredicto
+  
+  Funcional: CUMPLE. Los 14 AC, las 19 reglas y la Description se satisfacen en el alcance del PBI. No hay incumplimiento concreto ni
+  cambio fuera de alcance. Las tres confirmaciones del punto anterior son decisiones de producto y ninguna exige código. Solo la primera
+  movería código, y solo si el PO elige una lectura distinta.
+  
+  Procedimental (gate SDLC, separado): NEEDS_CHANGES. No cambió:
+  - prxref gate sigue en FAIL por "no prxref run on this branch yet".
+  - rv-b65e355e0a sigue confirmed. No lo cierro porque no existe el commit con la corrección.
+  
+  Para cerrarlo, haz el commit, corre infios-sdlc prxref check --phase pre si external_review está activo, y después infios-sdlc prxref
+  verify rv-b65e355e0a --fixed --evidence "<archivo:línea>".
+ 
+▸ Credits: turn 2.03 • session 328.95 | Time: 1m 5s
 
-Ya realizaste la revisión de código y no identificaste defectos bloqueantes ni cambios fuera del alcance. No repitas esa revisión.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-sonnet-5.5 · medium · ◔ 11%    /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-A continuación te proporciono el requerimiento oficial íntegro, copiado directamente del PBI.
-
-# OFFICIAL REQUIREMENTS — AB#498940
-
-## Description
-
-Update Template Management to support Product Versions managed through Product Lifecycle Management.
-
-When adding or updating Products within a Template, users shall select from available Product Versions associated with the chosen Product. Template Management shall only allow the use of Released Product Versions, ensuring Templates are based on stable and deployable Product definitions.
-
-Configurations and Secrets defined within the selected Product Version shall be automatically retrieved and displayed within the Template. These inherited definitions shall be read-only and cannot be modified or removed from the Template.
-
-Template-specific Configurations and Secrets shall continue to be supported and managed independently of Product Version definitions.
-
-This functionality establishes Product Versions as the source of truth for Product-related deployment definitions while preserving Template-specific customization capabilities.
-
-## Business Rules
-
-### Product Version Selection
-
-Product assignment within a Template shall be performed using Product Versions.
-
-Only Product Versions with status Released shall be available for selection.
-
-Product Versions with status In Development shall not be available for selection.
-
-Product Versions with status Deprecated shall not be available for selection.
-
-Users may change the selected Product Version only to another Released Product Version.
-
-Product Versions already associated with a Template shall continue to be available until changed by the user.
-
-### Configurations and Secrets
-
-Configurations defined within a Product Version shall be automatically loaded into the Template.
-
-Secrets defined within a Product Version shall be automatically loaded into the Template.
-
-Product Version Configurations shall be displayed as read-only.
-
-Product Version Secrets shall be displayed as read-only.
-
-Users shall not be able to edit Product Version Configurations from Template Management.
-
-Users shall not be able to remove Product Version Configurations from Template Management.
-
-Users shall not be able to edit Product Version Secrets from Template Management.
-
-Users shall not be able to remove Product Version Secrets from Template Management.
-
-Template-specific Configurations shall continue to support create, edit, and remove operations.
-
-Template-specific Secrets shall continue to support create, edit, and remove operations.
-
-Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries within the user interface.
-
-When a Product Version is removed, remove the Configurations and Secrets associated with it.
-
-Keep the Configurations and Secrets used by other Product Versions.
-
-## Acceptance criteria
-
-AC01. When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
-
-AC02. Product Versions with status In Development are not displayed as selectable options.
-
-AC03. Product Versions with status Deprecated are not displayed as selectable options.
-
-AC04. When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
-
-AC05. When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
-
-AC06. When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
-
-AC07. Configurations inherited from a Product Version are displayed as read-only.
-
-AC08. Secrets inherited from a Product Version are displayed as read-only.
-
-AC09. Users cannot edit or remove Configurations inherited from a Product Version.
-
-AC10. Users cannot edit or remove Secrets inherited from a Product Version.
-
-AC11. Users can continue to create, edit, and remove Template-specific Configurations.
-
-AC12. Users can continue to create, edit, and remove Template-specific Secrets.
-
-AC13. When a Product Version selection changes, the inherited Configurations and Secrets displayed in the Template are updated to reflect the newly selected Product Version.
-
-AC14. When a Product Version is removed, remove the Configurations and Secrets associated with it, keeping the Configurations and Secrets used by other Product Versions.
-
-# REVIEW INSTRUCTIONS
-
-Utiliza la evidencia de tu revisión anterior y los requerimientos oficiales proporcionados arriba.
-
-Resuelve exclusivamente:
-
-1. Cumplimiento individual de los 14 Acceptance Criteria.
-2. Cumplimiento individual de las 19 Business Rules.
-3. Cumplimiento de la Description.
-4. Determina si Edit como modificación de la asociación es compatible con AC11 y AC12, considerando ADR-003, AB#487065 y la arquitectura vigente. Distingue compatibilidad técnica de confirmación funcional.
-5. Determina si la ausencia de validaciones de coincidencias y placement en servidor constituye un incumplimiento concreto de este PBI. Si existe incumplimiento, cita la regla exacta y explica el escenario.
-6. Determina si conservar asociaciones propias coincidentes contradice algún requerimiento oficial.
-7. Distingue requisitos obligatorios, dependencias de otros PBIs y recomendaciones opcionales.
-8. Emite un veredicto funcional definitivo, separado del estado procedimental del gate SDLC.
-
-Contexto ya establecido:
-
-- AB#510000 es responsable del enforcement de elegibilidad en servidor, según el comentario de Peter del 20 de noviembre.
-- AB#487065 establece que TemplateSetting almacena únicamente extras y que los requisitos heredados se derivan.
-- ADR-003 establece que las definiciones de Settings son globales.
-- rv-b65e355e0a ya fue corregido y verificado. Su cierre formal requiere un commit.
-- H4 y H5 permanecen pendientes.
-- No existen commits de nuestra implementación todavía.
-
-Si necesitas evidencia adicional, identifica exactamente cuál falta. No inventes información.
-
-No repitas la revisión de código ni las pruebas ejecutadas. No modifiques archivos, no realices operaciones de Git y no modifiques el gate.
-
-Responde en español.
+›  ask a question or describe a task ↵
