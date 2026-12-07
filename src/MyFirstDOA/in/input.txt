@@ -1,1 +1,25 @@
---project=admin-ui --grep @pbi-498940 --workers=1 TemplateInheritedSettings.test.ts
+Las cinco pruebas E2E de UI del segundo bloque pasaron mediante Docker: 5 passed (20.8s).
+
+Continuaremos con AC11 y AC12 de AB#498940:
+
+- AC11: Users can continue to create, edit, and remove Template-specific Configurations.
+- AC12: Users can continue to create, edit, and remove Template-specific Secrets.
+
+Reutiliza las investigaciones anteriores sobre AB#487065, AB#487067, ADR-003 y el historial de la funcionalidad Edit.
+
+No repitas esas investigaciones.
+
+Necesito una propuesta concreta que resuelva:
+
+1. Cómo implementar Edit para Settings propios respetando la arquitectura del catálogo global.
+2. Si editar significa cambiar la asociación del Template o modificar la definición global del Setting, sustentado en los requerimientos y documentación existentes.
+3. Cómo resolver las coincidencias entre Settings propios y heredados respetando la regla de AB#487065 de no duplicar lo declarado por Product Versions.
+4. Qué cambios y pruebas son estrictamente necesarios para cumplir AC11 y AC12.
+
+Distingue los requisitos documentados de las decisiones que necesitan autorización.
+
+No omitas Edit ni ningún criterio de aceptación.
+
+No modifiques código, no ejecutes pruebas, no repitas validaciones de los bloques anteriores y no realices operaciones de Git.
+
+Responde en español y de manera concreta.
