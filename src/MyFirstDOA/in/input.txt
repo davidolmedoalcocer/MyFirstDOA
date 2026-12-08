@@ -1,53 +1,9 @@
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git status --short
- M devPortalService/src/Domain.Services/TemplateSettingService.cs
- M devPortalService/src/Dto/TemplateProductDto.cs
- M devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs
- M devPortalService/test/Domain.Services.Test/TemplateSettingServiceTests.cs
- M devPortalService/test/Infrastructure.Repositories.Test/TemplateRepositoryTests.cs
- M e2e/api/data/index.ts
- M e2e/api/tests/ApiClientActions.test.ts
- M e2e/shared/client/actions.ts
- M e2e/shared/client/types.ts
- M e2e/ui/src/pages/ProductTab.wrapper.ts
- M e2e/ui/src/pages/index.ts
- M e2e/ui/src/utils/ApiHelpers.ts
- M sharedUIComponents/src/components/TemplateConfigDrawer.vue
- M sharedUIComponents/src/components/TemplateConfigTabPanel.vue
- M sharedUIComponents/src/components/TemplateProductTabPanel.vue
- M sharedUIComponents/src/components/TemplateSecretDrawer.vue
- M sharedUIComponents/src/components/TemplateSecretTabPanel.vue
- M sharedUIComponents/src/components/__tests__/TemplateConfigDrawer.spec.ts
- M sharedUIComponents/src/components/__tests__/TemplateConfigTabPanel.spec.ts
- M sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
- M sharedUIComponents/src/components/__tests__/TemplateSecretDrawer.spec.ts
- M sharedUIComponents/src/components/__tests__/TemplateSecretTabPanel.spec.ts
- M sharedUIComponents/src/helpers/index.ts
- M sharedUIComponents/src/models/productVersion.ts
- M sharedUIComponents/src/models/templateProduct.ts
- M sharedUIComponents/src/models/templateSetting.ts
- M sharedUIComponents/src/services/__tests__/productVersionService.spec.ts
- M sharedUIComponents/src/services/__tests__/productVersionSettingService.spec.ts
- M sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts
- M sharedUIComponents/src/services/productVersionService.ts
- M sharedUIComponents/src/services/productVersionSettingService.ts
- M sharedUIComponents/src/services/templateSettingService.ts
- M sharedUIComponents/src/stores/__tests__/templateSetting.spec.ts
- M sharedUIComponents/src/stores/templateSetting.ts
-?? devPortalService/test/Startup.Test/ProductVersionSettingsOfVersionsQueryTests.cs
-?? devPortalService/test/Startup.Test/ReleasedProductVersionsQueryTests.cs
-?? e2e/api/data/templates/
-?? e2e/api/tests/TemplateInheritedSettings.test.ts
-?? e2e/api/tests/TemplateOwnSettings.test.ts
-?? e2e/api/tests/TemplateProductVersions.test.ts
-?? e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts
-?? e2e/ui/src/pages/TemplateSettingDrawer.ts
-?? e2e/ui/src/pages/TemplateSettingsTab.ts
-?? e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
-?? e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
-?? e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
-?? sharedUIComponents/src/components/__tests__/TemplateInheritedSettingsRefresh.spec.ts
-?? sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts
-?? sharedUIComponents/src/helpers/__tests__/templateSettingRows.spec.ts
-?? sharedUIComponents/src/helpers/templateProductVersions.ts
-?? sharedUIComponents/src/helpers/templateSettingRows.ts
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
+import {
+  createProductVersion,
+  deprecateProductVersion,
+  getProductVersions,
+  getReleasedProductVersions,
+  releaseProductVersion,
+  removeProductVersion,
+  updateProductVersionArguments,
+} from '../productVersionService'
