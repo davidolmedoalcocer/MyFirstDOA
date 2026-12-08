@@ -1,1 +1,1 @@
---project=admin-ui --grep @pbi-498940 --workers=1 "Template(Own|Inherited)Settings.test.ts"
+gh pr view 384 --json number,title,state,mergedAt,baseRefName,headRefName
