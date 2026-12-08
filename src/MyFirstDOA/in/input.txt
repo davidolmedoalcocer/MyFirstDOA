@@ -1,1 +1,1 @@
-git diff --stat 7f60a485..735dfac2
+[AB#498940] Support Product Versions in Template Management
