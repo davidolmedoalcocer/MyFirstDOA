@@ -1,1 +1,1 @@
-gh pr view 384 --json number,title,state,mergedAt,baseRefName,headRefName
+git diff --stat 7f60a485..735dfac2
