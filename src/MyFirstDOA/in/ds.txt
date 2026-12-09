@@ -1,10 +1,10 @@
 **SWATH:** 5
 
 **What's up:**
-Completed the implementation of PBI 498940, performed manual validation of the acceptance criteria, addressed UI layout issues, and successfully ran all 20 affected E2E tests.
+Merged the latest changes from develop, including Peter's implementation, into my PBI 498940 branch, resolved a merge conflict, and successfully completed regression testing. Submitted PR #393 for review, with all 10 CI checks passing. I also started reviewing PBI 518931.
 
 **Top Priority:**
-Complete the final manual checks, prepare the pull request for PBI 498940, and select the next PBI.
+Continue reviewing the requirements and existing test cases for PBI 518931 and begin implementing the automated API tests.
 
 **Blockers:**
 No blockers at the moment.
