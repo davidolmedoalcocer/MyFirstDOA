@@ -1,1 +1,24 @@
-git switch -c pbi/518931_automate-manual-clusters-api-test-cases-in-playwright origin/develop
+Estamos iniciando el PBI AB#518931 — Automate manual Clusters API test cases in Playwright, en el repositorio /workspaces/dev-portal, rama pbi/518931_automate-manual-clusters-api-test-cases-in-playwright.
+
+Realiza exclusivamente un análisis de solo lectura. No modifiques archivos, no instales dependencias, no cambies de rama y no realices commits.
+
+Objetivo: identificar los estándares y precedentes necesarios para migrar los casos manuales de Clusters y Cluster Groups a Playwright.
+
+1. Localiza y revisa ADR-005, especialmente Decisions 1 y 2 y la decisión relacionada con @tc.
+2. Revisa e2e/api/tests/Starter.test.ts y las secciones relevantes del README de e2e.
+3. Revisa AREA_TAGS en e2e/tags.ts. Identifica si existen etiquetas para Clusters y Cluster Groups.
+4. Investiga los precedentes de AB#518933 (OData API, Eli) y AB#518930 (Settings API, Oscar, PR #391), utilizando las referencias disponibles sin cambiar de rama. Identifica cómo resolvieron los tags @pbi, la identificación de Test Cases de ADO y la organización de describe. Distingue decisiones aprobadas de propuestas pendientes.
+5. Identifica las pruebas API existentes de Clusters y Cluster Groups, así como los clientes, fixtures y helpers reutilizables para POST, GET, DELETE, PUT, PATCH y validaciones HTTP 400. No realices una auditoría general del repositorio.
+6. Identifica los mecanismos existentes para verificar errores de validación y determina si existe infraestructura para comprobar logging desde las pruebas API.
+
+Entrega un reporte conciso en español con:
+- Estándares obligatorios de ADR-005.
+- Precedentes encontrados y su estado verificable.
+- Etiquetas de área existentes o faltantes.
+- Infraestructura reutilizable y cobertura existente.
+- Decisiones pendientes, alternativas y recomendaciones justificadas.
+- Referencias exactas a archivos y líneas que sustenten tus conclusiones.
+
+No asumas que los 17 Test Cases del PBI necesitan automatizarse. Todavía debemos consultar sus estados y pasos originales en Azure DevOps.
+
+No inventes información. Si alguna referencia no está disponible, indícalo explícitamente. No tomes decisiones de implementación ni modifiques código. Responde en español.
