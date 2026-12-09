@@ -1,98 +1,24 @@
-import { expect } from '@playwright/test'
-import type { ApiClient } from '../../shared/client'
-import type { Cleanup } from '../../shared/CleanupFixture'
-import { test } from '../fixtures/ApiRequestFixture'
-import { createClusterGroup, generateClusterPayload } from '../data'
-import { randomSuffix } from '../utils'
+**Automation implementation update**
 
-/** A cluster as the service returns it. `description` is the only optional property. */
-interface ClusterRow {
-  id: string
-  clusterGroupId: string
-  name: string
-  description?: string | null
-  repoPath: string
-}
+All 17 Test Cases were reviewed against the current API implementation.
 
-/**
- * Posts a cluster with every property a test checks, and registers its delete with `cleanup`. Without a
- * `description` the property is left out of the body, as a client that never sets it would.
- * @returns The POST response body and the body that was sent.
- */
-async function postCluster(api: ApiClient, cleanup: Cleanup, clusterGroupId: string, description?: string) {
-  const payload = { ...generateClusterPayload(clusterGroupId), ...(description === undefined ? {} : { description }) }
-  const created = await (await api.entity<ClusterRow>('Clusters').create(payload)).json()
-  cleanup.delete('Clusters', created.id)
-  return { created: created as ClusterRow, payload }
-}
+**Automation decisions:**
+- Use the original related PBI or Bug IDs for `@pbi` tags, following the merged PR #388 and the existing automation patterns.
+- Keep ADO Test Case IDs in the PR traceability matrix rather than in the automated test code.
+- Reuse the existing `@clusters` and `@cluster-groups` area tags.
 
-/** Reads a row the same way whether the service answers a missing description as `null` or leaves it out. */
-function withDescription(row: ClusterRow): ClusterRow {
-  return { ...row, description: row.description ?? null }
-}
+**Exceptions and findings:**
+- TC 423815 is obsolete. Cascade deletion was replaced by deletion restrictions under AB#514636.
+- Eight Test Cases contain 15 logging verification steps that cannot be covered through the current API E2E infrastructure. Their functional API scenarios are covered.
+- Some manual Test Cases contain outdated HTTP status codes, endpoint instructions, and required properties. The automated tests follow the current API contract.
+- For TC 423716, leaving the description blank was interpreted as omitting the optional property.
 
-test.describe('Cluster create and read', { tag: '@clusters' }, () => {
-  test(
-    'a cluster created with a description is stored with all its properties',
-    { tag: '@pbi-416045' },
-    async ({ api, cleanup }) => {
-      const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
+**Validation results:**
+- 27 new automated tests.
+- 1 existing test enhanced.
+- `pnpm check`: passed with zero errors.
+- Full API E2E suite: 289 passed, zero failures.
 
-      const { created, payload } = await postCluster(api, cleanup, clusterGroupId, `e2e description ${randomSuffix()}`)
+**Pending Quality clarification:**
 
-      expect(created).toMatchObject(payload)
-      const stored = await (await api.entity<ClusterRow>('Clusters').get(created.id)).json()
-      expect(stored).toMatchObject({ id: created.id, ...payload })
-    },
-  )
-
-  test(
-    'a cluster created without a description is stored with no description',
-    { tag: '@pbi-416045' },
-    async ({ api, cleanup }) => {
-      const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
-
-      const { created, payload } = await postCluster(api, cleanup, clusterGroupId)
-
-      expect(created).toMatchObject(payload)
-      expect(created.description ?? null).toBeNull()
-      const stored = await (await api.entity<ClusterRow>('Clusters').get(created.id)).json()
-      expect(stored).toMatchObject({ id: created.id, ...payload })
-      expect(stored.description ?? null).toBeNull()
-    },
-  )
-
-  test(
-    'the cluster list has the id, group, name, description and repo path of each cluster',
-    { tag: '@pbi-416045' },
-    async ({ api, cleanup }) => {
-      const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
-      const withDesc = await postCluster(api, cleanup, clusterGroupId, `e2e description ${randomSuffix()}`)
-      const withoutDesc = await postCluster(api, cleanup, clusterGroupId)
-
-      const rows = await api.entity<ClusterRow>('Clusters').values({ $filter: `clusterGroupId eq ${clusterGroupId}` })
-
-      expect(rows).toHaveLength(2)
-      const byId = new Map(rows.map((row) => [row.id, withDescription(row)]))
-      expect(byId.get(withDesc.created.id)).toMatchObject({ id: withDesc.created.id, ...withDesc.payload })
-      expect(byId.get(withoutDesc.created.id)).toMatchObject({
-        id: withoutDesc.created.id,
-        ...withoutDesc.payload,
-        description: null,
-      })
-    },
-  )
-
-  test('a cluster read by key is the one that key names', { tag: '@pbi-416045' }, async ({ api, cleanup }) => {
-    const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
-    const first = await postCluster(api, cleanup, clusterGroupId, `e2e description ${randomSuffix()}`)
-    const second = await postCluster(api, cleanup, clusterGroupId)
-    const clusters = api.entity<ClusterRow>('Clusters')
-
-    const readFirst = await (await clusters.get(first.created.id)).json()
-    const readSecond = await (await clusters.get(second.created.id)).json()
-
-    expect(readFirst).toMatchObject({ id: first.created.id, ...first.payload })
-    expect(withDescription(readSecond)).toMatchObject({ id: second.created.id, ...second.payload, description: null })
-  })
-})
+Can Test Cases with complete functional API coverage but remaining manual logging verification steps be marked as Automated in ADO?
