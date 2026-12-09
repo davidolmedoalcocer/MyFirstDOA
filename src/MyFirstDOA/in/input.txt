@@ -1,1 +1,93 @@
-gh api repos/infios-tools/dev-portal/pulls/393/comments --paginate --jq '.[] | {id, author: .user.login, path, line, body}'
+node ➜ /workspaces/dev-portal (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright) $ gh api repos/infios-tools/dev-portal/pulls/393/comments --paginate --jq '.[] | {id, author: .user.login, path, line, body}'
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios Page size and the next link are already covered by [ODataPageSize.test.ts](https://github.com/infios-tools/dev-portal/blob/7d7b5b8e3776b2075cd8a392008f3185be6d43e7/e2e/api/tests/ODataPageSize.test.ts) and the new Startup tests, so I don't think weneed this one or its twin in [TemplateProductVersions.test.ts](https://github.com/infios-tools/dev-portal/blob/7d7b5b8e3776b2075cd8a392008f3185be6d43e7/e2e/api/tests/TemplateProductVersions.test.ts#L176). Both create 101 rows in parallel batches, which `ODataPageSize` warns can break the next stack start. Can we remove both?",
+  "id": 4861884345,
+  "line": 143,
+  "path": "e2e/api/tests/TemplateInheritedSettings.test.ts"
+}
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios The inheritance logic lives in the UI (`buildInheritedSettings` and the store's watch). These tests only addand remove `TemplateProductBuilds` rows and then re-run a copy of the frontend query ([`inheritedQuery`](https://github.com/infios-tools/dev-portal/blob/7d7b5b8e3776b2075cd8a392008f3185be6d43e7/e2e/api/tests/TemplateInheritedSettings.test.ts#L20)), so none of this PR's code runs and the copy can drift from the real query. AC13 and AC14 are already proven by the UI tests and `TemplateInheritedSettingsRefresh.spec.ts`.\n\nCan we drop this describe and [the change-version test](https://github.com/infios-tools/dev-portal/blob/7d7b5b8e3776b2075cd8a392008f3185be6d43e7/e2e/api/tests/TemplateProductVersions.test.ts#L267), and keep the API suite to what changed on the server?\n- The new `GetTemplateProducts` fields, including after a Deprecate\n- PATCH `TemplateSettings`: 409, 422 and the reference recompute\n- One Postgres check each for the `in (...)` and `product/customerId eq null` filters",
+  "id": 4861884359,
+  "line": 204,
+  "path": "e2e/api/tests/TemplateInheritedSettings.test.ts"
+}
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios Can we move this into [`TemplateDataHelper.ts`](https://github.com/infios-tools/dev-portal/blob/7d7b5b8e3776b2075cd8a392008f3185be6d43e7/e2e/api/data/templates/TemplateDataHelper.ts) as `addSettingToTemplate`, matching the `ApiHelpers` method, anduse it for the raw `TemplateSettings` creates in [TemplateInheritedSettings.test.ts](https://github.com/infios-tools/dev-portal/blob/7d7b5b8e3776b2075cd8a392008f3185be6d43e7/e2e/api/tests/TemplateInheritedSettings.test.ts#L314)? Two more for the same file:\n- `changeBuild`, `removeBuild` and `pinnedBuilds` all repeat the same `TemplateProductBuilds` lookup.\n- The hand-built customer product in [TemplateProductVersions.test.ts](https://github.com/infios-tools/dev-portal/blob/7d7b5b8e3776b2075cd8a392008f3185be6d43e7/e2e/api/tests/TemplateProductVersions.test.ts#L150) could use a `customerId` option on `createProduct`, I think.",
+  "id": 4861884374,
+  "line": 37,
+  "path": "e2e/api/tests/TemplateOwnSettings.test.ts"
+}
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios This overlaps `ApiHelpers.createReleasedProductWithVersions`, which this same PR adds. Can we merge the two into one `ApiHelpers` method that takes a status per version? Same idea for `createConfigurationAndSecret` and `createSettingOf`, which build the same Setting bodies two ways (and `createPair` can go).",
+  "id": 4861884383,
+  "line": 24,
+  "path": "e2e/ui/tests/adminUi/TemplateProductVersions.test.ts"
+}
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios Matching on row text is fragile here. The own row's notice contains \"Product Version\", so `expectRowSource(key, 'Product Version')` can pass on the own row. Can we assert on the Source `infios-chip` in the row instead, per the locator order in the UI README?\n\nTwo related changes:\n- Rather than adding `waitForRowOf`, make `TenantSettingsTab.waitForRow` protected and give it a predicate. Then `expectRowNotice` gets the row and its index from the same read.\n- Update the base class's docs for `addButton` and `rowActionSlots`, which still describe read-only tabs.",
+  "id": 4861884391,
+  "line": 21,
+  "path": "e2e/ui/src/pages/TemplateSettingsTab.ts"
+}
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios I don't see this notice in the AC, and the code comments call the own/inherited overlap undecided. Did it come out of your test case conversation with Mariana? If so, can we get it into the AC (or link those test cases to the PBI, since none are linked yet) so it's traceable? Otherwise I think we should drop it, which also simplifies `TemplateSettingsTab`.",
+  "id": 4861884404,
+  "line": 91,
+  "path": "sharedUIComponents/src/helpers/templateSettingRows.ts"
+}
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios This adds its own `GetTemplateProducts` call, plus the request counter, in-flight dedupe, signature and template-id filter. The store already watches `productStore.templateProducts`, so can we build the sources from that and keep a single \"latestrequest wins\" guard? Also, Peter's tenant tabs get their inherited rows from the server (`getTenantConfigurations`). Was deriving them client-side here a deliberate choice?",
+  "id": 4861884420,
+  "line": 130,
+  "path": "sharedUIComponents/src/stores/templateSetting.ts"
+}
+{
+  "author": "ekramme-infios",
+  "body": "@davidolmedoinfios Mariana is okay with a `@templates` area. Can we add it to `tags.ts` and the README's area list, and use it on the six `Template*` describes (API and UI) instead of `@product-versions` and `@settings`?",
+  "id": 4861884427,
+  "line": 91,
+  "path": "e2e/api/tests/TemplateInheritedSettings.test.ts"
+}
+{
+  "author": "Peter-Brende",
+  "body": "**Server guard (decision for @ekramme-infios):** for tenants, 498936 added `ProductVersionStagingRule.EnsureCanBeStaged` (`9514ab87`). Staging a Deprecated or Removed version returns 422, even though the broader eligibility rules went to AB#510000. `TemplateProductBuildService` doesn't call it, so a direct API call can still pin a Deprecated or Removed Build to a template, and there's no template counterpart to the tenant test \"confirming a version that was deprecated meanwhile shows the server message and stages nothing\".\n\nYou're following the scope split in my 20 November comment on AB#510000, so this isn't a mistake. But the two screens now behave differently on the server. Eli, should templates get the same guard in this PR (one call in `TemplateProductBuildService` Create/Update, or a stricter Released-only check), or do we leave all of it to 510000?",
+  "id": 4861971046,
+  "line": 53,
+  "path": "sharedUIComponents/src/services/productVersionService.ts"
+}
+{
+  "author": "Peter-Brende",
+  "body": "**Where inherited settings are worked out (decision for @ekramme-infios, likely a follow-up):** for tenants, the Configurationsand Secrets tabs read server functions (`Tenants(id)/GetTenantConfigurations` / `GetTenantSecrets`). Here the store loads `GetTemplateProducts`, then `ProductVersionSettings` for those versions. It then merges, deduplicates and splits the rows by placement in TypeScript (`buildInheritedSettings`).\n\nIt works, but the \"a template's settings come from its Product Versions\" rule then lives only in the UI: an API caller can't get a template's effective settings, and the logic is separate from the tenant one. On 384, Eli asked us to move the equivalent Add-drawer logic to the server. I'd suggest `Templates(id)/GetTemplateConfigurations` and `GetTemplateSecrets` to match the tenant ones, probably as a follow-up rather than in this PR. Eli, which do you prefer?",
+  "id": 4861971073,
+  "line": 130,
+  "path": "sharedUIComponents/src/stores/templateSetting.ts"
+}
+{
+  "author": "Peter-Brende",
+  "body": "**What \"edit\" means (decision for Leo):** the AC says template-specific settings \"continue to support create, edit, and remove\", but before this PR there was no edit; the old comment said only Add and Remove were supported, since a setting's values live on its revisions. This adds Edit as \"point this template's row at a different catalog Setting\" (this override, the PATCH and the pencil icon).\n\nThat's a reasonable reading, but it's new behaviour rather than something that continues. I think Leo should confirm that this is what he means by edit, before it ships.",
+  "id": 4861971090,
+  "line": 31,
+  "path": "devPortalService/src/Domain.Services/TemplateSettingService.cs"
+}
+{
+  "author": "Peter-Brende",
+  "body": "**The same setting owned and inherited (decision for Leo):** when one of the template's Product Versions also requires a setting the template already holds, both rows show, the template's with this notice. The code comments say what should happen here is \"not decided yet\".\n\nIt needs a decision from Leo before this merges, so we don't ship a temporary behaviour by accident. Options: keep both rows with the notice (as now), block adding a setting a version already gives (the Add picker already excludes those, but a version added later can create the overlap), or drop the template's own row when a version takes over. David, could you raise it with him?",
+  "id": 4861971101,
+  "line": 101,
+  "path": "sharedUIComponents/src/helpers/templateSettingRows.ts"
+}
+{
+  "author": "Peter-Brende",
+  "body": "**Test product names:** on #384, Eli asked us to move the new UI tests to `TestHelpers.generateProductNames` (from #378), and our product helper now takes that name object (`3727b4d6`). The new template UI tests build names by hand (`e2e-tpl-inh-${suffix}` and similar), and this helper and `createReleasedProductWithVersions` take a plain string.\n\nCould they take the `generateProductNames` object instead, so the template tests follow the same convention? `createProduct` already accepts it, so the change is small.",
+  "id": 4861971111,
+  "line": 648,
+  "path": "e2e/ui/src/utils/ApiHelpers.ts"
+}
+node ➜ /workspaces/dev-portal (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright) $ 
