@@ -1,9 +1,1 @@
-import {
-  createProductVersion,
-  deprecateProductVersion,
-  getProductVersions,
-  getReleasedProductVersions,
-  releaseProductVersion,
-  removeProductVersion,
-  updateProductVersionArguments,
-} from '../productVersionService'
+cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run
