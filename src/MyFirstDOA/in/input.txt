@@ -1,1 +1,1 @@
-git stash push --include-untracked -m "WIP AB#518931 - Pause for PR 393 review"
+git switch pbi/498940_support-product-versions-in-template-management
