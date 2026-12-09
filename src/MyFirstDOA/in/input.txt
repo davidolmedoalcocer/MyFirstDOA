@@ -1,1 +1,24 @@
-Thanks for the detailed feedback, Eli. I'm reviewing your comments and will follow up with my thoughts and proposed changes.
+Estamos atendiendo la revisión del PR #393 correspondiente al PBI AB#498940, Support Product Versions in Template Management.
+
+Trabaja exclusivamente en modo de investigación. Tienes prohibido modificar archivos, ejecutar pruebas, realizar commits o tomar decisiones de implementación.
+
+Estamos revisando únicamente los comentarios de Eli relacionados con helpers duplicados. No investigues todavía los comentarios de Peter ni otros grupos de observaciones.
+
+Investiga:
+1. createProductWithVersions y createReleasedProductWithVersions.
+2. createConfigurationAndSecret, createSettingOf y createPair.
+3. addOwn y addSettingToTemplate, incluyendo TemplateDataHelper.ts.
+4. changeBuild, removeBuild y pinnedBuilds.
+5. La creación manual del producto asociado a un customer y la posibilidad de reutilizar createProduct.
+
+Para cada grupo proporciona:
+- Ruta exacta, número de línea y código actual completo de las funciones involucradas.
+- Qué hace cada función y dónde se utiliza.
+- Qué lógica está duplicada y cuáles son las diferencias relevantes.
+- Qué propone Eli según su comentario, si puedes acceder al PR. Si no puedes acceder, indícalo.
+- Una propuesta conceptual de consolidación, sin implementarla.
+- Qué comportamientos y datos deben conservarse para no afectar las pruebas existentes.
+
+Identifica también si ya existen helpers reutilizables que debimos utilizar originalmente. No inventes información ni amplíes el alcance.
+
+Responde en español. El código y los identificadores deben mantenerse en inglés.
