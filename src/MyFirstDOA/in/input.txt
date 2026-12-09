@@ -1,163 +1,98 @@
-• Revisión final de cobertura – AB#518931
-  
-  Revisé los siete archivos contra los 17 Test Cases del CSV, sin modificar ni ejecutar nada. git diff --stat solo muestra cambios en
-  ClusterDeletes.test.ts (+7/−1). Los otros seis archivos son nuevos y están en e2e/api/tests/. No hay cambios fuera de e2e/.
-  
-  Veredicto
-  
-  No encontré ninguna corrección de código estrictamente necesaria. Hay una sola condicional: el significado de "dejar en blanco"
-  description en los casos de alta (ver sección 1). Los 30 tests pasan según confirmaste.
-  
-  1. ¿Omitir description basta para "dejarla vacía"?
-  
-  ┌──────────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────┐
-  │ Escenario original                                           │ ¿Basta omitirla?                                                   │
-  ├──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ 451280 paso 6 (PATCH "remove the description")               │ Sí. "Remove" es literalmente omitir la propiedad del cuerpo.       │
-  ├──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ 451543 paso 6 y 451544 paso 6 (PUT "remove the description") │ Sí. Quitarla del cuerpo la deja en null, y el test lo verifica.    │
-  ├──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ 423716 paso 10 (POST "leave it blank")                       │ Parcialmente. El TC no distingue omitida, null o "".               │
-  ├──────────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ 423739 paso 4 (Description (string, optional))               │ Cubre que es opcional. El alta sin description está en             │
-  │                                                              │ ClusterGroups.test.ts:57.                                          │
-  └──────────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────┘
-  
-  - El validador trata null y "" igual (AddClusterDtoValidator.cs:11-13). Lo que no hay es un test que fije cómo se persiste "".
-  - Si quien escribió el TC se refería a la cadena vacía, faltan dos tests, uno para Cluster y otro para ClusterGroup. Eso solo puede
-  decidirlo ADO o Quality, no el código.
-  - Mientras no se confirme, el escenario literal (omitir) queda cubierto.
-  
-  2. Verificación por criterio
-  
-  - Estado HTTP. Los status de éxito (201, 200, 204) los exige el cliente por defecto. Los de error van con expectedStatus explícito (422,
-  409, 400, 404).
-  - Datos devueltos. Se comprueba el cuerpo del POST, la fila de la lista y el GET por clave con toMatchObject sobre todas las propiedades.
-  Los errores se comprueban con expectODataError o errorMessage.
-  - Persistencia.
-    - Cada alta, PUT y PATCH se verifica con un GET posterior.
-    - Cada rechazo comprueba con un count que no se creó nada o que la entidad original sigue ahí.
-    - El borrado comprueba la lista antes y después.
-  
-  - Datos y cleanup.
-    - Los nombres son únicos, vienen de los generadores y randomSuffix, y no dependen de datos precargados.
-    - Cada creación directa registra cleanup.delete (Clusters.test.ts:25, ClusterGroups.test.ts:32, ClusterUpdates.test.ts:22,
-  ClusterGroupUpdates.test.ts:23).
-    - El orden de cleanup (clusters antes que grupos) lo gestiona el fixture.
-    - Los rechazos no crean datos que limpiar.
-  
-  - ADR-005.
-    - Un solo describe por archivo y sin anidados.
-    - Un tag de área por describe y @pbi- en cada test.
-    - Los títulos son oraciones de comportamiento sin ID de Test Case ni prefijo API -.
-    - Los archivos se llaman <Area><Comportamiento>.test.ts.
-  
-  - Código innecesario o fuera de alcance.
-    - No encontré ninguno.
-    - Los tests por tipo de entorno (ClusterGroups.test.ts:70-82, 3 tests) no corresponden a un paso literal de ningún TC. Los incluí por
-  la instrucción del bloque 2 de cubrir environmentType, así que los dejo.
-    - El tipo ClusterRow está repetido en tres archivos. No lo tomo como corrección.
-  
-  3. Matriz final de los 17 Test Cases
-  
-  ┌────────┬──────────────────────────────────────────────┬──────────────────────────────────┬──────────────────────────────────────┐
-  │ TC     │ Archivo y pruebas                            │ Cobertura                        │ Excepciones                          │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423716 │ Clusters.test.ts:35 (con descripción), :50   │ 201, cuerpo, persistencia por    │ Logs 7 y 8. "Blank" ambiguo (sección │
-  │        │ (sin descripción), :66 (aparece en la lista) │ GET y por lista.                 │ 1).                                  │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423719 │ Clusters.test.ts:66                          │ 200 y forma completa de cada     │ "All clusters added in the           │
-  │        │                                              │ fila, sobre datos propios.       │ requirements" no se automatiza       │
-  │        │                                              │                                  │ literalmente.                        │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423737 │ ClusterDeletes.test.ts:53-70                 │ 204, GET 404 y ausencia en la    │ Logs 7 y 8.                          │
-  │        │                                              │ lista. Con tenants: :36-51       │                                      │
-  │        │                                              │ (422).                           │                                      │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423739 │ ClusterGroups.test.ts:42, :57, :70-82 (×3),  │ 201, cuerpo, persistencia,       │ Logs 7 y 8. TC desactualizado (Id,   │
-  │        │ :85                                          │ environmentType y listado.       │ environmentType).                    │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423741 │ ClusterGroups.test.ts:85                     │ 200 y forma completa de cada     │ Igual que 423719.                    │
-  │        │                                              │ fila.                            │                                      │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423743 │ ClusterDeletes.test.ts:53-70                 │ 204, GET 404 y ausencia en la    │ Logs 7, 8 y 9. El TC dice 200. El    │
-  │        │                                              │ lista.                           │ paso 9 no existe en el código.       │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423813 │ Clusters.test.ts:86                          │ 200 y datos propios de cada      │ Ninguna funcional.                   │
-  │        │                                              │ clave.                           │                                      │
-  ├────────┼──────────────────────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────┤
-  │ 423814 │ ClusterGroups.test.ts:110                    │ 200 y datos propios de cada      │ Ninguna funcional.                   │
-  │        │                                              │ clave.                           │                                      │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 429701 │ ClusterErrors.test.ts:15 (422), :29 (409), │ Estado, mensaje y efecto lateral de  │ Logs 6, 9 y 11. Título "(400)"      │
-  │        │ :47 (400)                                  │ cada rechazo.                        │ incorrecto.                         │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 429708 │ ClusterGroupErrors.test.ts:14              │ 409, mensaje y una sola entidad.     │ Log 6.                              │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 434207 │ ClusterErrors.test.ts:60                   │ 404, mensaje y la entidad real       │ Log 5. Título "(400)" incorrecto.   │
-  │        │                                            │ intacta.                             │                                     │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 434208 │ ClusterGroupErrors.test.ts:29              │ 404, mensaje y la entidad real       │ Log 5. Título "(400)" incorrecto.   │
-  │        │                                            │ intacta.                             │                                     │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 451280 │ ClusterUpdates.test.ts:27, :38, :53        │ 204 y persistencia. Las propiedades  │ Paso 10 sin resultado esperado (se  │
-  │        │                                            │ no enviadas se conservan.            │ asumió).                            │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 451543 │ ClusterUpdates.test.ts:68, :94             │ 204 y persistencia. Con description  │ Ninguna funcional.                  │
-  │        │                                            │ omitida queda nula.                  │                                     │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 451544 │ ClusterGroupUpdates.test.ts:73, :90        │ 204 y persistencia, con              │ TC desactualizado: no incluye       │
-  │        │                                            │ environmentType.                     │ environmentType.                    │
-  ├────────┼────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
-  │ 451545 │ ClusterGroupUpdates.test.ts:28, :43, :58   │ 204 y persistencia. Se conservan     │ El paso 3 dice "PUT".               │
-  │        │                                            │ environmentType y las demás          │                                     │
-  │        │                                            │ propiedades.                         │                                     │
-  └────────┴────────────────────────────────────────────┴──────────────────────────────────────┴─────────────────────────────────────┘
-  
-  4. Excepciones consolidadas
-  
-  Logging (15 pasos en 8 TC). Corrijo un dato de informes anteriores: dije "11 pasos de 7 TC", y el recuento correcto es el siguiente.
-  
-  ┌────────────────────────┬──────────────────┐
-  │ TC                     │ Pasos de log     │
-  ├────────────────────────┼──────────────────┤
-  │ 423716, 423737, 423739 │ 7 y 8            │
-  ├────────────────────────┼──────────────────┤
-  │ 423743                 │ 7, 8 y 9         │
-  ├────────────────────────┼──────────────────┤
-  │ 429701                 │ 6, 9 y 11        │
-  ├────────────────────────┼──────────────────┤
-  │ 429708, 434207, 434208 │ un paso cada uno │
-  └────────────────────────┴──────────────────┘
-  
-  - El cliente e2e solo llega al servicio por HTTP, sin infraestructura para leer logs.
-  - Los mensajes de servicio y de warning que esperan los TC coinciden con el código.
-  - Los del controlador (Received request to create/delete cluster…) no coinciden. El código emite Received request to … entity of type
-  {EntityType}.
-  - El paso 9 de 423743 (Validation failed for delete cluster group operation) no existe en el código.
-  
-  Documentación obsoleta de los TC.
-  - 423739: lista Id y omite environmentType.
-  - 423743: dice 200 y debería ser 204.
-  - 423815: describe la cascada.
-  - 451544: no incluye environmentType.
-  - 451545 paso 3: dice "PUT".
-  - 423814 paso 4: dice "cluster".
-  - 423813 y 423814: los pasos están desordenados.
-  - 429701, 434207 y 434208: títulos con "(400)".
-  - 423737 y 423743: hablan de "Request Body", pero el id va en la ruta.
-  - Todas las URLs de Swagger.
-  
-  5. Pendientes que no son código
-  
-  Dependen de tu autorización o de otros equipos:
-  - La tabla de trazabilidad en la descripción del PR.
-  - Actualizar Automation status y los TC obsoletos en ADO.
-  - Confirmar con el autor del TC el sentido de "blank" (sección 1).
- 
-▸ Credits: turn 2.33 • session 42.00 | Time: 55s
+import { expect } from '@playwright/test'
+import type { ApiClient } from '../../shared/client'
+import type { Cleanup } from '../../shared/CleanupFixture'
+import { test } from '../fixtures/ApiRequestFixture'
+import { createClusterGroup, generateClusterPayload } from '../data'
+import { randomSuffix } from '../utils'
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 26%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+/** A cluster as the service returns it. `description` is the only optional property. */
+interface ClusterRow {
+  id: string
+  clusterGroupId: string
+  name: string
+  description?: string | null
+  repoPath: string
+}
 
-›  ask a question or describe a task ↵
+/**
+ * Posts a cluster with every property a test checks, and registers its delete with `cleanup`. Without a
+ * `description` the property is left out of the body, as a client that never sets it would.
+ * @returns The POST response body and the body that was sent.
+ */
+async function postCluster(api: ApiClient, cleanup: Cleanup, clusterGroupId: string, description?: string) {
+  const payload = { ...generateClusterPayload(clusterGroupId), ...(description === undefined ? {} : { description }) }
+  const created = await (await api.entity<ClusterRow>('Clusters').create(payload)).json()
+  cleanup.delete('Clusters', created.id)
+  return { created: created as ClusterRow, payload }
+}
+
+/** Reads a row the same way whether the service answers a missing description as `null` or leaves it out. */
+function withDescription(row: ClusterRow): ClusterRow {
+  return { ...row, description: row.description ?? null }
+}
+
+test.describe('Cluster create and read', { tag: '@clusters' }, () => {
+  test(
+    'a cluster created with a description is stored with all its properties',
+    { tag: '@pbi-416045' },
+    async ({ api, cleanup }) => {
+      const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
+
+      const { created, payload } = await postCluster(api, cleanup, clusterGroupId, `e2e description ${randomSuffix()}`)
+
+      expect(created).toMatchObject(payload)
+      const stored = await (await api.entity<ClusterRow>('Clusters').get(created.id)).json()
+      expect(stored).toMatchObject({ id: created.id, ...payload })
+    },
+  )
+
+  test(
+    'a cluster created without a description is stored with no description',
+    { tag: '@pbi-416045' },
+    async ({ api, cleanup }) => {
+      const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
+
+      const { created, payload } = await postCluster(api, cleanup, clusterGroupId)
+
+      expect(created).toMatchObject(payload)
+      expect(created.description ?? null).toBeNull()
+      const stored = await (await api.entity<ClusterRow>('Clusters').get(created.id)).json()
+      expect(stored).toMatchObject({ id: created.id, ...payload })
+      expect(stored.description ?? null).toBeNull()
+    },
+  )
+
+  test(
+    'the cluster list has the id, group, name, description and repo path of each cluster',
+    { tag: '@pbi-416045' },
+    async ({ api, cleanup }) => {
+      const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
+      const withDesc = await postCluster(api, cleanup, clusterGroupId, `e2e description ${randomSuffix()}`)
+      const withoutDesc = await postCluster(api, cleanup, clusterGroupId)
+
+      const rows = await api.entity<ClusterRow>('Clusters').values({ $filter: `clusterGroupId eq ${clusterGroupId}` })
+
+      expect(rows).toHaveLength(2)
+      const byId = new Map(rows.map((row) => [row.id, withDescription(row)]))
+      expect(byId.get(withDesc.created.id)).toMatchObject({ id: withDesc.created.id, ...withDesc.payload })
+      expect(byId.get(withoutDesc.created.id)).toMatchObject({
+        id: withoutDesc.created.id,
+        ...withoutDesc.payload,
+        description: null,
+      })
+    },
+  )
+
+  test('a cluster read by key is the one that key names', { tag: '@pbi-416045' }, async ({ api, cleanup }) => {
+    const { id: clusterGroupId } = await createClusterGroup(api, cleanup)
+    const first = await postCluster(api, cleanup, clusterGroupId, `e2e description ${randomSuffix()}`)
+    const second = await postCluster(api, cleanup, clusterGroupId)
+    const clusters = api.entity<ClusterRow>('Clusters')
+
+    const readFirst = await (await clusters.get(first.created.id)).json()
+    const readSecond = await (await clusters.get(second.created.id)).json()
+
+    expect(readFirst).toMatchObject({ id: first.created.id, ...first.payload })
+    expect(withDescription(readSecond)).toMatchObject({ id: second.created.id, ...second.payload, description: null })
+  })
+})
