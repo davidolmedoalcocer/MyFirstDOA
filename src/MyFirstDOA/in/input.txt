@@ -1,1 +1,89 @@
-ls -lh /tmp/518931/ && git -C /workspaces/dev-portal status --short --branch
+Continuamos con el PBI AB#518931 — Automate manual Clusters API test cases in Playwright.
+
+Ya terminamos la extracción de información de Azure DevOps. Los 17 Test Cases tienen Automation Status = Not Automated.
+
+Archivos disponibles:
+- /tmp/518931/data.csv
+- /tmp/518931/518931-test-case-relations.csv
+
+El primer CSV contiene los pasos originales y resultados esperados en formato XML/HTML. El segundo contiene los Work Items relacionados, pero su exportación no conserva las relaciones individuales.
+
+La matriz de relaciones verificada manualmente en Azure DevOps es:
+
+423716: PBI 416045, 416158, 430106
+423719: PBI 416045, 430106
+423737: PBI 416045, 416158
+423739: PBI 416045, 416158
+423741: PBI 416045
+423743: PBI 416045, 416158
+423813: PBI 416045, 430106
+423814: PBI 416045
+423815: PBI 416045
+429701: PBI 416158, 430106; Bug 433818
+429708: PBI 416158; Bug 433818
+434207: Bug 433818
+434208: Bug 433818
+451280: PBI 434764
+451543: PBI 434764
+451544: PBI 434764
+451545: PBI 434764
+
+El título del Bug 433818 contiene la referencia [PBI 422646], pero esa relación todavía no está verificada.
+
+El PBI 416045 originalmente permitía la eliminación en cascada de Clusters al eliminar un ClusterGroup. Eli confirmó ese comportamiento en un comentario histórico. Debemos contrastarlo con el comportamiento actual y el PBI 514636.
+
+Realiza exclusivamente un análisis de solo lectura.
+
+No repitas la investigación general de ADR-005, Starter, tags ni precedentes que ya realizaste. Reutiliza tus hallazgos anteriores.
+
+Objetivos:
+
+1. Lee y analiza todos los pasos y resultados esperados de los 17 Test Cases del CSV. No te limites a sus títulos.
+
+2. Compara cada caso con el comportamiento actual de los endpoints, sus validaciones, reglas de negocio y pruebas existentes.
+
+3. Identifica qué pasos ya tienen cobertura automatizada, cuáles requieren nuevas pruebas, cuáles están obsoletos y cuáles no son verificables mediante la API.
+
+4. Examina especialmente:
+- Diferencias entre los códigos HTTP documentados y actuales.
+- Eliminación en cascada versus restricciones actuales de eliminación.
+- Validaciones de logs internos, incluyendo las presentes en casos cuyos títulos no mencionan logging.
+- Inconsistencias entre PUT y PATCH.
+- Creación y actualización con propiedades opcionales.
+- Persistencia y limpieza de datos.
+
+5. Propón los tags @pbi correspondientes siguiendo el precedente aprobado del PR #388. Identifica por separado cualquier caso cuya referencia necesite confirmación.
+
+6. Propón cómo mantener la trazabilidad de los ADO Test Case IDs siguiendo ADR-005 y el precedente aprobado.
+
+7. Identifica los archivos, fixtures, builders y helpers que deberían reutilizarse. Justifica cualquier infraestructura adicional estrictamente necesaria.
+
+Entrega:
+
+A. Una matriz de los 17 Test Cases que incluya:
+- ID.
+- Comportamiento.
+- Escenarios originales.
+- Resultado esperado original.
+- Comportamiento actual sustentado por código.
+- Cobertura existente.
+- Pasos no automatizables mediante API.
+- Discrepancias u obsolescencia.
+- Tag @pbi propuesto.
+- Acción recomendada.
+
+B. Un plan de implementación por bloques funcionales, indicando archivos existentes que podrían reutilizarse y archivos nuevos necesarios.
+
+C. Decisiones pendientes que realmente requieran autorización.
+
+D. Propuesta de validación para cumplir todos los criterios de aceptación del PBI.
+
+Incluye referencias concretas a archivos y líneas como evidencia. Distingue los comportamientos comprobados mediante código de aquellos que requieren ejecución para confirmarse.
+
+No descartes un Test Case completo únicamente porque uno de sus pasos requiere verificar logs. Evalúa si su comportamiento funcional puede automatizarse y documenta la limitación.
+
+No modifiques archivos, no ejecutes pruebas, no cambies configuraciones, no instales dependencias y no realices operaciones de escritura en Git o Azure DevOps.
+
+No tomes decisiones definitivas de implementación.
+
+Responde en español.
