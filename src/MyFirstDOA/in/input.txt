@@ -1,27 +1,387 @@
-Continuamos en la fase de investigación de los comentarios de Eli sobre el PR #393, correspondiente al PBI AB#498940.
+• Investigación: pruebas redundantes (comentarios de Eli, PR #393)
+  
+  Solo hice lectura. No modifiqué archivos, no ejecuté pruebas y no hice commits. Todos los comentarios están anclados al commit 7d7b5b8e3
+  (HEAD local), así que los números de línea de abajo coinciden con el PR.
+  
+  Observación 1: pruebas de paginación (comentario 4861884345)
+  
+  1. Comentario original de Eli
+  
+  │ @davidolmedoinfios Page size and the next link are already covered by [ODataPageSize.test.ts] and the new Startup tests, so I don't
+  think we need this one or its twin in [TemplateProductVersions.test.ts#L176]. Both create 101 rows in parallel batches, which
+  ODataPageSize warns can break the next stack start. Can we remove both?
+  
+  2. Pruebas cuestionadas
+  
+  - e2e/api/tests/TemplateInheritedSettings.test.ts:143-168: "every Setting a version requires comes back across pages".
+  - e2e/api/tests/TemplateProductVersions.test.ts:175-203: "the Released query returns every Released version across pages".
+  
+  3. Código actual
+  
+  La primera (líneas 143-168):
+  
+  test('every Setting a version requires comes back across pages', { tag: '@pbi-498940' }, async ({ api, cleanup }) => {
+    test.setTimeout(180_000)
+    const total = 101
+    const keys: string[] = []
+    for (let from = 0; from < total; from += 10) {
+      const chunk = await Promise.all(
+        Array.from({ length: Math.min(10, total - from) }, () => createSetting(api, cleanup)),
+      )
+      keys.push(...chunk.map((setting) => setting.key))
+    }
+    const { versionId } = await registerProduct(api, cleanup, { configKeys: keys, status: 'Released' })
+  
+    const query = inheritedQuery([versionId])
+    const firstPage = await (await api.entity('ProductVersionSettings').list(query)).json()
+    expect(firstPage.value).toHaveLength(100)
+    expect(firstPage['@odata.nextLink']).toBeTruthy()
+  
+    const nextQuery = Object.fromEntries(new URL(firstPage['@odata.nextLink']).searchParams) as ODataQuery
+    const secondPage = await (await api.entity('ProductVersionSettings').list(nextQuery)).json()
+    expect(secondPage.value).toHaveLength(1)
+    expect(secondPage['@odata.nextLink']).toBeUndefined()
+  
+    const returned = [...firstPage.value, ...secondPage.value].map((row: VersionSettingRow) => row.setting.key)
+    expect(returned.sort()).toEqual([...keys].sort())
+  })
+  
+  La segunda (líneas 175-203) sigue la misma estructura con 101 product.register(...) Released en lotes de 10 en paralelo. Usa
+  releasedQuery([product.id]) y ProductVersions. Comprueba 100 + 1 filas, el nextLink y que new Set(versions).size sea 101 y contenga
+  0.101.0.
+  
+  4. Qué verifica cada una
+  
+  - Que una consulta de más de 100 resultados devuelve exactamente 100 filas con @odata.nextLink, y que el segundo tramo trae la fila
+  restante y ningún enlace.
+  - Que ninguna fila falte ni se repita entre páginas (la primera compara el conjunto de claves; la segunda, el conjunto de versiones).
+  - Que el enlace de la siguiente página conserva el filtro y el expand de la consulta (reconstruyen el $skip como lo hace getAllPages).
+  
+  5. Código de producción que ejecutan
+  
+  - Solo el servicio: el controlador OData (ProductVersionSettings o ProductVersions), el EnableQuery global con PageSize = 100
+  (ODataExtensions.cs:34) y la traducción EF Core/PostgreSQL del filtro y el expand.
+  - No ejecutan código de este PR. La función getAllPages de frontend no se invoca: la prueba reimplementa a mano la lógica ("Like
+  getAllPages: only the link's query string is used"). Las consultas inheritedQuery y releasedQuery son copias del frontend con el
+  comentario "Keep it in step".
+  
+  6. Otras pruebas que cubren lo mismo
+  
+  ┌──────────────────────────────────┬─────────────────────────────────────────────────────────────┬─────────────────────────────────┐
+  │ Comportamiento                   │ Prueba                                                      │ Ubicación                       │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ Página de 100 filas y nextLink   │ "a collection answers at most 100 rows and links to the     │ e2e/api/tests/ODataPageSize.tes │
+  │ con $skip=100 contra PostgreSQL  │ next page"                                                  │ t.ts (sobre ProductBuilds; no   │
+  │                                  │                                                             │ es de este PR)                  │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ Más de 100 filas alcanzables por │ MoreRowsThanTheGlobalPageSize_AreReachableThroughTheNextLin │ devPortalService/test/Startup.T │
+  │ nextLink, con la consulta de     │ k                                                           │ est/ProductVersionSettingsOfVer │
+  │ Settings de versión              │                                                             │ sionsQueryTests.cs              │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ Ídem, con la consulta de         │ MoreRowsThanTheGlobalPageSize_AreReachableThroughTheNextLin │ devPortalService/test/Startup.T │
+  │ versiones Released               │ k                                                           │ est/ReleasedProductVersionsQuer │
+  │                                  │                                                             │ yTests.cs                       │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ getAllPages sigue el enlace      │ "follows @odata.nextLink through the same endpoint, using   │ sharedUIComponents/src/services │
+  │ usando solo su query             │ only the link's query"                                      │ /__tests__/odataPaging.spec.ts  │
+  ├──────────────────────────────────┼─────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ Los dos servicios nuevos leen    │ "reads every page, so no Released version is dropped by the │ productVersionService.spec.ts:4 │
+  │ todas las páginas                │ 100-row page size" y "reads every page, so a Setting past   │ 6 y                             │
+  │                                  │ the first 100 rows is not lost"                             │ productVersionSettingService.sp │
+  │                                  │                                                             │ ec.ts:42                        │
+  └──────────────────────────────────┴─────────────────────────────────────────────────────────────┴─────────────────────────────────┘
+  
+  7. Criterios de aceptación que quedarían cubiertos
+  
+  Las pruebas no mapean a un AC concreto. Sirven al comportamiento "todas las versiones Released se ofrecen" (AC01, AC04) y "todos los
+  Settings se cargan" (AC05, AC06) cuando hay más de 100. Esa garantía seguiría respaldada por los Startup tests y las specs de servicio.
+  
+  8. Cobertura que podría perderse
+  
+  Es cobertura complementaria en un punto, no redundante total:
+  - Los Startup tests usan un IQueryable en memoria (lo dice su comentario: "prove the OData query is accepted and shaped as the UI reads
+  it, not how EF translates it to SQL").
+  - ODataPageSize cubre la paginación contra PostgreSQL solo para ProductBuilds, sin filtro in (...), sin product/customerId eq null y sin
+  $expand anidado.
+  - Las dos pruebas cuestionadas son las únicas que ejecutan, contra PostgreSQL, la paginación con esas consultas, y las únicas que
+  comprueban que no hay filas repetidas ni perdidas entre páginas. Si el orden entre páginas no fuera estable en una consulta con $expand,
+  solo ellas lo detectarían. No encontré un override de EnsureStableOrdering en el servicio; el valor por defecto de ASP.NET OData lo
+  mantiene activo, así que el riesgo es teórico, pero no está demostrado por otra prueba.
+  - Los filtros en sí (in (...), product/customerId eq null) quedan cubiertos contra PostgreSQL por pruebas más pequeñas:
+  TemplateInheritedSettings.test.ts:129 ("only the Settings of the versions the template is on come back") y
+  TemplateProductVersions.test.ts:149 ("a Released version of a customer product is not in the Released query"). Eli mantiene
+  explícitamente esos dos controles Postgres.
+  - El argumento de coste de Eli es verificable: ambas crean 101 filas en lotes paralelos de 10, y ODataPageSize.test.ts documenta en un
+  comentario que 101 POST en paralelo llenan el pool y pueden romper el siguiente arranque del stack (falla en Liquibase).
+  
+  Conclusión provisional: redundantes en la mecánica de paginación (page size, nextLink, sin código de este PR); complementarias solo en la
+  traducción a PostgreSQL de las consultas anidadas con orden estable. La decisión depende de si ese riesgo de orden merece el coste de 101
+  inserciones.
+  
+  9. Helpers que quedarían sin consumidores
+  
+  - Ninguno quedaría huérfano. inheritedQuery sigue usándose en inheritedRequirements; releasedQuery en releasedVersions; registerProduct,
+  createSetting y los tipos ODataQuery, IProductVersion e VersionSettingRow siguen usándose en otras pruebas de los mismos archivos.
+  
+  Observación 2: pruebas API que reproducen la herencia del frontend (comentario 4861884359)
+  
+  1. Comentario original de Eli
+  
+  │ The inheritance logic lives in the UI (buildInheritedSettings and the store's watch). These tests only add and remove
+  TemplateProductBuilds rows and then re-run a copy of the frontend query (inheritedQuery), so none of this PR's code runs and the copy can
+  drift from the real query. AC13 and AC14 are already proven by the UI tests and TemplateInheritedSettingsRefresh.spec.ts.
+  │ Can we drop this describe and the change-version test, and keep the API suite to what changed on the server?
+  │ - The new GetTemplateProducts fields, including after a Deprecate
+  │ - PATCH TemplateSettings: 409, 422 and the reference recompute
+  │ - One Postgres check each for the in (...) and product/customerId eq null filters
+  
+  2. Pruebas cuestionadas
+  
+  - e2e/api/tests/TemplateInheritedSettings.test.ts:204-346, describe "when the template's versions change", con 7 pruebas (líneas 251,
+  269, 282, 294, 308, 328 y el helper templateWithTwoProducts en 206):
+    - "changing a version drops the Settings only the old version required and adds the new version's"
+    - "changing a version keeps a Setting another product's version still requires, and drops the one nothing does"
+    - "removing a product retires only the Settings no remaining version requires"
+    - "removing the last products leaves the template with no inherited Settings"
+    - "a version change and a removal leave the template's own Settings and their rows untouched"
+    - "the template's own association of a Setting its version required stays when that version goes"
+  
+  - e2e/api/tests/TemplateProductVersions.test.ts:266-296: "changing the version pins the release Build of the other Released version, and
+  it persists".
+  
+  (El describe tiene seis pruebas; el recuento de arriba es de las que listé.)
+  
+  3. Código actual
+  
+  Las seis pruebas del describe usan los helpers changeBuild, removeBuild, inheritedKeys, ownSettingIds (líneas 40-69) y la fixture
+  templateWithTwoProducts. Por ejemplo (líneas 270-278):
+  
+  const { templateId, keys, alpha } = await templateWithTwoProducts(api, cleanup)
+  // alpha 3.0.0 requires nothing: the Configuration beta also requires stays, everything else of alpha goes.
+  await changeBuild(api, templateId, alpha.v1, alpha.v3)
+  expect(await inheritedKeys(api, templateId)).toEqual([keys.shared, keys.betaConfig].sort())
+  
+  La de TemplateProductVersions.test.ts:266-296 borra la fila fijada, fija el build de la otra versión Released y comprueba
+  getTemplateProducts y pinnedBuilds.
+  
+  4. Qué verifica cada prueba
+  
+  - Las del describe: que, tras cambiar o quitar un build de la plantilla, volver a calcular "qué requieren las versiones actuales"
+  (consulta productVersionSettings con los ids que devuelve getTemplateProducts) da el conjunto esperado de claves, y que las filas
+  TemplateSetting propias no cambian.
+  - La de TemplateProductVersions: que tras el cambio GetTemplateProducts devuelve el build y la versión nuevos y que TemplateProductBuilds
+   solo contiene la fila nueva.
+  
+  5. Código de producción que ejecutan
+  
+  - Ejecutan lo que ya existía: crear y borrar TemplateProductBuilds, la lectura OData ProductVersionSettings y TemplateSettings.
+  - De este PR ejecutan solo GetTemplateProducts (CurrentProductVersionId y CurrentVersionStatus), pues inheritedRequirements lo llama para
+  sacar los ids de versión.
+  - No ejecutan buildInheritedSettings, el watch del store, productVersionSignature ni los paneles. La "herencia" se reproduce en la propia
+  prueba (toma los ids, repite la consulta, une los resultados con new Set). La consulta inheritedQuery es una copia del frontend
+  (TemplateInheritedSettings.test.ts:20). Confirmo la observación de Eli.
+  
+  6. Otras pruebas que cubren el mismo comportamiento
+  
+  ┌──────────────────────────────────────────────┬─────────────────────────────────────────────────────┬────────────────────────────┐
+  │ Comportamiento                               │ Prueba                                              │ Ubicación                  │
+  ┌──────────────────────────────────────────┬─────────────────────────────────────────────────┬─────────────────────────────────────┐
+  │ Comportamiento                           │ Prueba                                          │ Ubicación                           │
+  ├──────────────────────────────────────────┼─────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ Cambio de versión actualiza              │ "changing a Product Version updates the         │ e2e/ui/tests/adminUi/TemplateInheri │
+  │ Configurations y Secrets sin recargar y  │ Configurations and Secrets without reloading,   │ tedSettings.test.ts:177             │
+  │ persiste                                 │ and the change persists"                        │                                     │
+  ├──────────────────────────────────────────┼─────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ Quitar un producto retira solo lo no     │ "removing a Product Version retires only the    │ UI, línea 231                       │
+  │ requerido por otras versiones            │ Settings no other version requires, and it      │                                     │
+  ┌────────────────────────────────────────┬─────────────────────────────────────────────────────┬───────────────────────────────────┐
+  │ Comportamiento                         │ Prueba                                              │ Ubicación                         │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Cambio de versión actualiza            │ "changing a Product Version updates the             │ e2e/ui/tests/adminUi/TemplateInhe │
+  │ Configurations y Secrets sin recargar  │ Configurations and Secrets without reloading, and   │ ritedSettings.test.ts:177         │
+  │ y persiste                             │ the change persists"                                │                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Quitar un producto retira solo lo no   │ "removing a Product Version retires only the        │ UI, línea 231                     │
+  │ requerido por otras versiones          │ Settings no other version requires, and it          │                                   │
+  │                                        │ persists"                                           │                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Quitar el último producto, conservando │ "removing the last product leaves no inherited      │ UI, línea 282                     │
+  │ lo propio (con comprobación vía API de │ Settings and keeps the template's own"              │ (getTemplateSettingIds en 320)    │
+  │ las filas propias)                     │                                                     │                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Quitar el único producto sin Settings  │ "removing the only product with no own Settings     │ UI, línea 326                     │
+  │ propios deja vacías las pestañas       │ leaves the Configurations and Secrets empty"        │                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Asociación propia coincidente se       │ "a Setting the template holds as its own stays,     │ UI, línea 356                     │
+  │ conserva al quitar la versión          │ without the notice, when the version that also      │ (getTemplateSettingIds en 392)    │
+  │                                        │ required it goes"                                   │                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Mismo conjunto, con servidor simulado  │ 16 pruebas: AC13 (líneas 145-206), AC14 (225-282),  │ sharedUIComponents/src/components │
+  │                                        │ coincidentes (301-322)                              │ /__tests__/TemplateInheritedSetti │
+  │                                        │                                                     │ ngsRefresh.spec.ts                │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Unión y deduplicación de Settings      │ buildInheritedSettings ("shows a Setting two        │ helpers/__tests__/templateSetting │
+  │ compartidos                            │ versions share once...")                            │ Rows.spec.ts:73                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ El watch vuelve a leer al cambiar las  │ "reads the inherited Settings again when a product  │ stores/__tests__/templateSetting. │
+  │ versiones                              │ is added" y "does not read again when the versions  │ spec.ts:432,451                   │
+  │                                        │ are the ones already shown"                         │                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Campos nuevos de GetTemplateProducts   │ "lists the products pinned on the template with     │ e2e/api/tests/ApiClientActions.te │
+  │                                        │ their version and its status"                       │ st.ts:265                         │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Ídem, tras Deprecate                   │ "a version that is Deprecated after a template is   │ TemplateProductVersions.test.ts:2 │
+  │                                        │ pinned on it stays on the template and is no longer │ 37                                │
+  │                                        │ offered"                                            │                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Ídem, versión Released fijada          │ "a template pinned on a Released version stores its │ TemplateProductVersions.test.ts:2 │
+  │                                        │ release Build"                                      │ 05                                │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ Estado de la versión actual en el      │ GetTemplateProducts_ShouldReturnTheCurrentVersionAn │ TemplateRepositoryTests.cs        │
+  │ repositorio                            │ dItsStatus                                          │                                   │
+  └────────────────────────────────────────┴─────────────────────────────────────────────────────┴───────────────────────────────────┘
+  
+  7. Criterios de aceptación que quedarían cubiertos
+  
+  AC13 y AC14 quedan cubiertos por las cinco pruebas de UI E2E (que corren contra el stack real, con navegador, backend y base de datos) y
+  por las 16 del spec de refresco. Eli lo afirma en su comentario y el repositorio lo respalda. Los AC05 a AC10 (carga y solo lectura)
+  tienen sus propias pruebas de UI y de panel, no afectadas por esta eliminación.
+  
+  8. Cobertura que podría perderse
+  
+  Cobertura redundante en lo esencial: toda la lógica que prueban reside en el frontend, que no ejecutan.
+  
+  Cobertura complementaria, mínima:
+  - Filas propias tras un cambio de versión contra el servidor real. La prueba de la línea 308 comprueba que TemplateSettings no se altera
+  tras changeBuild y tras removeBuild. En UI solo se comprueba tras quitar (líneas 282-324 y 356-392); en la prueba de cambio (línea 177)
+  no se consultan las filas propias. El spec de refresco sí lo prueba (línea 177), pero con servidor simulado. Aun así, no hay código de
+  servidor que enlace TemplateProductBuild con TemplateSetting: en TemplateProductBuildService.cs y TemplateProductBuildRepository.cs no
+  aparece ninguna referencia a TemplateSetting, así que el riesgo de que un cambio de build toque las filas propias es estructuralmente
+  bajo.
+  - Cambio de versión en servidor. La prueba de TemplateProductVersions.test.ts:266 es la única que comprueba contra el servidor que, tras
+  borrar y volver a fijar, getTemplateProducts devuelve la versión nueva con su estado. La UI E2E de la línea 177 lo cubre indirectamente
+  (el panel muestra la versión nueva tras recargar), y el campo ya lo cubren ApiClientActions.test.ts:265 y
+  TemplateProductVersions.test.ts:205.
+  - Las seis pruebas ejercitan el mismo escenario con datos creados en el servidor real (producto de 3 versiones con la copia hacia delante
+  de ADR-004 Decisión 4). Solo la UI E2E lo repite con un navegador; si la UI E2E se rompe por la fragilidad que Eli señala en otro
+  comentario, la capa API es la única que seguiría estable.
+  
+  9. Helpers que quedarían sin consumidores
+  
+  Si se elimina el describe completo (204-346) y la prueba de TemplateProductVersions.test.ts:266:
+  - En TemplateInheritedSettings.test.ts: changeBuild (55), removeBuild (64), inheritedKeys (40) y ownSettingIds (46) quedarían sin uso;
+  también templateWithTwoProducts (206, dentro del describe), y los imports odataString y Cleanup si no se usan en otro sitio.
+  inheritedRequirements, inheritedQuery, placementsByKey y templateOnProductRequiring seguirían en uso por las pruebas de las líneas
+  91-200.
+  - En TemplateProductVersions.test.ts: pinnedBuilds sigue con dos usos (219, 252). Nada queda huérfano allí.
+  - Efecto sobre la otra investigación: los helpers changeBuild, removeBuild y pinnedBuilds eran parte del grupo 4 de la investigación
+  anterior. Si se eliminan las pruebas, changeBuild y removeBuild desaparecen en lugar de consolidarse; pinnedBuilds queda con dos
+  consumidores.
+  
+  Observación 3: pruebas de creación, consulta y eliminación en TemplateOwnSettings.test.ts (comentario general)
+  
+  1. Comentario original de Eli
+  
+  │ The API "can be created, listed and removed" tests in TemplateOwnSettings.test.ts re-prove create and delete from before this PBI, and
+  the edit tests already create rows. Can we drop them?
+  
+  2. Pruebas cuestionadas
+  
+  e2e/api/tests/TemplateOwnSettings.test.ts:78-91, un único test dentro del for (const { name, version, required } of KINDS), que genera
+  dos pruebas: una para Configuration y otra para Secret ("a template's own Configuration can be created, listed and removed" y
+  "...Secret...").
+  
+  3. Código actual
+  
+  test(
+    `a template's own ${name} can be created, listed and removed`,
+    { tag: '@pbi-498940' },
+    async ({ api, cleanup }) => {
+      const setting = await createSetting(api, cleanup, { version: version() })
+      const { id: templateId } = await createTemplate(api, cleanup)
+  
+      const created = await addOwn(api, templateId, setting.id)
+      expect(await ownRows(api, templateId)).toEqual([{ id: created.id, templateId, settingId: setting.id }])
+  
+      await api.entity('TemplateSettings').delete(created.id)
+      expect(await ownRows(api, templateId)).toEqual([])
+    },
+  )
+  
+  4. Qué verifica
+  
+  Crea un Setting y una plantilla, asocia el Setting (POST), comprueba que la lista de filas propias contiene exactamente esa fila, la
+  borra (DELETE) y comprueba que la lista queda vacía. No toca ninguna definición ni ninguna referencia.
+  
+  5. Código de producción que ejecuta
+  
+  TemplateSettingsController Create/Delete, TemplateSettingService.Create y Delete y el repositorio. Nada de este PBI: ni la nueva Update
+  ni los campos nuevos. La única conexión con el PR es que TemplateSettingService ahora tiene un Update nuevo, que esta prueba no llama.
+  
+  6. Otras pruebas que cubren lo mismo
+  
+  | Comportamiento | Prueba | Ubicación |
+  |---|---|---|
+  | Crear con modelo válido | `Create_WithValidModel_ShouldAssignIdAndPersist` |
+  `devPortalService/test/Domain.Services.Test/TemplateSettingServiceTests.cs:48` (base `7f60a485`) |
+  | Borrar con id existente | `Delete_WithExistingId_ShouldDelete` | ídem, línea 206 (base) |
+  | Crear y borrar, extremo a extremo con la UI | "a Configuration|Secret can be created for the template" (línea 37) y "can be removed
+  from the template" (línea 92) | `e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts`; el segundo comprueba por API que
+  `getTemplateSettingIds` queda vacío |
+  | Crear en las pruebas de edición | `addOwn` y el `expect(await ownRows(...))` | `TemplateOwnSettings.test.ts:100,116` (API): crean la
+  fila y leen `ownRows` |
+  | Referencia al crear | la espera `settings.waitFor((m) => m.settingId === before.id && m.hasReferences)` tras `addOwn` |
+  `TemplateOwnSettings.test.ts` (prueba "moves the reference...") |
+  
+  7. Criterios de aceptación que quedarían cubiertos
+  
+  AC11 y AC12 (crear, editar, quitar propios): crear y quitar por la UI E2E (líneas 37 y 92 del archivo UI, Configuration y Secret); editar
+  por las pruebas API de edición y la UI de la línea 55.
+  
+  8. Cobertura que podría perderse
+  
+  - Es lo más cercano a redundancia pura de las tres observaciones: la creación y el borrado ya se prueban en backend (unit, base) y en UI
+  E2E.
+  - Matiz verificable: en 7f60a485 no existe ningún test e2e de plantillas (git ls-tree sobre e2e no devuelve nada con "templ"), así que
+  esta prueba es la primera que ejercita Create/Delete de TemplateSettings por HTTP contra PostgreSQL. La redundancia es "de comportamiento
+  anterior al PBI", como dice Eli, pero la capa HTTP+BD solo la cubre esta prueba y la UI E2E.
+  - Lo que se perdería: la lectura de ownRows tras el DELETE (vacía) a nivel API; la UI E2E lo cubre con getTemplateSettingIds en la línea
+  92 (toEqual([])).
+  - El recálculo de referencias en el DELETE no lo comprueba esta prueba (no consulta hasReferences), así que no hay pérdida ahí.
+  
+  9. Helpers que quedarían sin consumidores
+  
+  - addOwn y ownRows siguen usándose por las demás pruebas del archivo (líneas 85-209), así que no quedan huérfanos.
+  - Si se elimina esta prueba, el único uso de api.entity('TemplateSettings').delete(created.id) (línea 88) desaparece, pero no es un
+  helper.
+  
+  Resumen: redundante frente a complementario
+  
+  ┌───────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Prueba                            │ Veredicto de la evidencia                                                                    │
+  ├───────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Paginación API, ambas (:143,      │ Redundante en page size y nextLink. Complementaria solo en la traducción a PostgreSQL de in  │
+  │ :176)                             │ (...) y $expand anidado con orden estable, que ningún otro test cubre; el coste es 101       │
+  │                                   │ inserciones paralelas.                                                                       │
+  ├───────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Describe API de herencia          │ Redundantes en AC13 y AC14, porque no ejecutan código del PR y la UI E2E más el spec de      │
+  │ (:204-346) y cambio de versión    │ refresco los prueban. Complementarias, de forma marginal, en filas propias tras cambiar una  │
+  │ (ProductVersions:266)             │ versión contra el servidor real.                                                             │
+  ├───────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Crear, listar y quitar            │ Redundante respecto al comportamiento previo y respecto a la UI E2E. Es la única cobertura   │
+  │ (TemplateOwnSettings.test.ts:78)  │ HTTP+BD de Create/Delete en e2e, aunque la UI E2E ya la ejerce.                              │
+  └───────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Evidencia que falta
+  
+  - El comentario original de Eli contiene el enlace "Mariana is okay with a @templates area", etc. No es de este grupo.
+  - No puedo afirmar que el orden entre páginas sea estable en PostgreSQL con $expand: solo constato que no hay un override de
+  EnsureStableOrdering y que ninguna otra prueba lo comprueba.
+  - No ejecuté nada, así que no sé cuánto tardan hoy las dos pruebas de 101 filas ni si alguna ha roto un arranque del stack.
+ 
+▸ Credits: turn 11.15 • session 360.05 | Time: 2m 16s
 
-La investigación de helpers duplicados ha terminado. No la repitas.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 26%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Ahora investiga exclusivamente los comentarios relacionados con pruebas redundantes:
-
-- Comentario 4861884345: pruebas de paginación.
-- Comentario 4861884359: pruebas API que reproducen la lógica de herencia implementada en frontend.
-- Observación del comentario general de Eli sobre las pruebas de creación, consulta y eliminación en TemplateOwnSettings.test.ts.
-
-Para cada observación proporciona:
-
-1. Comentario original de Eli.
-2. Ruta exacta y números de línea de las pruebas cuestionadas.
-3. Código actual de las pruebas involucradas.
-4. Qué comportamiento verifica cada prueba.
-5. Qué código de producción ejecuta realmente.
-6. Qué otras pruebas existentes cubren ese mismo comportamiento, indicando archivo, línea y nombre de la prueba.
-7. Qué criterios de aceptación quedarían cubiertos si se eliminan las pruebas cuestionadas.
-8. Qué cobertura podría perderse.
-9. Qué helpers quedarían sin consumidores si se eliminan esas pruebas.
-
-Distingue entre cobertura redundante y cobertura complementaria. No concluyas que una prueba debe eliminarse únicamente porque existe otra parecida.
-
-No modifiques archivos, no ejecutes pruebas, no realices commits y no investigues los comentarios de Peter.
-
-Sustenta las conclusiones con evidencia del repositorio y del PR. Responde en español, manteniendo el código y los identificadores en inglés.
+›  ask a question or describe a task ↵
