@@ -1,1 +1,1 @@
-cd /workspaces/dev-portal/sharedUIComponents && pnpm exec vitest run
+cd /workspaces/dev-portal && infios-sdlc prxref verify rv-b65e355e0a --fixed --evidence "Positive control added to the E2E test. All 60 PBI E2E tests passed after merging develop."
