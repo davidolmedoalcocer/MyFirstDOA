@@ -1,89 +1,422 @@
-Continuamos con el PBI AB#518931 — Automate manual Clusters API test cases in Playwright.
+• Análisis de los 17 Test Cases de AB#518931 (solo lectura)
+  
+  No modifiqué archivos, ejecuté pruebas ni escribí en Git o ADO. Solo creé /tmp/518931_steps.txt con los pasos extraídos del CSV.
+  
+  Marcas de evidencia. [C] significa comprobado leyendo código. [E] significa que hay que ejecutarlo para confirmarlo.
+  
+  Rutas abreviadas.
+  - svc/ = devPortalService/src/.
+  - CS = svc/Domain.Services/ClusterService.cs.
+  - CGS = svc/Domain.Services/ClusterGroupService.cs.
+  - Los controladores base están en svc/Api/Controllers/OData/BaseOdataControllers/: Post = BaseModelOdataControllerPost.cs, Delete =
+  BaseModelODataControllerDelete.cs, Put = BaseModelODataControllerPut.cs, Patch = BaseModelODataControllerPatch.cs.
+  - VC y VG = svc/Api/Validators/AddClusterDtoValidator.cs y AddClusterGroupDtoValidator.cs.
+  - VF = svc/Api/Results/ValidationErrorResultFactory.cs.
+  - Los tests e2e están en e2e/api/tests/.
+  
+  Hallazgos transversales
+  
+  1. Pasos de Swagger. Abrir Swagger, expandir el endpoint, "Try it out" y "Execute" no se automatizan. Se sustituyen por llamadas del
+  cliente. Las URLs y rutas de los TC están obsoletas (api/Clusters, [PlatformName]:8000/devportal). El stack de pruebas no tiene Kong
+  (e2e/README.md:3).
+  2. Datos fijos de los TC. "Added in the requirements", cluster-a y group-a chocan con e2e/README.md:120-126. Se necesitan datos propios
+  con nombres aleatorios. El nombre de ClusterGroup es único globalmente (CGS:43) y el de Cluster es único por grupo (CS:78).
+  3. EnvironmentType.
+    - EnvironmentType es obligatorio al crear o reemplazar un ClusterGroup (svc/Dto/ClusterGroupDto.cs:8, VG:17-19, CGS:34-36), y lo
+  introdujo AB#498893.
+    - Ningún TC de ClusterGroup lo menciona.
+  
+  4. Logs del controlador.
+    - Los TC esperan Received request to create cluster with name {ClusterName} y Received request to delete cluster.
+    - El código emite Received request to create/delete/update/patch entity of type {EntityType}, sin nombre (Post:66, Delete:68, Put:71,
+  Patch:69).
+    - Ninguna de las dos frases del TC existe en el código (grep sin resultados).
+    - El PBI 416158 pide registrar el recurso y "output Name/Key/human-readable properties", sin GUIDs. Es una desviación entre el PBI y el
+  código.
+  
+  5. Logs del servicio. Coinciden con los TC: CS:37,49,66,68 y CGS:20,22,69,81.
+  6. Warnings de 404, 409 y 422. Coinciden con los TC. El controlador hace LogWarning(ex.Message): Delete:74,79,84, Post:73,88. Los
+  mensajes son Cluster not found. (CS:55), ClusterGroup not found. (CGS:87), ClusterGroup does not exist. (CS:75) y los de duplicado
+  (CS:78, CGS:43).
+  7. Warning de 400. VF:17 produce Validation failed for action {Action} in {Controller}: {Errors} y devuelve BadRequestODataResult
+  (VF:21). El nombre exacto de acción y controlador del paso 11 de 429701 requiere ejecución [E].
+  
+  A. Matriz de los 17 Test Cases
+  
+  Para acortar, uní escenarios con resultado esperado, y discrepancias con pasos no automatizables.
+  
+  Bloque 1: Clusters (alta y lectura)
+  
+  ┌─────────────────────┬─────────────────────┬──────────────────────┬────────────────────────────┬────────────────────┬────────────┐
+  │ ID / comportamiento │ Escenarios y        │ Comportamiento       │ Cobertura existente        │ No automatizable / │ Tag y      │
+  │                     │ resultado esperado  │ actual (código)      │                            │ discrepancias      │ acción     │
+  │                     │ original            │                      │                            │                    │            │
+  ├─────────────────────┼─────────────────────┼──────────────────────┼────────────────────────────┼────────────────────┼────────────┤
+  │ 423716 POST Cluster │ POST con            │ 201 Post:69 [C].     │ createCluster              │ Pasos 7 y 8 no     │ @pbi-41604 │
+  │                     │ clusterGroupId,     │ Validadores VC:7-20  │ (e2e/api/data/clusters/Clu │ verificables por   │ 5. Nuevo   │
+  ┌─────────────────────┬────────────────────┬──────────────────────┬────────────────────────────┬────────────────────┬─────────────┐
+  │ ID / comportamiento │ Escenarios y       │ Comportamiento       │ Cobertura existente        │ No automatizable / │ Tag y       │
+  │                     │ resultado esperado │ actual (código)      │                            │ discrepancias      │ acción      │
+  │                     │ original           │                      │                            │                    │             │
+  ├─────────────────────┼────────────────────┼──────────────────────┼────────────────────────────┼────────────────────┼─────────────┤
+  │ 423716 POST Cluster │ POST con           │ 201 Post:69 [C].     │ createCluster              │ Pasos 7 y 8 no     │ @pbi-416045 │
+  │                     │ clusterGroupId,    │ Validadores VC:7-20  │ (e2e/api/data/clusters/Clu │ verificables por   │ . Nuevo     │
+  │                     │ name, description, │ [C]. description     │ sterDataHelper.ts:32-43)   │ API. El paso 8     │ test de     │
+  │                     │ repoPath. Esperado │ opcional: VC:11-13,  │ hace el POST, pero no se   │ tiene texto        │ POST con y  │
+  │                     │ 201 y el cluster   │ Cluster.cs:11,       │ verifica el cuerpo ni      │ obsoleto. "Blank"  │ sin         │
+  │                     │ en el GET. Se      │ columna nullable     │ description.               │ es ambiguo:        │ description │
+  │                     │ repite sin         │ database/liquibase/t │                            │ omitido, null o    │ ,           │
+  │                     │ description (paso  │ ables/clusters.yaml: │                            │ "". Qué se         │ verificado  │
+  │                     │ 10). Pasos 7 y 8:  │ 27-30 [C].           │                            │ devuelve en cada   │ por GET.    │
+  │                     │ logs.              │                      │                            │ caso [E].          │             │
+  ├─────────────────────┼────────────────────┼──────────────────────┼────────────────────────────┼────────────────────┼─────────────┤
+  │ 423719 GET lista    │ 200 con Id,        │ 200                  │ ClusterQueryOptions.test.t │ "All clusters      │ @pbi-416045 │
+  │                     │ ClusterGroupId,    │ GetCollection.cs:56- │ s:5-18 cubre filtro,       │ added in the       │ . Ampliar:  │
+  │                     │ Name, Description  │ 64 [C]. Los campos   │ orden, paginación, select  │ requirements"      │ comprobar   │
+  │                     │ y RepoPath.        │ exactos de cada fila │ y count.                   │ depende de datos   │ la forma de │
+  │                     │                    │ [E].                 │ expectQueryOptions         │ precargados, y los │ la fila     │
+  │                     │                    │                      │ (e2e/api/utils/ExpectedQue │ tests de API no    │ sobre datos │
+  │                     │                    │                      │ ryOptions.ts) solo compara │ deben depender de  │ propios.    │
+  │                     │                    │                      │ id y un campo. No          │ ellos              │             │
+  │                     │                    │                      │ comprueba la forma de la   │ (e2e/README.md:123 │             │
+  │                     │                    │                      │ fila.                      │ ).                 │             │
+  ├─────────────────────┼────────────────────┼──────────────────────┼────────────────────────────┼────────────────────┼─────────────┤
+  │ 423813 GET por id   │ 200 con los 5      │ 200 o 404            │ ClusterDeletes.test.ts:29- │ Pasos 5 y 6        │ @pbi-416045 │
+  │                     │ campos.            │ (GetById.cs:65-84,   │ 30,46-47 hacen GET por     │ desordenados en el │ . Nuevo     │
+  │                     │                    │ BaseModelService.cs: │ clave, pero solo comparan  │ TC. El "Request    │ test que    │
+  │                     │                    │ 106-114) [C].        │ id.                        │ Body" no existe:   │ compara     │
+  │                     │                    │                      │                            │ el id va en la     │ todos los   │
+  │                     │                    │                      │                            │ ruta.              │ campos.     │
+  │                     │                    │                      │                            │                    │ Puede       │
+  │                     │                    │                      │                            │                    │ combinarse  │
+  │                     │                    │                      │                            │                    │ con el de   │
+  │                     │                    │                      │                            │                    │ 423716.     │
+  └─────────────────────┴────────────────────┴──────────────────────┴────────────────────────────┴────────────────────┴─────────────┘
+  
+  Bloque 2: ClusterGroups (alta y lectura)
+  
+  ┌────────────┬──────────────┬─────────────────────────────────┬────────────────────────┬──────────────────────────────┬────────────────┐
+  │ ID /       │ Escenarios y │ Comportamiento actual (código)  │ Cobertura existente    │ No automatizable /           │ Tag y acción   │
+  │ comportami │ resultado    │                                 │                        │ discrepancias                │                │
+  │ ento       │ esperado     │                                 │                        │                              │                │
+  │            │ original     │                                 │                        │                              │                │
+  ├────────────┼──────────────┼─────────────────────────────────┼────────────────────────┼──────────────────────────────┼────────────────┤
+  │ 423739     │ POST con Id, │ 201 Post:69 [C]. El DTO no      │ createClusterGroup     │ TC desactualizado: lista Id  │ @pbi-416045.   │
+  │ POST       │ Name,        │ tiene Id: lo asigna el servidor │ (ClusterGroupDataHelpe │ y omite environmentType.     │ Nuevo test que │
+  │ ClusterGro │ Description. │ (BaseModelService.cs:76).       │ r.ts:27-36).           │ Pasos 7 y 8 no verificables  │ incluye        │
+  │ up         │ Esperado     │ environmentType es obligatorio  │ ClusterGroupQueryOptio │ por API. El paso 6 dice      │ environmentTyp │
+  │            │ 201. Pasos 7 │ (VG:17-19). Logs de servicio    │ ns.test.ts:6-21 solo   │ "cluster added", debería     │ e. Actualizar  │
+  │            │ y 8: logs.   │ CGS:20,22.                      │ lista nombres.         │ decir grupo.                 │ el TC.         │
+  ├────────────┼──────────────┼─────────────────────────────────┼────────────────────────┼──────────────────────────────┼────────────────┤
+  │ 423741 GET │ 200 con      │ 200 [C]. Forma de fila [E].     │ ClusterGroupQueryOptio │ Igual que 423719.            │ @pbi-416045.   │
+  │ lista      │ todos los    │                                 │ ns.test.ts:6-21.       │                              │ Ampliar igual  │
+  │            │ grupos.      │                                 │                        │                              │ que 423719.    │
+  ├────────────┼──────────────┼─────────────────────────────────┼────────────────────────┼──────────────────────────────┼────────────────┤
+  │ 423814 GET │ 200 con el   │ 200 o 404 [C].                  │ Ninguna directa.       │ El paso 4 dice "pre-existent │ @pbi-416045.   │
+  │ por id     │ grupo.       │                                 │                        │ cluster": debería decir      │ Nuevo test,    │
+  │            │              │                                 │                        │ grupo. Pasos desordenados.   │ combinable con │
+  │            │              │                                 │                        │                              │ el de 423739.  │
+  └────────────┴──────────────┴─────────────────────────────────┴────────────────────────┴──────────────────────────────┴────────────────┘
+  
+  Bloque 3: Eliminaciones
+  
+  ┌────────────┬──────────────────────┬────────────────────────────┬───────────────────────────┬───────────────────┬───────────────────┐
+  │ ID /       │ Escenarios y         │ Comportamiento actual      │ Cobertura existente       │ No automatizable  │ Tag y acción      │
+  │ comportami │ resultado esperado   │ (código)                   │                           │ / discrepancias   │                   │
+  │ comportami │ resultado esperado │                                    │                         │ automatizable / │                 │
+  │ ento       │ original           │                                    │                         │ discrepancias   │                 │
+  ├────────────┼────────────────────┼────────────────────────────────────┼─────────────────────────┼─────────────────┼─────────────────┤
+  │ 423737     │ Esperado 204.      │ 204 Delete:70 [C]. 422 si tiene    │ ClusterDeletes.test.ts: │ Paso 8 no       │ @pbi-416045. Ya │
+  │ DELETE     │ Pasos 7 y 8: logs. │ tenants (CS:58-60) [C]. Logs       │ 53-66: 204 y GET por    │ verificable y   │ cubierto en lo  │
+  │ Cluster    │ Paso 9: el cluster │ CS:37,49.                          │ clave da 404. Con       │ con texto       │ funcional. Solo │
+  │            │ ya no está en la   │                                    │ tenants: :36-51 y       │ distinto. El TC │ falta, si se    │
+  │            │ lista.             │                                    │ ReferenceStatus.test.ts │ habla de        │ quiere,         │
+  │            │                    │                                    │ :143-151. Todos están   │ "Request Body", │ comprobar la    │
+  │            │                    │                                    │ etiquetados             │ pero el id va   │ ausencia en la  │
+  │            │                    │                                    │ @pbi-514636.            │ en la ruta.     │ lista.          │
+  ├────────────┼────────────────────┼────────────────────────────────────┼─────────────────────────┼─────────────────┼─────────────────┤
+  │ 423743     │ Esperado 200. Logs │ 204, no 200 (Delete:70) [C]. Para  │ ClusterDeletes.test.ts: │ Obsoleto en el  │ @pbi-416045. Ya │
+  │ DELETE     │ en los pasos 7, 8  │ un id inexistente: 404 y el        │ 53-66 (204 y GET 404).  │ código HTTP     │ cubierto en lo  │
+  │ ClusterGro │ y 9. El paso 9     │ warning ClusterGroup not found.    │                         │ (200→204) y en  │ funcional.      │
+  │ up         │ pide Warning:      │ (CGS:87). El texto del paso 9 no   │                         │ el paso 9.      │ Actualizar el   │
+  │            │ Validation failed  │ existe en el código.               │                         │ Pasos 7 y 8:    │ TC.             │
+  │            │ for delete cluster │                                    │                         │ logs no         │                 │
+  │            │ group operation.   │                                    │                         │ verificables.   │                 │
+  ├────────────┼────────────────────┼────────────────────────────────────┼─────────────────────────┼─────────────────┼─────────────────┤
+  │ 423815     │ Esperado 200 y     │ 422 CGS:90-92 y FK RESTRICT        │ ClusterDeletes.test.ts: │ Obsoleto        │ @pbi-514636 (ya │
+  │ DELETE de  │ borrado en cascada │ (restrict_cluster_deletes.yaml:6-1 │ 19-34 prueba el 422 y   │ completo. No se │ está). Ningún   │
+  │ grupo con  │ de los clusters.   │ 9,                                 │ que no se borra nada.   │ automatiza la   │ test nuevo.     │
+  │ clusters   │                    │ ClusterGroupConfiguration.cs:11-14 │                         │ cascada.        │ Marcar el TC    │
+  │            │                    │ ) [C]. El esquema original sí era  │                         │                 │ como obsoleto o │
+  │            │                    │ CASCADE (clusters.yaml:31-37). Lo  │                         │                 │ reescribirlo.   │
+  │            │                    │ cambió AB#514636 (d02101f2, en     │                         │                 │                 │
+  │            │                    │ develop por el PR #386).           │                         │                 │                 │
+  └────────────┴────────────────────┴────────────────────────────────────┴─────────────────────────┴─────────────────┴─────────────────┘
+  
+  Sobre la cascada. No pude ver el comentario histórico de Eli: no está en los CSV. El código y el historial confirman que la cascada
+  existió y que hoy está prohibida.
+  
+  Bloque 4: Validación y logging de errores
+  
+  ┌────────────┬─────────────────────────────────────────────────────────┬───────────────┬─────────────────────┬────────────┬──────────────
+  ───┐
+  │ ID /       │ Escenarios y resultado esperado original  │ Comportamiento actual │ Cobertura existente          │ No         │ Tag y
+  │            │                    │ ) [C]. El esquema original sí era  │                         │                 │ como obsoleto o │
+  │            │                    │ CASCADE (clusters.yaml:31-37). Lo  │                         │                 │ reescribirlo.   │
+  │            │                    │ cambió AB#514636 (d02101f2, en     │                         │                 │                 │
+  │            │                    │ develop por el PR #386).           │                         │                 │                 │
+  └────────────┴────────────────────┴────────────────────────────────────┴─────────────────────────┴─────────────────┴─────────────────┘
+  
+  Sobre la cascada. No pude ver el comentario histórico de Eli: no está en los CSV. El código y el historial confirman que la cascada
+  existió y que hoy está prohibida.
+  
+  Bloque 4: Validación y logging de errores
+  
+  ┌────────────┬───────────────────────────────────┬───────────────────┬──────────────────────────┬──────────────────────┬─────────────────
+  ┐
+  │ ID /       │ Escenarios y resultado esperado   │ Comportamiento    │ Cobertura existente      │ No automatizable /   │ Tag y acción
+  │            │                    │ develop por el PR #386).           │                         │                 │                 │
+  └────────────┴────────────────────┴────────────────────────────────────┴─────────────────────────┴─────────────────┴─────────────────┘
+  
+  Sobre la cascada. No pude ver el comentario histórico de Eli: no está en los CSV. El código y el historial confirman que la cascada
+  existió y que hoy está prohibida.
+  
+  Bloque 4: Validación y logging de errores
+  
+  ┌────────────┬───────────────────────────────────┬───────────────────┬──────────────────────────┬──────────────────────┬──────────────┐
+  │ ID /       │ Escenarios y resultado esperado   │ Comportamiento    │ Cobertura existente      │ No automatizable /   │ Tag y acción │
+  │ comportami │ original                          │ actual (código)   │                          │ discrepancias        │              │
+  │ ento       │                                   │                   │                          │                      │              │
+  ├────────────┼───────────────────────────────────┼───────────────────┼──────────────────────────┼──────────────────────┼──────────────┤
+  │ 429701     │ (a) clusterGroupId inexistente →  │ (a) 422 CS:75 y   │ Ninguna para Clusters.   │ Los pasos 6, 9 y 11  │ @pbi-416158. │
+  │ POST       │ 422 y warning ClusterGroup does   │ Post:73 [C]. (b)  │ Las comprobaciones de    │ son logs no          │ Nuevo test:  │
+  │ Cluster,   │ not exist. (b) Duplicado          │ 409 CS:78 y       │ código y mensaje existen │ verificables. Los    │ automatizar  │
+  │ errores    │ cluster-a → 409 y warning de      │ Post:88 [C]. (c)  │ en otras entidades:      │ códigos (a), (b) y   │ los códigos  │
+  │            │ duplicado. (c) repoPath vacío →   │ 400 por VC:15-17  │ ProductVersions.test.ts: │ (c) sí son           │ y mensajes,  │
+  │            │ 400 y warning Validation failed   │ y VF:17,21 [C].   │ 114,                     │ automatizables. El   │ documentar   │
+  │            │ for action Post in Clusters:      │ Forma del cuerpo  │ ProductVersionSettings.t │ título dice "(400)"  │ los logs     │
+  │            │ 'Repo Path' must not be empty.    │ del 400 [E].      │ est.ts:436,              │ pero cubre 422, 409  │ como límite. │
+  │            │                                   │                   │ Tenants.test.ts:31-44.   │ y 400.               │              │
+  ├────────────┼───────────────────────────────────┼───────────────────┼──────────────────────────┼──────────────────────┼──────────────┤
+  │ 429708     │ Duplicado group-a → 409 y         │ 409 CGS:43 [C].   │ Ninguna.                 │ Paso 6 (log) no      │ @pbi-416158. │
+  │ POST       │ warning.                          │                   │                          │ verificable.         │ Nuevo test   │
+  │ ClusterGro │                                   │                   │                          │                      │ del 409 (con │
+  │ up,        │                                   │                   │                          │                      │ nombres      │
+  │ duplicado  │                                   │                   │                          │                      │ aleatorios). │
+  ├────────────┼───────────────────────────────────┼───────────────────┼──────────────────────────┼──────────────────────┼──────────────┤
+  │ 434207     │ 404 y warning Cluster not found.  │ 404 CS:55,        │ Análogo en Tenants:      │ Paso 5 (log) no      │ @pbi-433818  │
+  │ DELETE     │                                   │ Delete:84 [C].    │ Tenants.test.ts:31-44    │ verificable. El      │ provisional: │
+  │ Cluster    │                                   │                   │ (@pbi-433818) comprueba  │ título dice "(400)"  │ ver sección  │
+  │ inexistent │                                   │                   │ 404 y error.message.     │ pero el esperado es  │ de           │
+  │ e          │                                   │                   │                          │ 404.                 │ confirmación │
+  │            │                                   │                   │                          │                      │ . Nuevo      │
+  │            │                                   │                   │                          │                      │ test.        │
+  ├────────────┼───────────────────────────────────┼───────────────────┼──────────────────────────┼──────────────────────┼──────────────┤
+  │ 434208     │ 404 y warning ClusterGroup not    │ 404 CGS:87 [C].   │ Igual que 434207.        │ Igual que 434207.    │ @pbi-433818  │
+  │ DELETE     │ found.                            │                   │                          │                      │ provisional. │
+  │ ClusterGro │                                   │                   │                          │                      │ Nuevo test.  │
+  │ up         │                                   │                   │                          │                      │              │
+  │ inexistent │                                   │                   │                          │                      │              │
+  │ e          │                                   │                   │                          │                      │              │
+  └────────────┴───────────────────────────────────┴───────────────────┴──────────────────────────┴──────────────────────┴──────────────┘
+  
+  Bloque 5: Actualizaciones (PUT y PATCH)
+  
+  ┌────────────┬───────────────────────────────┬───────────────────────────────────┬──────────────────────┬──────────────────────┬─────────
+  ───┐
+  │ ID /       │ Escenarios y resultado        │ Comportamiento actual (código)    │ Cobertura existente  │ No automatizable /   │ Tag y
+        │
+  │ comportami │ esperado original             │                                   │                      │ discrepancias        │ acción
+       │
+  │ ento       │                               │                                   │                      │                      │
+              │
+  ├────────────┼───────────────────────────────┼───────────────────────────────────┼──────────────────────┼──────────────────────┼─────────
+  ───┤
+  │ 451280     │ (a) name nuevo sin            │ Patch:70-85: lee la entidad,      │ Ninguna para         │ El escenario (c) no  │
+  @pbi-43476 │
+  │ PATCH      │ description → 204; la         │ aplica el delta y guarda la       │ Clusters.            │ tiene resultado      │ 4. Nuevo
+     │
+  │ Cluster    │ description se conserva. (b)  │ entidad completa, así que lo      │ Precedente:          │ esperado. Posible    │ test.
+        │
+  │            │ name y description. (c) Solo  │ omitido se conserva [C].          │ Tenants.test.ts:69-1 │ inconsistencia con   │
+              │
+  │            │ repoPath (sin resultado       │ ValidateUpdate (CS:91-102) da 422 │ 04 (escenarios en    │ PUT: ver más abajo.  │
+  │ 451280     │ (a) name nuevo sin          │ Patch:70-85: lee la entidad,   │ Ninguna para        │ El escenario (c)   │ @pbi-434764. │
+  │ PATCH      │ description → 204; la       │ aplica el delta y guarda la    │ Clusters.           │ no tiene resultado │ Nuevo test.  │
+  │ Cluster    │ description se conserva.    │ entidad completa, así que lo   │ Precedente:         │ esperado. Posible  │              │
+  │            │ (b) name y description. (c) │ omitido se conserva [C].       │ Tenants.test.ts:69- │ inconsistencia con │              │
+  │            │ Solo repoPath (sin          │ ValidateUpdate (CS:91-102) da  │ 104 (escenarios en  │ PUT: ver más       │              │
+  │            │ resultado esperado).        │ 422 y 409.                     │ bucle,              │ abajo.             │              │
+  │            │                             │                                │ @pbi-434764).       │                    │              │
+  ├────────────┼─────────────────────────────┼────────────────────────────────┼─────────────────────┼────────────────────┼──────────────┤
+  │ 451543 PUT │ (a) name nuevo y sin        │ Put:66-67 exige cuerpo válido  │ Ninguna para        │ El cuerpo debe     │ @pbi-434764. │
+  │ Cluster    │ description → 204,          │ (VC) [C]. Put:72-75 y          │ Clusters.           │ incluir            │ Nuevo test.  │
+  │            │ description pasa a null.    │ BaseRepository.cs:54           │ Precedente:         │ clusterGroupId,    │              │
+  │            │ (b) name, description y     │ reemplazan la entidad entera:  │ Tenants.test.ts:106 │ name y repoPath.   │              │
+  │            │ repoPath nuevos.            │ lo omitido queda null [C].     │ -137.               │                    │              │
+  ├────────────┼─────────────────────────────┼────────────────────────────────┼─────────────────────┼────────────────────┼──────────────┤
+  │ 451544 PUT │ (a) name nuevo y sin        │ Igual que 451543, pero         │ Ninguna.            │ TC desactualizado: │ @pbi-434764. │
+  │ ClusterGro │ description → description   │ VG:17-19 exige                 │                     │ no incluye         │ Nuevo test   │
+  │ up         │ null. (b) Ambos nuevos.     │ environmentType: un PUT con    │                     │ environmentType.   │ con          │
+  │            │                             │ solo name y description da 400 │                     │                    │ environmentT │
+  │            │                             │ [C].                           │                     │                    │ ype.         │
+  │            │                             │                                │                     │                    │ Actualizar   │
+  │            │                             │                                │                     │                    │ el TC.       │
+  ├────────────┼─────────────────────────────┼────────────────────────────────┼─────────────────────┼────────────────────┼──────────────┤
+  │ 451545     │ (a) Solo name, description  │ Patch:70-85 [C].               │ Ninguna.            │ El paso 3 dice     │ @pbi-434764. │
+  │ PATCH      │ sin cambios. (b) Ambos. (c) │ ValidateEnvironmentType        │                     │ "PUT" en lugar de  │ Nuevo test.  │
+  │ ClusterGro │ Solo description, name sin  │ (CGS:48) no estorba, porque el │                     │ PATCH.             │              │
+  │ up         │ cambios.                    │ delta parte de la entidad      │                     │                    │              │
+  │            │                             │ existente.                     │                     │                    │              │
+  └────────────┴─────────────────────────────┴────────────────────────────────┴─────────────────────┴────────────────────┴──────────────┘
+  
+  Posible inconsistencia entre PUT y PATCH [C por lectura, E para confirmar]
+  
+  - Los validadores VC y VG están declarados para ClusterDto y ClusterGroupDto.
+  - POST y PUT reciben ese tipo y se validan.
+  - PATCH recibe Delta<TDto> y solo mira ModelState (Patch:75).
+  - Hipótesis: un PATCH con repoPath: "" o name: "" podría guardarse, mientras que un PUT equivalente da 400.
+  - Para confirmarlo hay que ejecutar. Si se confirma, sería un posible bug. El precedente #391 no fija ese comportamiento en un test y lo
+  reporta en el PBI.
+  
+  B. Plan de implementación por bloques
+  
+  ┌──────────────────┬─────────────────────────┬────────────────────────────────────────────────┬───────────────────────────────────┐
+  │ Bloque           │ Contenido               │ Reutilizar                                     │ Archivos nuevos                   │
+  ├──────────────────┼─────────────────────────┼────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 1. Alta y        │ 423716, 423719, 423813  │ createCluster, createClusterGroup,             │ e2e/api/tests/Clusters.test.ts    │
+  │ lectura de       │                         │ api.entity('Clusters'), cleanup, UNKNOWN_ID    │ (describe @clusters)              │
+  │ Clusters         │                         │                                                │                                   │
+  ├──────────────────┼─────────────────────────┼────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 2. Alta y        │ 423739, 423741, 423814  │ createClusterGroup,                            │ e2e/api/tests/ClusterGroups.test. │
+  │ lectura de       │                         │ api.entity('ClusterGroups')                    │ ts (describe @cluster-groups)     │
+  │ ClusterGroups    │                         │                                                │                                   │
+  ├──────────────────┼─────────────────────────┼────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 3. Eliminaciones │ 423737 y 423743: solo   │ ClusterDeletes.test.ts:19-66 ya cubre lo       │ Ninguno. Opcional: añadir la      │
+  │                  │ reforzar. 423815: sin   │ funcional                                      │ comprobación de lista al test     │
+  │                  │ test                    │                                                │ existente                         │
+  ├──────────────────┼─────────────────────────┼────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 4. Validación    │ 429701, 429708, 434207, │ expectODataError (ExpectedErrors.ts:16-18),    │ Sub-describes dentro de           │
+  │                  │ 434208                  │ errorMessage (ErrorMessage.ts), UNKNOWN_ID,    │ Clusters.test.ts y                │
+  │                  │                         │ builders                                       │ ClusterGroups.test.ts             │
+  ├──────────────────┼─────────────────────────┼────────────────────────────────────────────────┼───────────────────────────────────┤
+  │ 5. PUT y PATCH   │ 451280, 451543, 451544, │ Patrón de escenarios de                        │ Mismos archivos de los bloques 1  │
+  │                  │ 451545                  │ Tenants.test.ts:69-137,                        │ y 2                               │
+  │                  │                         │ api.entity().update/replace, builders          │                                   │
+  └──────────────────┴─────────────────────────┴────────────────────────────────────────────────┴───────────────────────────────────┘
+  
+  - Estructura de archivos. Sigue la Decisión 2 del ADR-005 (un archivo por comportamiento, no por work item). El precedente #391 usa
+  sub-describes anidados.
+  - Nombres de datos. Todos los nombres se generan con generateClusterPayload y generateClusterGroupPayload. Para duplicados: crear con el
+  builder y repetir el POST con el mismo name y clusterGroupId.
+  - Datos con description. Los builders no la aceptan. Si un test la necesita, puede hacer
+  api.entity('Clusters').create({...generateClusterPayload(id), description}) y registrar cleanup.delete (e2e/README.md:128-134).
+  - Infraestructura adicional. Ninguna es estrictamente necesaria.
+    - Mejoras opcionales y pequeñas: una opción description en los builders (e2e/api/README.md:29), repoPath en TestCluster, y tipos
+  ICluster e IClusterGroup en shared/client/types.ts.
+    - Los tipos y repoPath ahorran un GET previo antes de un PUT. Ninguno exige tocar EntitySet.
+  
+  - Logging. No existe infraestructura (ver decisiones).
+  
+  C. Decisiones pendientes que requieren autorización
+  
+  1. Logs en 11 pasos de 7 TC (423716, 423737, 423739, 423743, 429701, 429708, 434207 y 434208).
+    - Las pruebas de API no pueden leer logs. El servicio e2e no monta docker.sock (docker-compose-testing.yml:140-155).
+    - Las pruebas .NET existentes verifican algunos warnings: ValidationErrorResultFactoryTests.cs:121-136 y
+  ClusterGroupsControllerTests.cs:136,280,337. No encontré ninguna que verifique los logs Information de los servicios de Cluster y
+  ClusterGroup. Eso es una búsqueda acotada, no una revisión exhaustiva.
+    - Opciones:
+      - (a) Mantener los pasos manuales y documentarlo.
+      - (b) Añadir pruebas .NET, fuera de e2e/.
+      - (c) Construir infraestructura de lectura de logs.
+  
+    - Recomiendo (a) o (b). Requiere autorización porque (b) y (c) salen del alcance de Playwright.
+  
+  2. Escrituras en ADO. Actualizar o cerrar TC obsoletos (423815, 423743, 423739, 451544, pasos 4 y 9 de varios) y marcar Automation
+  status. Hay que decidir qué estado reciben los TC parciales.
+  3. Relación Bug 433818 ↔ PBI 422646. Solo afecta a 434207 y 434208.
+    - Si se verifica, el tag pasaría de @pbi-433818 a @pbi-422646.
+    - Evidencia a favor del tag provisional: Tenants.test.ts:31 ya usa @pbi-433818 para el equivalente de Tenants.
+    - Evidencia circunstancial de la relación con 422646: el commit 6338f99e ("Product Backlog Item #422646: Refactor FluentValidation
+  Usage…") toca los validadores de cluster group.
+  
+  4. Convención de tags. #388 (mergeado) y #391 (abierto) difieren.
+    - ¿Se sigue #388, con el PBI más antiguo y sin ID de TC en el código? Recomiendo sí. La regla "más antiguo" no está escrita en el ADR,
+  y conviene que Eli o Quality la confirmen.
+    - ¿Un solo tag por test, o todos los PBIs vinculados? Tenants.test.ts:17 tiene 7 tags. Recomiendo uno solo, como #388.
+  
+  5. Posibles bugs. ¿Se reportan como Bug o se documentan sin fijar el comportamiento en tests?
+    - La inconsistencia entre PUT y PATCH, si se confirma al ejecutar.
+    - La divergencia entre el log del controlador y el PBI 416158.
+  
+  6. Área del describe de eliminaciones. ClusterDeletes.test.ts:18 usa @tenants aunque cubre clusters y grupos. Cambiarlo es ajeno a esta
+  tarea y requiere autorización.
+  
+  No requieren autorización: los builders opcionales y los tipos.
+  
+  Tags propuestos (precedente #388: PBI vinculado más antiguo, sin @pbi-518931)
+  
+  ┌─────────────┬─────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────┐
+  │ Tag         │ TC                              │ Estado                                                                           │
+  ├─────────────┼─────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ @pbi-416045 │ 423716, 423719, 423737, 423739, │ Verificado en la matriz que dio el usuario                                       │
+  │             │ 423741, 423743, 423813, 423814, │                                                                                  │
+  │             │ 423815                          │                                                                                  │
+  ├─────────────┼─────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ @pbi-416158 │ 429701, 429708                  │ Verificado. Los vinculados son PBI 416158 y 430106 y el Bug 433818, y 416158     │
+  │             │                                 │ tiene el ID menor. Usé el ID como indicador de antigüedad porque los CSV no      │
+  │             │                                 │ traen fechas de creación.                                                        │
+  ├─────────────┼─────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ @pbi-433818 │ 434207, 434208                  │ Necesita confirmación (decisión 3)                                               │
+  ├─────────────┼─────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ @pbi-434764 │ 451280, 451543, 451544, 451545  │ Verificado                                                                       │
+  └─────────────┴─────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────┘
+  
+  Las etiquetas de área ya existen: @clusters y @cluster-groups (e2e/tags.ts:11-12).
+  
+  Trazabilidad de los IDs de Test Case
+  
+  - Sin ID de TC en tags (ADR-005 :48 rechazó @tc-), en títulos (:34) ni en el código (#388: "No test carries a Test Case ID").
+  - La trazabilidad vive en la tabla de la descripción del PR: TC → archivo → tag → pasos no automatizados. Es lo que hicieron #388 y #391.
+  - Tras el merge, actualizar Automation status en ADO. Es el plan declarado en #391. No verifiqué si se ejecutó.
+  - Los comentarios // ADO Test Case N de #391 no están aprobados. Si se quieren, hay que decidirlo (decisión 4).
+  
+  D. Propuesta de validación
+  
+  No tengo el texto de los criterios de aceptación del PBI 518931: no está en los CSV ni en el repo. Propongo una validación basada en
+  evidencia y que se contraste con ellos cuando los pasen.
+  
+  1. Disposición de los 17 TC. Cada uno queda como automatizado, cubierto por un test existente, obsoleto o con límite documentado. La
+  evidencia es la tabla del PR.
+  2. pnpm check en e2e/ (e2e/README.md:154). Debe pasar tsc, ESLint, Prettier y el chequeo de tags (cada test con @pbi- y un único tag de
+  área).
+  3. Ejecución por tag. Correr --grep @pbi-416045, @pbi-416158, @pbi-433818 y @pbi-434764, y luego --project=api completo. En CI, el check
+  E2E (api).
+  4. Confirmar los puntos [E].
+    - Forma de fila de las listas.
+    - null frente a "" en description.
+    - Cuerpos de error del 400.
+    - Comportamiento de PATCH con valores vacíos.
+  
+  5. Idempotencia y limpieza.
+    - Los builders registran cleanup (CleanupFixture.ts:29-30), que falla si algún borrado falla (e2e/README.md:126).
+    - Repetir la suite con --repeat-each y en paralelo.
+    - Contar cuántos e2e-cluster-* y e2e-cluster-group-* quedan.
+  
+  6. Calidad de las aserciones. Cada test verifica el estado posterior (GET o lista), no solo el status.
+  7. Un solo cambio por prueba. Cada nuevo test debería fallar si se rompe su comportamiento. Es una comprobación que puedo proponer, no
+  hecha.
+  
+  Lo que no pude verificar
+  
+  - El comentario histórico de Eli sobre la cascada.
+  - Los criterios de aceptación del PBI 518931.
+  - La relación Bug 433818 ↔ PBI 422646.
+  - Todo lo marcado [E], porque no ejecuté nada.
+ 
+▸ Credits: turn 16.63 • session 21.64 | Time: 4m 55s
 
-Ya terminamos la extracción de información de Azure DevOps. Los 17 Test Cases tienen Automation Status = Not Automated.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 20%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Archivos disponibles:
-- /tmp/518931/data.csv
-- /tmp/518931/518931-test-case-relations.csv
-
-El primer CSV contiene los pasos originales y resultados esperados en formato XML/HTML. El segundo contiene los Work Items relacionados, pero su exportación no conserva las relaciones individuales.
-
-La matriz de relaciones verificada manualmente en Azure DevOps es:
-
-423716: PBI 416045, 416158, 430106
-423719: PBI 416045, 430106
-423737: PBI 416045, 416158
-423739: PBI 416045, 416158
-423741: PBI 416045
-423743: PBI 416045, 416158
-423813: PBI 416045, 430106
-423814: PBI 416045
-423815: PBI 416045
-429701: PBI 416158, 430106; Bug 433818
-429708: PBI 416158; Bug 433818
-434207: Bug 433818
-434208: Bug 433818
-451280: PBI 434764
-451543: PBI 434764
-451544: PBI 434764
-451545: PBI 434764
-
-El título del Bug 433818 contiene la referencia [PBI 422646], pero esa relación todavía no está verificada.
-
-El PBI 416045 originalmente permitía la eliminación en cascada de Clusters al eliminar un ClusterGroup. Eli confirmó ese comportamiento en un comentario histórico. Debemos contrastarlo con el comportamiento actual y el PBI 514636.
-
-Realiza exclusivamente un análisis de solo lectura.
-
-No repitas la investigación general de ADR-005, Starter, tags ni precedentes que ya realizaste. Reutiliza tus hallazgos anteriores.
-
-Objetivos:
-
-1. Lee y analiza todos los pasos y resultados esperados de los 17 Test Cases del CSV. No te limites a sus títulos.
-
-2. Compara cada caso con el comportamiento actual de los endpoints, sus validaciones, reglas de negocio y pruebas existentes.
-
-3. Identifica qué pasos ya tienen cobertura automatizada, cuáles requieren nuevas pruebas, cuáles están obsoletos y cuáles no son verificables mediante la API.
-
-4. Examina especialmente:
-- Diferencias entre los códigos HTTP documentados y actuales.
-- Eliminación en cascada versus restricciones actuales de eliminación.
-- Validaciones de logs internos, incluyendo las presentes en casos cuyos títulos no mencionan logging.
-- Inconsistencias entre PUT y PATCH.
-- Creación y actualización con propiedades opcionales.
-- Persistencia y limpieza de datos.
-
-5. Propón los tags @pbi correspondientes siguiendo el precedente aprobado del PR #388. Identifica por separado cualquier caso cuya referencia necesite confirmación.
-
-6. Propón cómo mantener la trazabilidad de los ADO Test Case IDs siguiendo ADR-005 y el precedente aprobado.
-
-7. Identifica los archivos, fixtures, builders y helpers que deberían reutilizarse. Justifica cualquier infraestructura adicional estrictamente necesaria.
-
-Entrega:
-
-A. Una matriz de los 17 Test Cases que incluya:
-- ID.
-- Comportamiento.
-- Escenarios originales.
-- Resultado esperado original.
-- Comportamiento actual sustentado por código.
-- Cobertura existente.
-- Pasos no automatizables mediante API.
-- Discrepancias u obsolescencia.
-- Tag @pbi propuesto.
-- Acción recomendada.
-
-B. Un plan de implementación por bloques funcionales, indicando archivos existentes que podrían reutilizarse y archivos nuevos necesarios.
-
-C. Decisiones pendientes que realmente requieran autorización.
-
-D. Propuesta de validación para cumplir todos los criterios de aceptación del PBI.
-
-Incluye referencias concretas a archivos y líneas como evidencia. Distingue los comportamientos comprobados mediante código de aquellos que requieren ejecución para confirmarse.
-
-No descartes un Test Case completo únicamente porque uno de sus pasos requiere verificar logs. Evalúa si su comportamiento funcional puede automatizarse y documenta la limitación.
-
-No modifiques archivos, no ejecutes pruebas, no cambies configuraciones, no instales dependencias y no realices operaciones de escritura en Git o Azure DevOps.
-
-No tomes decisiones definitivas de implementación.
-
-Responde en español.
+›  ask a question or describe a task ↵
