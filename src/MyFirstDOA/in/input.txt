@@ -1,1 +1,1 @@
-code -g /workspaces/dev-portal/e2e/ui/tests/adminUi/TemplateProductVersions.test.ts:24 /workspaces/dev-portal/e2e/ui/src/utils/ApiHelpers.ts:648
+Thanks for the detailed feedback, Eli. I'm reviewing your comments and will follow up with my thoughts and proposed changes.
