@@ -1,105 +1,43 @@
-• Implementé el bloque 4 en dos archivos nuevos y pnpm check terminó con exit 0 y 0 errores. No ejecuté estos 6 tests contra el stack, así
-  que sus aserciones aún no se han comprobado contra el servicio real.
-  
-  Archivos
-  
-  - Nuevos: e2e/api/tests/ClusterErrors.test.ts y e2e/api/tests/ClusterGroupErrors.test.ts.
-  - Organización: creé archivos nuevos porque este comportamiento (rechazos y errores) no es el de "create and read" de Clusters.test.ts y
-  ClusterGroups.test.ts. Así sigo la Decisión 2 del ADR-005 y no altero los archivos ya validados. Cada archivo tiene un solo describe y
-  ninguno anidado.
-  - Sin cambios nuevos: no toqué Clusters.test.ts, ClusterGroups.test.ts, ClusterDeletes.test.ts, el backend, dependencias ni
-  configuración. ClusterDeletes.test.ts aparece modificado en git status por el bloque 3.
-  
-  Escenarios implementados
-  
-  ┌───────────────────────────────────┬────────────────────────────────────────────────────────────────────┬───────────┬─────────────┐
-  │ Describe y tag de área            │ Test                                                               │ Test Case │ Tag de PBI  │
-  ├───────────────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────┼─────────────┤
-  │ Cluster request errors            │ a cluster posted into a cluster group that does not exist returns  │ 429701    │ @pbi-416158 │
-  │ (@clusters)                       │ 422 and is not stored                                              │           │             │
-  ├───────────────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────┼─────────────┤
-  │                                   │ a cluster posted with the name of another cluster in the same      │ 429701    │ @pbi-416158 │
-  │                                   │ group returns 409 and keeps one                                    │           │             │
-  ├───────────────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────┼─────────────┤
-  │                                   │ a cluster posted with an empty repo path returns 400 and is not    │ 429701    │ @pbi-416158 │
-  │                                   │ stored                                                             │           │             │
-  ├───────────────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────┼─────────────┤
-  │                                   │ deleting a cluster that does not exist returns 404                 │ 434207    │ @pbi-433818 │
-  ├───────────────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────┼─────────────┤
-  │ Cluster group request errors      │ a cluster group posted with the name of another cluster group      │ 429708    │ @pbi-416158 │
-  │ (@cluster-groups)                 │ returns 409 and keeps one                                          │           │             │
-  ├───────────────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────┼─────────────┤
-  │                                   │ deleting a cluster group that does not exist returns 404           │ 434208    │ @pbi-433818 │
-  └───────────────────────────────────┴────────────────────────────────────────────────────────────────────┴───────────┴─────────────┘
-  
-  Qué verifica cada test:
-  - 422 de 429701. Usa UNKNOWN_ID como grupo y comprueba el cuerpo completo con expectODataError: ClusterGroup does not exist. Después
-  verifica con un count que no se guardó ningún cluster con ese nombre.
-  - 409 de 429701 y 429708. El duplicado reutiliza el name (y el grupo, en el caso del cluster) de una entidad creada con el builder.
-  Comprueba el mensaje exacto y que sigue habiendo una sola entidad.
-  - 400 de 429701. Envía repoPath: '' y comprueba que el mensaje contiene 'Repo Path' must not be empty. Verifica con un count que no se
-  guardó ningún cluster con ese nombre.
-  - 404 de 434207 y 434208. Borran UNKNOWN_ID y comprueban Cluster not found. y ClusterGroup not found.. Antes crearon una entidad real y
-  comprueban que sigue existiendo, para que el 404 no pase por un efecto lateral.
-  
-  Reutilización:
-  - expectODataError, errorMessage, UNKNOWN_ID, createCluster, createClusterGroup, generateClusterPayload, generateClusterGroupPayload,
-  odataString, api.entity(...) y cleanup.
-  - Los mensajes esperados están en una constante Errors local en cada archivo, como en ClusterDeletes.test.ts.
-  - Los nombres son únicos porque vienen de los generadores.
-  - No hay IDs de Test Case en el código.
-  
-  Trazabilidad (tabla para el PR)
-  
-  ┌───────────┬────────────────────────────┬─────────────────┬─────────────┐
-  │ Test Case │ Archivo                    │ Tag de área     │ Tag de PBI  │
-  ├───────────┼────────────────────────────┼─────────────────┼─────────────┤
-  │ 429701    │ ClusterErrors.test.ts      │ @clusters       │ @pbi-416158 │
-  ├───────────┼────────────────────────────┼─────────────────┼─────────────┤
-  │ 429708    │ ClusterGroupErrors.test.ts │ @cluster-groups │ @pbi-416158 │
-  ├───────────┼────────────────────────────┼─────────────────┼─────────────┤
-  │ 434207    │ ClusterErrors.test.ts      │ @clusters       │ @pbi-433818 │
-  ├───────────┼────────────────────────────┼─────────────────┼─────────────┤
-  │ 434208    │ ClusterGroupErrors.test.ts │ @cluster-groups │ @pbi-433818 │
-  └───────────┴────────────────────────────┴─────────────────┴─────────────┘
-  
-  Usé @pbi-433818 porque lo indicaste, siguiendo Tenants.test.ts:31. En el análisis previo anoté que, si la relación del Bug 433818 con el
-  PBI 422646 se verificaba, la regla de #388 apuntaría a @pbi-422646. Si quieres aplicar esa regla, cambia dos tags. No lo hice.
-  
-  Pasos de logging no verificables por API
-  
-  El cliente e2e solo llega al servicio por HTTP y no hay infraestructura de lectura de logs. Quedan sin automatizar:
-  - 429701 paso 6: el warning ClusterGroup does not exist. El código lo emite (ClusterService.cs:75 vía Post:73).
-  - 429701 paso 9: el warning de duplicado. Lo emite ClusterService.cs:78 vía Post:88.
-  - 429701 paso 11: el warning Validation failed for action Post in Clusters: 'Repo Path' must not be empty. Lo emite
-  ValidationErrorResultFactory.cs:17. El nombre exacto de acción y controlador en el log no está confirmado.
-  - 429708 paso 6: el warning A cluster group with this Name already exists. (ClusterGroupService.cs:43).
-  - 434207 paso 5: el warning Cluster not found. (ClusterService.cs:55, vía Delete:84).
-  - 434208 paso 5: el warning ClusterGroup not found. (ClusterGroupService.cs:87).
-  
-  Limitaciones
-  
-  1. Forma del cuerpo de error.
-    - Para 409 y 404 usé expectODataError, que compara { error: { code, message } }. Hay precedentes de ese formato para 409 y 404 en otras
-  entidades, pero no para Clusters.
-    - Para el 400, errorMessage asume el sobre error.message. Es la parte con más riesgo: el cuerpo lo escribe BadRequestODataResult y no
-  se ha ejecutado.
-    - Si el formato difiere, el test fallará en la primera corrida y habrá que ajustar la aserción.
-  
-  2. Mensaje del 400. Es el texto por defecto de FluentValidation. Si cambia la versión o el idioma, el test fallará.
-  3. Títulos de TC desactualizados. 434207 y 434208 dicen "(400)" pero esperan 404. 429701 dice "(400)" pero cubre 422, 409 y 400.
-  
-  Resultado de pnpm check
-  - tsc: sin errores.
-  - ESLint: 0 errores y 35 warnings, los mismos del bloque 3 y todos preexistentes. Ninguno en los dos archivos nuevos.
-  - Prettier: todos los archivos conformes. Antes de pnpm check formateé solo estos dos archivos con prettier --write.
-  - Chequeo de tags: Tag check passed: 411 tests, each with a @pbi- tag and one area tag. Antes eran 405 y este bloque suma 6.
-  
-  Siguen pendientes la tabla de trazabilidad del PR y los cambios en ADO. Tampoco hice commit ni push.
- 
-▸ Credits: turn 3.40 • session 36.01 | Time: 51s
+Los primeros cuatro bloques del PBI AB#518931 están implementados y validados contra la API real:
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 24%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+- Clusters.test.ts: 4 passed.
+- ClusterGroups.test.ts: 7 passed.
+- ClusterDeletes.test.ts: 3 passed.
+- ClusterErrors.test.ts y ClusterGroupErrors.test.ts: 6 passed.
 
-›  ask a question or describe a task ↵
+Continúa exclusivamente con el bloque 5: actualizaciones PUT y PATCH.
+
+Test Cases:
+- 451280: PATCH Cluster.
+- 451543: PUT Cluster.
+- 451544: PUT ClusterGroup.
+- 451545: PATCH ClusterGroup.
+
+Utiliza los pasos originales de /tmp/518931/data.csv y tu análisis anterior.
+
+Instrucciones:
+- Cubre todos los escenarios funcionales de estos cuatro Test Cases.
+- Crea ClusterUpdates.test.ts y ClusterGroupUpdates.test.ts.
+- Sigue ADR-005 y Starter.test.ts, con un solo describe por archivo y sin describes anidados.
+- Utiliza @clusters y @cluster-groups según corresponda.
+- Utiliza @pbi-434764 en todas las pruebas nuevas.
+- Reutiliza los clientes, builders, fixtures y cleanup existentes.
+- Reutiliza el patrón de PUT y PATCH de Tenants.test.ts cuando corresponda.
+- Verifica HTTP 204 y la persistencia mediante GET.
+- Comprueba que PATCH conserva las propiedades no enviadas.
+- Comprueba que PUT reemplaza las propiedades y que la descripción omitida queda conforme al contrato actual.
+- Incluye environmentType y las demás propiedades obligatorias cuando corresponda.
+- Utiliza datos independientes y nombres únicos.
+- Documenta las discrepancias de los Test Cases originales.
+- No conviertas posibles defectos de validación PATCH en comportamientos esperados.
+- No incluyas IDs de Test Cases en el código.
+- No alteres las pruebas previamente validadas.
+- No modifiques el backend, dependencias ni configuraciones.
+- No amplíes el alcance.
+- No realices commits ni push.
+
+Ejecuta pnpm check al finalizar.
+
+Reporta archivos modificados, escenarios implementados, trazabilidad, limitaciones y resultados reales de pnpm check.
+
+Código en inglés. Responde en español.
