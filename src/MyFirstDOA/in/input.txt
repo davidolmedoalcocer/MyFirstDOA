@@ -1,118 +1,32 @@
-• Implementé el bloque 5 en dos archivos nuevos. pnpm check terminó con exit 0 y 0 errores. No ejecuté estos 10 tests contra el stack, así
-  que sus aserciones aún no están comprobadas contra el servicio real.
-  
-  Archivos
-  
-  - Nuevos: e2e/api/tests/ClusterUpdates.test.ts y e2e/api/tests/ClusterGroupUpdates.test.ts.
-  - No toqué las pruebas de los bloques anteriores, el backend, dependencias ni configuración.
-  - Cada archivo tiene un solo describe, sin describes anidados, y todos los tests llevan @pbi-434764.
-  - No hay IDs de Test Case en el código.
-  
-  Escenarios implementados
-  
-  Cluster updates (@clusters)
-  
-  ┌───────────────────────────────────────────┬──────────────────┬───────────────────────────────────────────────────────────────────┐
-  │ Test                                      │ Test Case        │ Qué verifica                                                      │
-  ├───────────────────────────────────────────┼──────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ PATCH changes the name and keeps the      │ 451280 (paso 6)  │ PATCH solo con name. El GET conserva description, clusterGroupId  │
-  │ other properties                          │                  │ y repoPath.                                                       │
-  ├───────────────────────────────────────────┼──────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ PATCH changes the name and the            │ 451280 (paso 9)  │ PATCH con name y description. El GET conserva clusterGroupId y    │
-  │ description and keeps the group and repo  │                  │ repoPath.                                                         │
-  │ path                                      │                  │                                                                   │
-  ├───────────────────────────────────────────┼──────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ PATCH changes the repo path and keeps the │ 451280 (paso 10) │ PATCH solo con repoPath. El GET conserva los demás campos.        │
-  │ other properties                          │                  │                                                                   │
-  ├───────────────────────────────────────────┼──────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ PUT replaces the name and clears the      │ 451543 (paso 6)  │ PUT con clusterGroupId, name y repoPath, sin description. El GET  │
-  │ description it leaves out                 │                  │ muestra el nombre nuevo y description nulo o ausente.             │
-  ├───────────────────────────────────────────┼──────────────────┼───────────────────────────────────────────────────────────────────┤
-  │ PUT replaces the name, the description    │ 451543 (paso 9)  │ PUT con las tres propiedades nuevas. El GET las devuelve todas.   │
-  │ and the repo path                         │                  │                                                                   │
-  └───────────────────────────────────────────┴──────────────────┴───────────────────────────────────────────────────────────────────┘
-  
-  Cluster group updates (@cluster-groups)
-  
-  ┌─────────────────────────────────────────────────┬──────────────────┬─────────────────────────────────────────────────────────────┐
-  │ Test                                            │ Test Case        │ Qué verifica                                                │
-  ├─────────────────────────────────────────────────┼──────────────────┼─────────────────────────────────────────────────────────────┤
-  │ PATCH changes the name and keeps the            │ 451545 (paso 6)  │ PATCH solo con name. El GET conserva description y          │
-  │ description and environment type                │                  │ environmentType.                                            │
-  ├─────────────────────────────────────────────────┼──────────────────┼─────────────────────────────────────────────────────────────┤
-  │ PATCH changes the name and the description and  │ 451545 (paso 9)  │ PATCH con ambos. El GET conserva environmentType.           │
-  │ keeps the environment type                      │                  │                                                             │
-  ├─────────────────────────────────────────────────┼──────────────────┼─────────────────────────────────────────────────────────────┤
-  │ PATCH changes the description and keeps the     │ 451545 (paso 10) │ PATCH solo con description. El GET conserva name.           │
-  │ name and environment type                       │                  │                                                             │
-  ├─────────────────────────────────────────────────┼──────────────────┼─────────────────────────────────────────────────────────────┤
-  │ PUT replaces the name and clears the            │ 451544 (paso 6)  │ PUT con name y environmentType, sin description. El GET     │
-  │ description it leaves out                       │                  │ muestra description nulo o ausente.                         │
-  ├─────────────────────────────────────────────────┼──────────────────┼─────────────────────────────────────────────────────────────┤
-  │ PUT replaces the name and the description       │ 451544 (paso 9)  │ PUT con name, description y environmentType. El GET los     │
-  │                                                 │                  │ devuelve.                                                   │
-  └─────────────────────────────────────────────────┴──────────────────┴─────────────────────────────────────────────────────────────┘
-  
-  Detalles comunes:
-  - Cada test crea su propio dato con una description y, en grupos, con environmentType: 'Production'. Así se distingue una propiedad
-  conservada de una borrada o reiniciada al valor por defecto (Test).
-  - El PATCH y el PUT usan update y replace, cuyo estado esperado por defecto es 204. El cliente lo exige y no repetí esa aserción.
-  - La persistencia se comprueba con un GET por clave y toMatchObject.
-  - Los nombres son únicos con randomSuffix.
-  - Los clusters usan createClusterGroup. Los helpers locales del archivo hacen el POST con description, porque los builders no la aceptan.
-  Cada uno registra cleanup.delete.
-  
-  Trazabilidad (tabla para el PR)
-  
-  ┌───────────┬─────────────────────────────┬─────────────────┬─────────────┐
-  │ Test Case │ Archivo                     │ Tag de área     │ Tag de PBI  │
-  ├───────────┼─────────────────────────────┼─────────────────┼─────────────┤
-  │ 451280    │ ClusterUpdates.test.ts      │ @clusters       │ @pbi-434764 │
-  ├───────────┼─────────────────────────────┼─────────────────┼─────────────┤
-  │ 451543    │ ClusterUpdates.test.ts      │ @clusters       │ @pbi-434764 │
-  ├───────────┼─────────────────────────────┼─────────────────┼─────────────┤
-  │ 451544    │ ClusterGroupUpdates.test.ts │ @cluster-groups │ @pbi-434764 │
-  ├───────────┼─────────────────────────────┼─────────────────┼─────────────┤
-  │ 451545    │ ClusterGroupUpdates.test.ts │ @cluster-groups │ @pbi-434764 │
-  └───────────┴─────────────────────────────┴─────────────────┴─────────────┘
-  
-  Discrepancias de los Test Cases originales
-  
-  - 451544 (PUT ClusterGroup). No menciona environmentType, que hoy es obligatorio en el PUT. El test lo incluye, porque sin él el servicio
-  respondería 400 (AddClusterGroupDtoValidator.cs:17-19). Hay que actualizar el TC.
-  - 451545 (PATCH ClusterGroup). El paso 3 dice "Expand PUT" y debería decir PATCH.
-  - 451280 paso 10. El TC no da resultado esperado. Asumí que el repoPath cambia y que los demás campos se conservan, y el test lo refleja.
-  Conviene que ADO lo confirme.
-  - 451543 (PUT Cluster). El TC dice "remove description" sin aclarar que el PUT sigue necesitando clusterGroupId, name y repoPath. Los
-  envié.
-  - Pasos de Swagger. Abrir Swagger y ejecutar no se traducen a código, porque el cliente reemplaza esa interacción.
-  - Logging. Ninguno de estos cuatro TC tiene pasos de logging.
-  
-  Limitaciones
-  
-  1. Descripción omitida en el PUT. Comprobé el contrato por código: el PUT reemplaza la entidad completa y la descripción queda null
-  (BaseModelODataControllerPut.cs:72-75, BaseRepository.cs:54). Los tests aceptan nulo o ausente (description ?? null), como en los bloques
-  anteriores.
-  2. PATCH que conserva propiedades. Se basa en que el servicio carga la entidad, aplica el cambio y guarda el resultado completo. Lo
-  confirma el PATCH de Tenants (Tenants.test.ts:69-104), pero no he ejecutado estos tests.
-  3. Validación de PATCH, sin fijar comportamiento. No hay ningún test de PATCH con valores vacíos, como name: "" o repoPath: "". La
-  posible inconsistencia entre PUT, que valida, y PATCH, que probablemente no, sigue sin confirmar, y no la convertí en comportamiento
-  esperado.
-  4. PUT y PATCH con errores. Quedaron fuera de alcance: nombre duplicado, grupo inexistente y claves desconocidas. Esos escenarios no
-  están en estos Test Cases.
-  5. Cobertura repartida. Los PATCH de nombre y descripción de cluster no cubren un PATCH de clusterGroupId, que tampoco está en los TC.
-  
-  Resultado de pnpm check
-  - tsc: sin errores.
-  - ESLint: 0 errores y 35 warnings, los mismos del bloque 4 y todos preexistentes. Ninguno en los dos archivos nuevos.
-  - Prettier: todos los archivos conformes. Antes de pnpm check formateé solo estos dos archivos con prettier --write.
-  - Chequeo de tags: Tag check passed: 421 tests, each with a @pbi- tag and one area tag. Antes eran 411 y este bloque suma 10.
-  
-  Siguen pendientes la tabla de trazabilidad del PR y los cambios en ADO. Tampoco hice commit ni push.
- 
-▸ Credits: turn 3.65 • session 39.66 | Time: 53s
+Los cinco bloques del PBI AB#518931 fueron implementados y validados contra la API real.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 24%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+Resultados confirmados:
+- Clusters.test.ts: 4 passed.
+- ClusterGroups.test.ts: 7 passed.
+- ClusterDeletes.test.ts: 3 passed.
+- ClusterErrors.test.ts y ClusterGroupErrors.test.ts: 6 passed.
+- ClusterUpdates.test.ts y ClusterGroupUpdates.test.ts: 10 passed.
 
-›  ask a question or describe a task ↵
+Total: 30 pruebas exitosas.
+
+Realiza exclusivamente una revisión final de cobertura de los siete archivos involucrados contra los 17 Test Cases originales de /tmp/518931/data.csv.
+
+No repitas la investigación histórica ni el análisis general del repositorio.
+
+Verifica:
+- Que cada escenario funcional original tenga una aserción correspondiente.
+- Si omitir description es suficiente para cubrir los escenarios que solicitan dejarla vacía.
+- Que las pruebas verifican correctamente el estado HTTP, los datos devueltos y la persistencia cuando corresponde.
+- Que los datos de prueba y cleanup sean correctos.
+- Que la organización y etiquetas respeten ADR-005.
+- Que no exista código innecesario o cambios fuera del alcance.
+
+Consolida las excepciones conocidas de logging, documentación obsoleta y el TC 423815.
+
+Entrega una matriz final de los 17 Test Cases con archivo, pruebas correspondientes, cobertura y excepciones.
+
+Identifica únicamente correcciones estrictamente necesarias para satisfacer el PBI. No propongas mejoras opcionales ni ampliaciones de alcance.
+
+No modifiques archivos, no ejecutes pruebas, no realices commits ni push.
+
+Responde en español.
