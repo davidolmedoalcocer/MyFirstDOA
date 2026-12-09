@@ -1,33 +1,66 @@
-Los bloques 1 y 2 del PBI AB#518931 están implementados y validados mediante Playwright:
-- Clusters.test.ts: 4 passed.
-- ClusterGroups.test.ts: 7 passed.
+• Completé el bloque 3 con un único cambio en e2e/api/tests/ClusterDeletes.test.ts (+7/−1). pnpm check terminó con exit 0 y 0 errores. No
+  ejecuté el test modificado contra el stack, así que sus aserciones nuevas aún no se han comprobado contra el servicio real.
+  
+  Cambio realizado
+  
+  Modifiqué solo el test an empty cluster and an empty cluster group can be deleted. No toqué Clusters.test.ts, ClusterGroups.test.ts, el
+  backend, dependencias ni configuración. El tag de área @tenants no cambió.
+  
+  - Tags. Pasó de @pbi-514636 a ['@pbi-514636', '@pbi-416045']. Los otros dos tests de ClusterDeletes conservan sus tags.
+  - Antes del borrado. count(id eq …) es 1 para el cluster y para el grupo. Así la ausencia posterior no puede cumplirse por un filtro que
+  no encuentra nada.
+  - Después del borrado. count(id eq …) es 0 en ambas listas. Se conservan los GET por clave que ya daban 404.
+  - Status. Los DELETE siguen sin expectedStatus, por lo que el cliente exige 204. Un comentario lo indica.
+  - Comentarios. No hay IDs de Test Case en el código.
+  
+  Cobertura por Test Case
+  
+  ┌─────────────────────────────────────┬───────────────────────────────┬─────────────────────────────────────────────────────────────┐
+  │ Test Case                           │ Estado                        │ Cobertura                                                   │
+  ├─────────────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 423737 DELETE Cluster               │ Cubierto                      │ ClusterDeletes.test.ts:53-70: 204, GET por clave 404 y      │
+  │                                     │                               │ ausencia en la lista, ahora comprobada. Con tenants: :36-51 │
+  │                                     │                               │ y ReferenceStatus.test.ts:143-151 (422).                    │
+  ├─────────────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 423743 DELETE ClusterGroup          │ Cubierto                      │ El mismo test: 204 (no 200 como dice el TC), GET 404 y      │
+  │                                     │                               │ ausencia en la lista.                                       │
+  ├─────────────────────────────────────┼───────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 423815 DELETE de grupo con clusters │ No automatizado, por decisión │ ClusterDeletes.test.ts:19-34 verifica el comportamiento     │
+  │                                     │                               │ actual: el DELETE devuelve 422 con el mensaje exacto y no   │
+  │                                     │                               │ borra el grupo ni el cluster. Está etiquetado @pbi-514636.  │
+  └─────────────────────────────────────┴───────────────────────────────┴─────────────────────────────────────────────────────────────┘
+  
+  Excepciones documentadas
+  
+  1. 423815, cascada. No se automatiza. AB#514636 la reemplazó por restricción: ClusterGroupService.cs:90-92 y
+  restrict_cluster_deletes.yaml:6-19. El TC debe marcarse obsoleto o reescribirse, y eso requiere escritura en ADO que no hice.
+  2. 423743, código 200. El TC espera 200 y el contrato actual es 204. Hay que actualizar el TC.
+  3. 423743, paso 9. El TC pide Warning: Validation failed for delete cluster group operation. Ese texto no existe en el código. Para un id
+  inexistente el servicio responde 404 con ClusterGroup not found. (ClusterGroupService.cs:87). Ese 404 pertenece al TC 434208 (bloque 4) y
+  no lo implementé.
+  4. Logs no verificables por API. El cliente e2e solo llega al servicio por HTTP:
+    - 423737, paso 7: Deleting cluster with name… y Successfully deleted cluster with name…. El código los emite (ClusterService.cs:37,49).
+    - 423737, paso 8: Received request to delete cluster. El código emite Received request to delete entity of type Cluster, que no
+  coincide con el TC.
+    - 423743, pasos 7 y 8: igual, con CGS:69,81.
+    - 423743, paso 9: no existe en el código (ver arriba).
+    - 423815 no tiene pasos de logging.
+  
+  5. Pasos de Swagger y "Request Body". El id de DELETE va en la ruta, no en un cuerpo, y el cliente reemplaza la interacción con Swagger.
+  6. Área @tenants. Sigue siendo la de ClusterDeletes.test.ts, aunque cubre clusters y grupos. Lo dejé como indicaste.
+  
+  Resultado de pnpm check
+  - tsc: sin errores.
+  - ESLint: 0 errores y 35 warnings, todos preexistentes. Bajó de 36 a 35 respecto a los bloques anteriores, y no apareció ninguno en
+  ClusterDeletes.test.ts. No investigué por qué cambió el total.
+  - Prettier: todos los archivos conformes.
+  - Chequeo de tags: Tag check passed: 405 tests, each with a @pbi- tag and one area tag. No cambió, porque no añadí tests.
+  
+  Siguen pendientes la tabla de trazabilidad del PR y los cambios en ADO. Tampoco hice commit ni push.
+ 
+▸ Credits: turn 2.74 • session 32.61 | Time: 31s
 
-Continúa exclusivamente con el bloque 3: eliminaciones.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 23%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Test Cases:
-- 423737: DELETE Cluster.
-- 423743: DELETE ClusterGroup.
-- 423815: DELETE ClusterGroup con Clusters asociados.
-
-Utiliza los pasos originales de /tmp/518931/data.csv y tu análisis anterior.
-
-Instrucciones:
-- Reutiliza ClusterDeletes.test.ts y su cobertura existente.
-- Completa únicamente las aserciones funcionales faltantes de 423737 y 423743, incluyendo la ausencia de las entidades eliminadas en las listas cuando corresponda.
-- Utiliza el contrato HTTP actual (204).
-- Conserva los tags existentes y añade @pbi-416045 a las pruebas correspondientes si es necesario para la trazabilidad.
-- No cambies el tag de área existente.
-- No dupliques pruebas que ya cubren el comportamiento.
-- No automatices la eliminación en cascada del TC 423815, porque ese comportamiento quedó obsoleto mediante AB#514636.
-- Documenta la cobertura existente del comportamiento actual de restricción de eliminación con HTTP 422.
-- Documenta los pasos de logging no verificables mediante API.
-- No modifiques Clusters.test.ts ni ClusterGroups.test.ts.
-- No modifiques el backend, dependencias ni configuraciones.
-- No implementes otros bloques.
-- No realices commits ni push.
-
-Ejecuta pnpm check al finalizar.
-
-Reporta los cambios realizados, cobertura por Test Case, excepciones documentadas y resultados reales de pnpm check.
-
-Código en inglés. Responde en español.
+›  ask a question or describe a task ↵
