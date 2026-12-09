@@ -1,1 +1,1 @@
-git fetch origin --prune && git branch -r --list 'origin/pbi/518931*'
+git switch -c pbi/518931_automate-manual-clusters-api-test-cases-in-playwright origin/develop
