@@ -1,33 +1,81 @@
-El plan de implementación del PBI AB#518931 está autorizado.
+• Implementé el bloque 1 en e2e/api/tests/Clusters.test.ts, el único archivo nuevo (git status no muestra otros cambios). pnpm check en
+  e2e/ terminó con exit 0 y 0 errores. No ejecuté los tests contra el stack, así que sus aserciones contra el servicio real aún no están
+  comprobadas.
+  
+  Resultado de pnpm check
+  
+  - tsc: sin errores.
+  - ESLint: 0 errores y 36 warnings. Todos están en archivos preexistentes (ProductVersions, Tenants, DeploymentRequest, etc.) y ninguno en
+  Clusters.test.ts.
+  - Prettier: todos los archivos conformes.
+  - Chequeo de tags: Tag check passed: 398 tests, each with a @pbi- tag and one area tag.
+  
+  Escenarios implementados
+  
+  El archivo tiene un solo describe, Cluster create and read, con tag @clusters. Cada test lleva @pbi-416045 y ningún ID de Test Case
+  aparece en el código.
+  
+  ┌──────────────────────────────────┬──────────────────────────┬────────────────────────────────────────────────────────────────────┐
+  │ Test                             │ Test Case                │ Qué verifica                                                       │
+  ├──────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ a cluster created with a         │ 423716                   │ POST con description. El cuerpo de la respuesta y un GET por clave │
+  │ description is stored with all   │                          │ contienen id, clusterGroupId, name, description y repoPath con los │
+  │ its properties                   │                          │ valores enviados.                                                  │
+  ├──────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ a cluster created without a      │ 423716 (paso 10)         │ POST sin description. La respuesta y el GET por clave devuelven    │
+  │ description is stored with no    │                          │ los demás campos, y description es nulo o ausente.                 │
+  │ description                      │                          │                                                                    │
+  ├──────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ the cluster list has the id,     │ 423719 y 423716 (paso 9) │ Con dos clusters del mismo grupo, uno con y otro sin descripción,  │
+  │ group, name, description and     │                          │ la lista filtrada por clusterGroupId devuelve exactamente 2 filas. │
+  │ repo path of each cluster        │                          │ Cada fila contiene todos sus campos.                               │
+  ├──────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────────────┤
+  │ a cluster read by key is the one │ 423813                   │ Dos clusters del mismo grupo. Cada GET por clave devuelve sus      │
+  │ that key names                   │                          │ propios datos completos.                                           │
+  └──────────────────────────────────┴──────────────────────────┴────────────────────────────────────────────────────────────────────┘
+  
+  Datos y limpieza:
+  - Cada test crea su propio grupo con createClusterGroup.
+  - Los nombres vienen de generateClusterPayload, así que son aleatorios y únicos.
+  - Cada POST registra cleanup.delete('Clusters', id).
+  - No hay dependencia de datos precargados.
+  
+  Reutilización:
+  - Reutilicé createClusterGroup, generateClusterPayload, randomSuffix, api.entity(...) y cleanup.
+  - Solo añadí dos helpers dentro del archivo.
+  - No toqué data/, shared/ ni el backend.
+  - No se añadió ninguna infraestructura.
+  
+  Sin duplicar cobertura:
+  - No uso expectQueryOptions, ni pruebo filtros, orden, paginación, select o count. Eso ya lo cubre ClusterQueryOptions.test.ts.
+  - No repito los DELETE de ClusterDeletes.test.ts.
+  
+  Limitaciones
+  
+  1. Logs no verificables por API. Estos pasos quedan sin automatizar:
+    - 423716 pasos 7 y 8: logs de servicio y de controlador.
+    - Los pasos de logs de 423737, 423739 y 423743 corresponden a otros bloques.
+    - El cliente e2e solo llega al servicio por HTTP y no hay infraestructura de lectura de logs. La decisión sobre cómo cubrirlos sigue
+  pendiente.
+  
+  2. Descripción nula o ausente. Como el análisis dejó sin confirmar cómo responde el servicio, los tests aceptan ambas formas: description
+  ?? null debe ser null.
+  3. Descripción vacía. No probé description: "". El paso 10 del TC dice "blank", que es ambiguo, y solo cubrí el caso de omitirla.
+  4. Aserciones sin ejecutar. Siguen sin confirmarse contra el servicio estas dos suposiciones:
+    - que el POST devuelve el cuerpo con los cinco campos;
+    - que las filas de la lista no traen propiedades que choquen con toMatchObject.
+  
+    Si el servicio responde distinto, algún test fallará en la primera corrida.
+  
+  5. Titulos de los pasos de Swagger. Los pasos de abrir Swagger y ejecutar no se traducen a código, porque el cliente reemplaza esa
+  interacción.
+  
+  Pendiente para el PR: la tabla de trazabilidad TC → test, y el cambio de Automation status en ADO. No hice ninguna de las dos, y lo
+  segundo requiere tu autorización.
+ 
+▸ Credits: turn 5.26 • session 26.91 | Time: 5m 40s
 
-Implementa exclusivamente el primer bloque funcional: creación y consulta de Clusters.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 22%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Test Cases:
-- 423716: POST Cluster con y sin descripción.
-- 423719: GET lista de Clusters.
-- 423813: GET Cluster por ID.
-
-Utiliza los pasos originales de /tmp/518931/data.csv y los resultados de tu análisis anterior. No repitas investigaciones.
-
-Instrucciones:
-- Implementa las pruebas en e2e/api/tests/Clusters.test.ts.
-- Sigue ADR-005 y Starter.test.ts.
-- Utiliza un solo describe con el tag @clusters.
-- Utiliza @pbi-416045 en las pruebas correspondientes.
-- No incluyas los IDs de Test Cases en el código.
-- Reutiliza los clientes, builders, fixtures y cleanup existentes.
-- Genera datos independientes y únicos.
-- Verifica todas las propiedades relevantes y la persistencia de los datos.
-- Comprueba la creación con descripción y sin descripción.
-- Evita duplicar la cobertura de OData existente.
-- Documenta en el reporte los pasos de logging no verificables mediante API.
-- No modifiques el backend, dependencias ni configuraciones.
-- No agregues infraestructura innecesaria.
-- No implementes otros bloques.
-- No realices commits ni push.
-
-Ejecuta pnpm check dentro de e2e al finalizar.
-
-Entrega un resumen con los archivos modificados, escenarios implementados, correspondencia con los Test Cases originales, limitaciones y resultado real de pnpm check.
-
-Código y nombres de pruebas en inglés. Responde en español.
+›  ask a question or describe a task ↵
