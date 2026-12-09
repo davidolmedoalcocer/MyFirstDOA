@@ -1,33 +1,7 @@
+Hi Devs/Quality, the following PR is ready for review:
+
 [AB#498940] Support Product Versions in Template Management
 
-## Summary
+https://github.com/infios-tools/dev-portal/pull/393
 
-Implements AB#498940 — Support Product Versions in Template Management.
-
-## Changes
-
-- Restricts product version selection to Released versions while preserving previously assigned versions that become Deprecated.
-- Automatically loads Configurations and Secrets inherited from selected Product Versions.
-- Displays inherited Settings as read-only and distinguishes them from Template-specific Settings through the Source column.
-- Supports creating, editing, and removing Template-specific Configurations and Secrets independently.
-- Automatically refreshes inherited Settings when a Product Version is changed or removed, preserving Settings required by other assigned versions.
-- Reuses the existing ProductDrawer implementation introduced in PR #384.
-- Adds unit and E2E test coverage for the acceptance criteria.
-
-## Validation
-
-- All 14 acceptance criteria are implemented and covered by automated tests.
-- Manual functional validation completed for the planned scenarios.
-- Frontend unit tests after merging develop: 1,421 passed.
-- API E2E tests: 36 passed.
-- Admin UI E2E tests: 24 passed.
-- No test failures in the post-merge validation runs.
-
-## Implementation Notes
-
-- Editing Template-specific Settings changes the associated catalog Setting without modifying its global definition.
-- The existing UI Kit table density is preserved.
-- Server-side product version eligibility enforcement remains within the scope of AB#510000, as outlined in Peter's November 20 comment on that work item.
-- The dependency on PR #384 has been resolved and develop has been merged into this branch.
-
-AB#498940
+All 10 CI checks have passed. Thanks!
