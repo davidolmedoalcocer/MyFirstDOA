@@ -1,33 +1,94 @@
-El bloque 1 fue ejecutado en Playwright contra el ambiente Docker de testing: 4 passed (2.3s).
+• Implementé el bloque 2 en e2e/api/tests/ClusterGroups.test.ts, un archivo nuevo. pnpm check terminó con exit 0 y 0 errores. No ejecuté
+  los tests contra el stack, así que las aserciones contra el servicio real no están comprobadas.
+  
+  Archivos
+  - Nuevo: e2e/api/tests/ClusterGroups.test.ts.
+  - git status muestra solo ese archivo y el Clusters.test.ts del bloque 1, sin cambios nuevos.
+  - No toqué Clusters.test.ts, el backend, data/, shared/, dependencias ni configuración.
+  
+  Escenarios implementados
+  
+  El archivo tiene un solo describe, Cluster group create and read, con tag @cluster-groups. Cada test lleva @pbi-416045 y ningún ID de
+  Test Case aparece en el código. Son 7 tests, porque el de environmentType se genera una vez por cada valor.
+  
+  ┌──────────────────────────────────────────┬──────────────────────────┬────────────────────────────────────────────────────────────┐
+  │ Test                                     │ Test Case                │ Qué verifica                                               │
+  ├──────────────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ a cluster group created with a           │ 423739                   │ POST con description. La respuesta y un GET por clave      │
+  │ description is stored with all its       │                          │ contienen id, name, description y environmentType.         │
+  │ properties                               │                          │                                                            │
+  ├──────────────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ a cluster group created without a        │ 423739                   │ POST sin description. La respuesta y el GET devuelven los  │
+  │ description is stored with no            │                          │ demás campos, y description es nulo o ausente.             │
+  │ description                              │                          │                                                            │
+  ├──────────────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ a cluster group created as               │ 423739                   │ Cubre el campo obligatorio environmentType con los tres    │
+  │ Configuration, Test and Production is    │                          │ valores válidos. Verifica la respuesta y el GET por clave. │
+  │ stored as that type (3 tests)            │                          │                                                            │
+  ├──────────────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ the cluster group list has the id, name, │ 423741 y 423739 (paso 9) │ Con dos grupos, uno con y otro sin descripción, la lista   │
+  │ description and environment type of each │                          │ filtrada por name in (...) devuelve exactamente 2 filas    │
+  │ group                                    │                          │ con todos sus campos.                                      │
+  ├──────────────────────────────────────────┼──────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ a cluster group read by key is the one   │ 423814                   │ Dos grupos distintos. Cada GET por clave devuelve sus      │
+  │ that key names                           │                          │ propios datos completos.                                   │
+  └──────────────────────────────────────────┴──────────────────────────┴────────────────────────────────────────────────────────────┘
+  
+  Datos y limpieza:
+  - Los nombres vienen de generateClusterGroupPayload, que genera nombres aleatorios y únicos.
+  - Cada POST registra cleanup.delete('ClusterGroups', id).
+  - No hay dependencia de datos precargados.
+  - Reutilicé generateClusterGroupPayload, odataString, randomSuffix, api.entity(...) y cleanup.
+  
+  Sin duplicar cobertura:
+  - No uso expectQueryOptions, que ya cubre ClusterGroupQueryOptions.test.ts para filtro, orden, paginación, select y count.
+  - No repito los DELETE de ClusterDeletes.test.ts.
+  
+  Trazabilidad (tabla para el PR)
+  
+  ┌───────────┬───────────────────────┬─────────────────┬─────────────┐
+  │ Test Case │ Archivo               │ Tag de área     │ Tag de PBI  │
+  ├───────────┼───────────────────────┼─────────────────┼─────────────┤
+  │ 423739    │ ClusterGroups.test.ts │ @cluster-groups │ @pbi-416045 │
+  ├───────────┼───────────────────────┼─────────────────┼─────────────┤
+  │ 423741    │ ClusterGroups.test.ts │ @cluster-groups │ @pbi-416045 │
+  ├───────────┼───────────────────────┼─────────────────┼─────────────┤
+  │ 423814    │ ClusterGroups.test.ts │ @cluster-groups │ @pbi-416045 │
+  └───────────┴───────────────────────┴─────────────────┴─────────────┘
+  
+  Limitaciones
+  1. Logs no verificables por API. El cliente e2e solo llega al servicio por HTTP. En 423739 quedan sin automatizar:
+    - Paso 7: Creating cluster group with name {ClusterGroupName} y Successfully created cluster group with name {ClusterGroupName}. El
+  código sí los emite (CGS:20,22).
+    - Paso 8: Received request to create cluster group with name {ClusterGroupName}. El código emite Received request to create entity of
+  type ClusterGroup, que no coincide con el TC.
+    - Los logs de 423741 y 423814 no existen, porque esos TC no tienen pasos de logging.
+  
+  2. Obsolescencia del TC 423739. El TC lista Id (Guid) como propiedad a rellenar, pero el DTO no la tiene y el servidor la asigna. Tampoco
+  menciona environmentType, que hoy es obligatorio. Los tests siguen el contrato actual. El paso 6 dice "cluster added" y debería decir
+  "cluster group".
+  3. Descripción nula o ausente. Como en el bloque 1, los tests aceptan ambas formas (description ?? null debe ser null).
+  4. Descripción vacía. No probé description: "", solo el caso de omitirla.
+  5. Aserciones sin ejecutar. Siguen sin confirmarse contra el servicio estas dos suposiciones:
+    - que el POST devuelve el cuerpo con los campos del grupo;
+    - que environmentType se serializa como el nombre del valor, como en ClusterGroupDataHelper.ts.
+  
+    Si el servicio responde distinto, un test fallará en la primera corrida.
+  
+  6. Pasos de Swagger. Abrir Swagger y ejecutar no se traducen a código, porque el cliente reemplaza esa interacción.
+  
+  Resultado de pnpm check
+  - tsc: sin errores.
+  - ESLint: 0 errores y 36 warnings. Son los mismos 36 del bloque 1, en archivos que ya existían, y ninguno en ClusterGroups.test.ts.
+  - Prettier: todos los archivos conformes.
+  - Chequeo de tags: Tag check passed: 405 tests, each with a @pbi- tag and one area tag. Antes eran 398, y este bloque suma 7.
+  
+  Siguen pendientes la tabla de trazabilidad en el PR y el cambio de Automation status en ADO, que requiere tu autorización. Tampoco hice
+  commit ni push.
+ 
+▸ Credits: turn 2.96 • session 29.87 | Time: 38s
 
-Continúa con el bloque 2 del PBI AB#518931: creación y lectura de Cluster Groups.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 22%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Test Cases:
-- 423739: POST ClusterGroup.
-- 423741: GET lista de ClusterGroups.
-- 423814: GET ClusterGroup por ID.
-
-Utiliza los pasos originales de /tmp/518931/data.csv y tu análisis previo.
-
-Instrucciones:
-- Implementa las pruebas en e2e/api/tests/ClusterGroups.test.ts.
-- Sigue ADR-005 y Starter.test.ts.
-- Utiliza un solo describe con @cluster-groups.
-- Utiliza @pbi-416045.
-- No incluyas IDs de Test Cases en el código.
-- Reutiliza la infraestructura existente y el patrón validado de Clusters.test.ts.
-- Incluye EnvironmentType conforme al contrato actual.
-- Cubre las propiedades requeridas y opcionales según los escenarios originales.
-- Verifica las respuestas y la persistencia de los datos.
-- Utiliza datos independientes, nombres únicos y cleanup.
-- Evita duplicar la cobertura existente de OData.
-- Documenta los pasos de logging no verificables mediante API.
-- No modifiques Clusters.test.ts, el backend, dependencias ni configuraciones.
-- No implementes otros bloques.
-- No realices commits ni push.
-
-Ejecuta pnpm check al finalizar.
-
-Reporta archivos modificados, escenarios implementados, trazabilidad, limitaciones y resultados reales.
-
-Código en inglés. Responde en español.
+›  ask a question or describe a task ↵
