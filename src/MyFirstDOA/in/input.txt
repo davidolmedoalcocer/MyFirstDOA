@@ -1,1 +1,1 @@
-git switch pbi/498940_support-product-versions-in-template-management
+code -g /workspaces/dev-portal/e2e/ui/tests/adminUi/TemplateProductVersions.test.ts:24 /workspaces/dev-portal/e2e/ui/src/utils/ApiHelpers.ts:648
