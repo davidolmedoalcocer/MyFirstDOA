@@ -1,1 +1,1 @@
---project=admin-ui AddProducts.test.ts --workers=1
+find /workspaces/dev-portal/e2e/ui/tests -iname '*AddProducts*'
