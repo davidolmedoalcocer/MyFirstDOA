@@ -1,1 +1,1 @@
---project=admin-ui --grep "TenantSettingsReadOnly|AddProducts" --workers=1
+--project=admin-ui AddProducts.test.ts --workers=1
