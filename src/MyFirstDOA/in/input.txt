@@ -1,38 +1,70 @@
-Revisé el diff de tu implementación anterior y encontré un problema de mantenibilidad en TemplateProductVersions.test.ts:
+• Corregí la búsqueda del control positivo en TemplateProductVersions.test.ts y no hubo otros cambios en esta ronda. Las comprobaciones
+  estáticas pasan. Los E2E no se han ejecutado, así que el comportamiento de la prueba no está verificado todavía.
+  
+  Corrección
+  
+  generateProductNames(label) no admite fijar el sufijo, porque lo genera con su propio randomUUID(). En cambio, la etiqueta se inserta tal
+  cual en el nombre (e2e-<label en minúsculas>-<sufijo>). Por eso la prueba ya tenía lo que necesitaba: su propio suffix
+  (randomUUID().slice(0, 8)), único por ejecución.
+  
+  Pongo ese suffix en la etiqueta de los dos productos y busco por él. Es la búsqueda por sufijo que la prueba hacía antes de la migración.
+  Ya no extraigo nada del nombre generado, y la etiqueta genérica Mixed deja de poder coincidir con productos de otras ejecuciones.
+  
+  Diff de este ajuste:
+  
+  -      // Both products share a label, so one search term narrows the catalog to them; each has a suffix of its own.
+  -      const product = TestHelpers.generateProductNames('Mixed')
+  +      // The test's suffix is in both labels, and so in both product names, which lets one search find the two.
+  +      const product = TestHelpers.generateProductNames(`Mixed-${suffix}`)
+   ...
+  -      const eligibleProduct = TestHelpers.generateProductNames('Mixed')
+  +      const eligibleProduct = TestHelpers.generateProductNames(`Mixed-${suffix}`)
+   ...
+  -      // The text before the random suffix is the same for both names, so the search narrows the shared product
+  -      // catalog to these two products.
+  -      await productPanel.searchProducts(productName.slice(0, productName.lastIndexOf('-') + 1))
+  +      // Both names contain the suffix, so the search narrows the shared product catalog to these two products.
+  +      await productPanel.searchProducts(suffix)
+  
+  El control positivo se conserva: la prueba sigue esperando a ver el producto elegible antes de comprobar que el otro no aparece. El
+  comentario dice solo lo que garantiza el código: ambos nombres contienen el sufijo. El buscador del drawer filtra por productName
+  (ProductDrawer.vue:226-231), y el sufijo es hexadecimal en minúsculas, así que el filtro lo encuentra aunque sea insensible a mayúsculas.
+  
+  Comprobaciones estáticas
+  
+  - pnpm run check en e2e/: tsc --noEmit sin errores.
+  - ESLint: 0 errores y 36 avisos, que ya existían.
+  - Prettier: conforme.
+  - Tag check: 454 pruebas, cada una con @pbi- y un tag de área.
+  
+  Autorrevisión del bloque anterior
+  
+  No corregí nada de esto. Son hallazgos para decidir.
+  
+  1. El orden descendente con estados mixtos no está verificado. Antes, createProductWithVersions creaba las versiones en orden ascendente
+  y ahora todas van de mayor a menor. Solo comprobé que la validación del servidor tiene como única regla de creación la de duplicados. La
+  prueba de cambio de versión mezcla Removed, Deprecated, Released e InDevelopment, y es la que más expone este riesgo. La corrida E2E lo
+  confirmará.
+  2. Los Builds de las versiones se crean distinto. Antes lo hacía registerProductBuild, que también fija los tags de docker y helm. Ahora
+  lo hace addProductBuild, solo con el nombre de la versión. Ninguna prueba lee esos campos, pero el dato creado es distinto.
+  3. El nombre visible del producto cambia. Antes displayName era igual a productName, y ahora es E2E <Label> <sufijo>. Las pruebas buscan
+  por productName, igual que las de tenant (TenantSettingsReadOnly, ProductManagement).
+  4. Etiquetas poco descriptivas. Ro, Inh y Coinc identifican poco el producto en un fallo. Son legibles, pero menos que los nombres de
+  antes (e2e-tpl-ro-…).
+  5. Formato de versión no documentado. addProductVersion separa por . y convierte a número. Una versión con prerelease como 1.0.0-e2e.1
+  daría NaN. El JSDoc de createProductWithVersions no lo dice. Hoy ninguna llamada lo usa.
+  6. Resultado sin tipo estricto. createReleasedProductRequiring usa releaseBuildIds.get('1.0.0') as string. Era así antes y no queda sin
+  respaldo, porque la versión 1.0.0 siempre se crea.
+  7. Sin imports ni helpers huérfanos. No encontré referencias a createReleasedProductWithVersions ni imports sin uso. El randomUUID de
+  TemplateProductVersions.test.ts sigue usándose.
+  8. Los datos de cada prueba siguen aislados. Cada producto lleva su propio sufijo aleatorio, y los borra createProduct con cleanup. El
+  control positivo solo depende del sufijo de su propia prueba.
+  9. Una duplicación fuera de este bloque. createConfigurationAndSecret y createSettingOf siguen construyendo los mismos cuerpos de
+  Setting. Es el otro grupo de helpers y no lo toqué.
+ 
+▸ Credits: turn 6.78 • session 443.86 | Time: 52s
 
-productPanel.searchProducts(productName.slice(0, productName.lastIndexOf('-') + 1))
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 42%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Esta implementación depende del formato interno de generateProductNames y utiliza una etiqueta genérica que podría coincidir con productos de otras ejecuciones.
-
-Corrige exclusivamente este problema.
-
-Antes de modificar el código:
-
-1. Revisa la implementación de TestHelpers.generateProductNames y las convenciones de búsqueda existentes en las pruebas UI.
-2. Aprovecha el identificador único que ya genera la prueba si es compatible con el helper.
-3. Busca la solución más sencilla que permita localizar ambos productos sin extraer partes del nombre generado.
-4. Conserva el control positivo que garantiza que el listado está cargado antes de comprobar la ausencia del producto no elegible.
-5. Garantiza que el comentario de código describa lo que realmente garantiza la implementación.
-
-No crees nuevos helpers, parámetros ni abstracciones si no son necesarios.
-
-Después de la corrección, realiza una autorrevisión crítica del diff completo del bloque anterior, considerando:
-
-- Duplicación de código.
-- Complejidad innecesaria.
-- Convenciones del repositorio.
-- Cambios de comportamiento involuntarios.
-- Aislamiento de los datos de pruebas.
-- Posibles falsos positivos.
-- Dependencias frágiles.
-- Código o imports sin consumidores.
-
-Reporta cualquier hallazgo adicional, pero no lo corrijas sin autorización.
-
-Ejecuta las comprobaciones estáticas correspondientes a los archivos modificados. No ejecutes todavía las pruebas E2E, commits ni push.
-
-No modifiques código de producción ni otros grupos de correcciones.
-
-Entrega únicamente el resumen de la corrección, el diff de este último ajuste, los resultados de las comprobaciones y los hallazgos de tu autorrevisión.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
