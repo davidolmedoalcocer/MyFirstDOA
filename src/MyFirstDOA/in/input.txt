@@ -1,21 +1,178 @@
-Continuamos con la investigación de los comentarios de Eli sobre el PR #393, correspondiente al PBI AB#498940.
+• Investigación final de los comentarios de Eli (PR #393)
+  
+  Solo lectura: no modifiqué archivos, no ejecuté pruebas ni hice commits. Marco como evidencia lo que leí, como inferencia lo que deduzco
+  del código y como propuesta lo que es mío. No investigué comentarios de Peter.
+  
+  1. Aviso "Also required by a Product Version" (comentario 4861884404)
+  
+  Comentario original
+  
+  templateSettingRows.ts:91, commit 7d7b5b8e3:
+  │ I don't see this notice in the AC, and the code comments call the own/inherited overlap undecided. Did it come out of your test case
+  conversation with Mariana? If so, can we get it into the AC (or link those test cases to the PBI, since none are linked yet) so it's
+  traceable? Otherwise I think we should drop it, which also simplifies TemplateSettingsTab.
+  
+  Origen (evidencia)
+  - El texto aparece por primera vez en el único commit del PR (git log -S solo devuelve dabd666d, "[AB#498940] Support Product Versions in
+  Template Management").
+  - No hay documentación del repositorio que lo respalde:
+    - La búsqueda en docs/ no encuentra "Also required", "coincid" ni un diseño de AB#498940. Solo existen pbi-498936-… y pbi-509998-….
+    - ADR-004 menciona 498940 solo en su lista de PBIs relacionados (línea 7).
+    - La descripción del PR no menciona el aviso.
+    - Ninguna fuente del repositorio ni del PR menciona a Mariana en relación con este aviso. No puedo atribuirlo a ella.
+  
+  - El origen que conozco es esta sesión de trabajo: la decisión autorizada "conservar asociaciones coincidentes existentes con aviso
+  visual y sin eliminación automática". Esa autorización no está en un documento del repo.
+  
+  Implementación (evidencia)
+  - helpers/templateSettingRows.ts:90-103: constante ALSO_INHERITED_TEXT y función alsoInheritedNoticeOf.
+  - Paneles: inheritedSettingIds (línea 124 en ambos, solo lo usa el aviso), el span con data-testid="also-inherited-notice" en
+  sourceCellRenderer (línea 152) y la propiedad notice en la fila (Config:181, Secret:213).
+  - Page object: ALSO_INHERITED_NOTICE (TemplateSettingsTab.ts:15) y expectRowNotice (línea 105).
+  - El propio código lo marca como no decidido: el JSDoc de buildInheritedSettings (templateSettingRows.ts:36-38) dice "whether an own
+  Setting and an inherited one may be the same is not decided yet".
+  
+  Relación con los AC y las Business Rules
+  - Evidencia (texto oficial del PBI): ningún AC ni Business Rule exige el aviso. Eli tiene razón en eso.
+  - La regla relacionada es BR17: "Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries".
+  La satisface la columna Source con el chip Template / Product Version, no el aviso.
+  
+  Pruebas afectadas (evidencia)
+  - Unit del helper: templateSettingRows.spec.ts:111-130 (alsoInheritedNoticeOf, 3 casos).
+  - Paneles: TemplateConfigTabPanel.spec.ts:440-445 y 479-484; TemplateSecretTabPanel.spec.ts:465-470 y 504-509.
+  - Spec de refresco: TemplateInheritedSettingsRefresh.spec.ts:301-306 y 309-318 (las aserciones de own.notice).
+  - UI E2E: TemplateOwnSettings.test.ts:151-181 (expectRowNotice en 169-170) y TemplateInheritedSettings.test.ts:356-392 (expectRowNotice
+  en 374 y 382).
+  
+  Consecuencias de eliminarlo
+  - Evidencia: dejaría de existir en código la constante, la función, el span, la propiedad notice, inheritedSettingIds y
+  expectRowNotice/ALSO_INHERITED_NOTICE.
+  - Inferencia: las dos filas con la misma clave se seguirían viendo (la propia con acciones, la heredada de solo lectura), distinguidas
+  por el chip, sin la pista de que la propia repite algo que ya hereda.
+  - Inferencia: los demás comportamientos de coincidencia (conservar la propia al quitar la versión) no dependen del aviso: sus pruebas
+  comprueban filas y conteos, no el aviso.
+  - waitForRowOf seguiría haciendo falta para distinguir las dos filas en expectRowActionIconsOf y clickRowAction.
+  - Se conectaría con el comentario sobre TemplateSettingsTab (ya investigado): desaparece uno de sus tres consumidores del texto de fila.
+  
+  Propuesta mínima (mía) y clasificación
+  - Decisión funcional (requiere confirmación, no técnica): mantener el aviso con trazabilidad (AC ampliado o casos de prueba vinculados al
+  PBI, como pide Eli) o eliminarlo.
+  - Si se elimina: quitar lo listado arriba, más los casos de las pruebas.
+  - Si se mantiene: documentar la fuente de la decisión (AC o casos de prueba) y actualizar el comentario "not decided yet" de
+  buildInheritedSettings.
+  
+  2. Área @templates (comentario 4861884427)
+  
+  Comentario original
+  
+  e2e/api/tests/TemplateInheritedSettings.test.ts:91:
+  │ Mariana is okay with a @templates area. Can we add it to tags.ts and the README's area list, and use it on the six Template* describes
+  (API and UI) instead of @product-versions and @settings?
+  
+  Cómo se relacionan los tags (evidencia)
+  - e2e/tags.ts: AREA_TAGS es la lista única. Dice "Quality maintains this list".
+  - e2e/eslint.config.ts:222-227: playwright/valid-test-tags con allowedTags: [...AREA_TAGS, SMOKE_TAG, PBI_TAG] rechaza tags desconocidos.
+  - e2e/checkTags.ts:27,59-63: exige un @pbi-<id> por prueba y exactamente un tag de área.
+  - Filtros de ejecución: --grep @tenants ("tests tagged with an area") en .workspaceScripts/task_e2eRun.sh:8 y en e2e/README.md. No
+  encontré filtro por área en los workflows (.github/workflows/*.yml), que ejecutan por proyecto.
+  - ADR-005 Decisión 1 (líneas 37-39): un tag de área por describe, en kebab-case, de una lista que mantiene Quality; "Ask Quality to add
+  an area; don't invent one". Eli indica que Mariana aprobó @templates: no hay evidencia de esa aprobación en el repositorio, solo en el
+  comentario de Eli.
+  
+  Archivos a actualizar (evidencia)
+  - e2e/tags.ts: añadir '@templates' a AREA_TAGS, con comentario como el de @configurations.
+  - e2e/README.md:114: la línea "Areas: …" (la lista está duplicada ahí, y el comentario de tags.ts dice "keep it in step with the Tags
+  section of README.md").
+  - No encontré la lista de áreas en e2e/api/README.md, e2e/ui/README.md ni en los Starter (usan @tenants o @deployment-requests como
+  ejemplo).
+  - Los seis describes:
+    - API: TemplateOwnSettings.test.ts:76 (@settings), TemplateInheritedSettings.test.ts:91 (@product-versions),
+  TemplateProductVersions.test.ts:106 (@product-versions).
+    - UI: TemplateOwnSettings.test.ts:31 (@settings), TemplateInheritedSettings.test.ts:32 (@product-versions),
+  TemplateProductVersions.test.ts:50 (@product-versions).
+  
+  - Conservar el tag del PBI (@pbi-498940) en cada prueba: checkTags.ts lo exige por separado del área.
+  - Inferencia: ApiClientActions.test.ts (nuevo test templates.getTemplateProducts) está bajo @e2e-tooling: no es parte de los seis
+  describes y su cambio no se pidió.
+  - El comentario de H4 ya registrado en la sesión (tag de área frente a que no hay área de plantillas) queda resuelto por este cambio.
+  
+  Propuesta mínima y dependencias
+  - Cambiar los seis tags y las dos listas. Es una corrección técnica, sujeta a la aprobación de Quality que Eli reporta (dato que no puedo
+  verificar).
+  - Dependencia: si se eliminan describes por las observaciones de pruebas redundantes, quedarían menos de seis. Conviene decidir eso
+  antes.
+  
+  3. Observaciones menores del comentario general
+  
+  3a. ...00000000dead por randomUUID()
+  - Comentario: "Use randomUUID() instead of ...00000000dead."
+  - Ubicación (evidencia): e2e/api/tests/TemplateOwnSettings.test.ts:153, settingId: '00000000-0000-0000-0000-00000000dead' con
+  expectedStatus: 422. Es la única coincidencia en el repo (ProductVersionLifecycle.test.ts:16 usa un EMPTY_GUID distinto).
+  - Problema (inferencia): un id fijo se puede colisionar con datos reales; uno aleatorio no.
+  - Corrección mínima: importar randomUUID de node:crypto (ese archivo hoy no lo importa; ApiClientActions.test.ts sí) y usarlo en esa
+  línea.
+  - Archivos: solo ese. Sin dependencias.
+  
+  3b. Comentario de TemplateInheritedSettings.test.ts:161 (UI)
+  - Comentario: "Fix the comment at UI TemplateInheritedSettings.test.ts:161, which says the tabs were open before the product was added."
+  - Ubicación (evidencia): línea 161, // The version was just selected, and the tabs were open before it: they show what it requires.
+  - Evidencia del problema: entre las líneas 143-160 la prueba abre la plantilla y la pestaña Products, y nunca abre las pestañas
+  Configurations o Secrets hasta la línea 162 (configurationsTab.open()). Lo que sí ocurre es que el dashboard monta los tres paneles sin
+  v-if (TemplateDashboard.vue:54-87), así que las pestañas están cargadas aunque no se hayan abierto.
+  - Corrección mínima: reescribir el comentario para decir que las pestañas estaban montadas (cargadas con la plantilla) pero sin abrir
+  antes de añadir el producto. Solo comentario.
+  - Aviso: el título de la prueba dice "without reloading the page", que sí sigue siendo cierto.
+  
+  3c. Renombrar los dos Page Objects a *.wrapper.ts
+  - Comentario: "Name the two new page objects *.wrapper.ts."
+  - Ubicación (evidencia): e2e/ui/src/pages/TemplateSettingsTab.ts y TemplateSettingDrawer.ts.
+  - Convención observada: la mayoría de los archivos de pages/ terminan en .wrapper.ts (por ejemplo ProductTab.wrapper.ts,
+  DiscardChangeDialog.wrapper.ts). Fuera de la regla quedan index.ts, los dos nuevos y TenantSettingsTab.ts, que ya existía en la base (de
+  Peter), así que el patrón no es unánime.
+  - ADR-005 (líneas 155-172) decide "The file name is the class name" y rechaza mantener los nombres *Page.wrapper.ts de los nombres de
+  clase. No define el sufijo .wrapper.ts de forma explícita; la práctica posterior (AB#516309) conservó el sufijo con la raíz igual al
+  nombre de clase. Esa diferencia no está documentada en el README ni en el ADR.
+  - Referencias a actualizar (evidencia): pages/index.ts:17-18, el import { TemplateSettingsTab } from './TemplateSettingsTab' de
+  TemplateDashboardPage.wrapper.ts:10, y TemplateSettingsTab.ts (que importa ./TemplateSettingDrawer y ./TenantSettingsTab). Los tests
+  importan solo desde index.ts, así que no cambian.
+  - Corrección mínima: renombrar a TemplateSettingsTab.wrapper.ts y TemplateSettingDrawer.wrapper.ts (con git mv, que conserva el
+  historial) y actualizar esas tres referencias.
+  - Dependencia: coincide con el comentario sobre TemplateSettingsTab.ts (ya investigado). Conviene renombrar después de esa
+  refactorización, o junto con ella, para no tocar el archivo dos veces.
+  - Esta es una corrección técnica, pero con el matiz de convención: no es una decisión funcional, aunque si se quisiera ser estricto con
+  "the file name is the class name", habría que preguntar a Eli, porque su comentario contradice la letra del ADR.
+  
+  Resumen: técnico frente a funcional
+  
+  ┌──────────────────────────┬────────────────────────────────────┬───────────────────────────────────────────────────────────────────┐
+  │ Punto                    │ Tipo                               │ Estado                                                            │
+  ├──────────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Aviso "Also required…"   │ Funcional                          │ Requiere confirmar: mantener con trazabilidad en AC o casos de    │
+  │                          │                                    │ prueba, o eliminar. Sin evidencia documental del origen           │
+  ├──────────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ @templates               │ Técnico, con aprobación de Quality │ Cambio de dos listas y seis describes; la aprobación de Mariana   │
+  │                          │                                    │ solo consta en el comentario de Eli                               │
+  ├──────────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ randomUUID()             │ Técnico                            │ Una línea y un import                                             │
+  ├──────────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Comentario línea 161     │ Técnico                            │ Solo comentario                                                   │
+  ├──────────────────────────┼────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Renombrar a *.wrapper.ts │ Técnico, con matiz de convención   │ Tres referencias; depende del orden con la refactorización de     │
+  │                          │                                    │ TemplateSettingsTab                                               │
+  └──────────────────────────┴────────────────────────────────────┴───────────────────────────────────────────────────────────────────┘
+  
+  Dependencias entre correcciones
+  - El aviso, si se elimina, reduce la refactorización de TemplateSettingsTab (sin expectRowNotice).
+  - @templates depende de qué describes queden tras las observaciones de pruebas redundantes.
+  - El renombrado de Page Objects va mejor después de la refactorización de TemplateSettingsTab.
+  
+  Evidencia que falta
+  - La aprobación de Quality/Mariana para @templates y el origen del aviso: ninguna consta en el repositorio ni en el PR.
+  - Las convenciones del sufijo .wrapper.ts: no hay regla escrita; solo la práctica de los archivos existentes.
+ 
+▸ Credits: turn 10.79 • session 399.60 | Time: 1m 34s
 
-Esta es la última investigación de los comentarios de Eli. No repitas los temas anteriores.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 36%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Investiga exclusivamente:
-
-1. Comentario 4861884404: aviso "Also required by a Product Version" cuando un Setting es propio y heredado simultáneamente. Identifica su origen, implementación, relación con los criterios de aceptación, pruebas afectadas y consecuencias de eliminarlo. Busca evidencia documental de la decisión original, sin atribuirla a Mariana si no existe evidencia.
-
-2. Comentario 4861884427: incorporación del área @templates. Identifica los archivos de registro de tags, documentación y suites API/UI que deben actualizarse. Verifica cómo se relacionan los tags con los filtros de ejecución y Quality. Conserva el tag del PBI.
-
-3. Observaciones restantes del comentario general de Eli: sustituir el identificador fijo por randomUUID(), corregir el comentario de TemplateInheritedSettings.test.ts:161 y renombrar los dos nuevos Page Objects siguiendo la convención *.wrapper.ts.
-
-Para cada punto entrega el comentario original, ubicación exacta, evidencia del problema, propuesta mínima de solución, archivos afectados y dependencias con otras correcciones.
-
-Sé conciso. No reproduzcas archivos completos ni repitas investigaciones anteriores.
-
-Distingue las correcciones técnicas de las decisiones funcionales que requieren confirmación.
-
-No modifiques archivos, no ejecutes pruebas, no realices commits y no investigues todavía los comentarios de Peter.
-
-Responde en español, manteniendo el código y los identificadores en inglés.
+›  ask a question or describe a task ↵
