@@ -1,1 +1,37 @@
-cd /workspaces/dev-portal/e2e && pnpm exec playwright test --project=api --project=admin-ui --grep @pbi-498940 --grep-invert @templates --list
+Continuamos en la fase 5 del plan de correcciones del PR #393, PBI AB#498940.
+
+Los primeros cinco bloques están validados dentro de su alcance. Se confirmó que @templates selecciona 59 pruebas y que la prueba restante pertenece correctamente a @e2e-tooling.
+
+Atiende exclusivamente el comentario 4861884391 de Eli sobre la reutilización de Page Objects y la identificación de filas por Source.
+
+Utiliza las conclusiones de nuestra investigación anterior sobre TenantSettingsTab y TemplateSettingsTab.wrapper.ts.
+
+Antes de implementar:
+
+- Revisa el método waitForRow de la clase base y todos sus consumidores.
+- Revisa las capacidades existentes de @infios/uikit.test y las convenciones de localización documentadas en e2e/README.md.
+- Identifica la solución mínima que permita reutilizar la búsqueda de filas sin duplicar su implementación.
+
+Requisitos:
+
+1. Reutilizar la lógica de búsqueda de filas de TenantSettingsTab.
+2. Mantener el comportamiento y la compatibilidad de los consumidores existentes de la clase base.
+3. Identificar el Source mediante el elemento específico que lo representa, con coincidencia exacta, en lugar de buscar texto en toda la fila.
+4. Evitar falsos positivos cuando una fila contiene otros textos relacionados con Product Version.
+5. Eliminar métodos redundantes únicamente cuando hayan quedado sin consumidores.
+6. Evitar selectores frágiles, nuevos data-testid innecesarios y abstracciones injustificadas.
+7. Conservar las aserciones y la cobertura funcional.
+
+No modificar todavía expectRowNotice ni el comportamiento de Settings coincidentes, porque cambiarán al implementar la decisión de Leo.
+
+No modificar código de producción, otros bloques validados ni otros PBI.
+
+Realiza una autorrevisión crítica del diff, ejecuta pnpm check en e2e e identifica las pruebas de Tenant Management que necesitaremos ejecutar por haber modificado una clase compartida.
+
+No ejecutes E2E, commits ni push.
+
+Entrega los archivos modificados, justificación técnica, evidencia de reutilización, resultados de comprobaciones y riesgos pendientes.
+
+Si detectas una decisión funcional o arquitectónica no autorizada, detente y consulta.
+
+Responde en español. Código y comentarios en inglés.
