@@ -1,42 +1,51 @@
-• Ajusté createProduct para que solo añada customerId al payload. pnpm check en e2e pasa: tsc sin errores, 0 errores de ESLint (36 avisos
-  que ya existían), Prettier conforme y tag check de 454 pruebas. No toqué otros archivos, no ejecuté E2E, commits ni push.
-  
-  Diff
-  
-   export async function createProduct(
-     api: ApiClient,
-     cleanup: Cleanup,
-     options: { customerId?: string } = {},
-   ): Promise<TestProductRow> {
-     const payload = generateProductPayload()
-  -  const { id } = await (await api.entity('Products').create({ ...payload, ...options })).json()
-  +  const { customerId } = options
-  +  const { id } = await (
-  +    await api.entity('Products').create({ ...payload, ...(customerId ? { customerId } : {}) })
-  +  ).json()
-     cleanup.delete('Products', id)
-     return { id, productName: payload.productName, namespace: payload.namespace }
-  
-  Justificación
-  
-  - Payload sin customerId: ...(customerId ? { customerId } : {}) aporta un objeto vacío, así que el POST es exactamente payload. Es el
-  mismo patrón que usa ApiHelpers.createProduct (ApiHelpers.ts, línea del customerId ? { customerId } : {}), así que no introduce una
-  convención nueva.
-  - Payload con customerId: la única propiedad añadida es customerId. Cualquier otra clave que llegue en options queda fuera.
-  - Firma: sin cambios respecto a la versión anterior del bloque. Los 17 consumidores siguen compatibles.
-  - Destructuring: const { customerId } = options cumple prefer-destructuring de ESLint.
-  
-  Resultado de las comprobaciones
-  
-  - tsc --noEmit: sin errores.
-  - ESLint: 0 errores, 36 avisos (ya existían antes de este bloque).
-  - Prettier: conforme.
-  - Tag check: 454 pruebas, cada una con @pbi- y un tag de área.
- 
-▸ Credits: turn 3.38 • session 467.18 | Time: 49s
+Continuamos en la fase 5 del plan de correcciones del PR #393, PBI AB#498940.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-haiku-5.5 · thinking · medium · ◑ 41%                                                           /workspaces/dev-portal ·
-(pbi/498940_support-product-versions-in-template-management)
+Los primeros tres bloques están validados dentro del PBI: 24/24 E2E UI y 36/36 E2E API. Las regresiones sobre otros consumidores de helpers compartidos se validarán en la fase 6.
 
-›  ask a question or describe a task ↵
+Implementa exclusivamente estas dos correcciones solicitadas por Eli:
+
+**1. releasedVersionsToEligible — templateProductVersions.ts**
+
+- Eliminar las validaciones redundantes de status y customerId que ya garantiza la consulta OData.
+- Conservar las validaciones necesarias para las propiedades opcionales, como product y releaseProductBuild.
+- Verificar todos los consumidores y confirmar que reciben datos sujetos a esos filtros antes de eliminar las validaciones.
+- Actualizar las pruebas unitarias correspondientes sin debilitar la cobertura del contrato de elegibilidad.
+- No confundir esta corrección con la validación de elegibilidad al guardar en el backend, que sigue pendiente de la respuesta de Eli.
+
+**2. updateTemplateSetting — templateSettingService.ts**
+
+- Corregir el contrato de retorno de Promise<TemplateSetting> a Promise<void>, considerando que el servidor devuelve HTTP 204.
+- Verificar el comportamiento del cliente HTTP y reutilizar las convenciones existentes para respuestas sin contenido.
+- Revisar todos los consumidores.
+- Actualizar las pruebas unitarias para representar correctamente la respuesta HTTP 204.
+- Conservar el endpoint, payload y manejo de errores.
+
+Leo confirmó que el comportamiento actual de Edit debe conservarse.
+
+**Controles obligatorios antes de implementar:**
+
+- Reutilizar las conclusiones de las investigaciones anteriores.
+- Consultar los patrones existentes del repositorio.
+- No duplicar implementaciones ni tipos.
+- No introducir abstracciones innecesarias.
+- Verificar el impacto sobre todos los consumidores.
+- No modificar pruebas únicamente para conseguir que pasen.
+- Realizar una autorrevisión crítica del diff.
+
+**Restricciones:**
+
+- No modificar el store.
+- No implementar todavía la eliminación de Settings coincidentes.
+- No trasladar la lógica de herencia al backend.
+- No modificar la validación de versiones del backend.
+- No modificar los tres bloques previamente validados.
+- No trabajar en otros PBI.
+- No ejecutar commits ni push.
+
+Ejecuta las pruebas unitarias directamente afectadas y las comprobaciones estáticas correspondientes. No ejecutes todavía los E2E.
+
+Entrega los archivos modificados, justificación técnica, evidencia de reutilización, resultados de validación y hallazgos de tu autorrevisión.
+
+Si encuentras una decisión funcional o arquitectónica no autorizada, detente y consulta.
+
+Responde en español. Código y comentarios en inglés.
