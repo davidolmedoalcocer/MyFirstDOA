@@ -1,47 +1,67 @@
-Continuamos en la fase 5 del plan de correcciones del PR #393, PBI AB#498940.
+• Las cinco correcciones de convenciones están aplicadas y pnpm check en e2e pasa: tsc sin errores, 0 errores de ESLint (36 avisos que ya
+  existían), Prettier conforme y 454 pruebas con su @pbi- y un tag de área. No ejecuté los E2E ni commits.
+  
+  Archivos modificados
+  - e2e/tags.ts
+  - e2e/README.md
+  - e2e/api/tests/TemplateOwnSettings.test.ts
+  - e2e/api/tests/TemplateInheritedSettings.test.ts
+  - e2e/api/tests/TemplateProductVersions.test.ts
+  - e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
+  - e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+  - e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
+  - e2e/ui/src/pages/index.ts
+  - e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts
+  - e2e/ui/src/pages/TemplateSettingsTab.ts → TemplateSettingsTab.wrapper.ts
+  - e2e/ui/src/pages/TemplateSettingDrawer.ts → TemplateSettingDrawer.wrapper.ts
+  
+  Cambios
+  1. @templates:
+    - Añadido a AREA_TAGS en tags.ts, junto con un comentario breve.
+    - Añadido a la lista "Areas" de e2e/README.md.
+    - No existía ya en ningún archivo.
+  
+  2. Retag de los seis describes:
+    - API: TemplateOwnSettings (@settings), TemplateInheritedSettings y TemplateProductVersions (@product-versions) pasan a @templates.
+    - UI: las tres suites homólogas.
+    - Los @pbi-498940 de cada prueba no se tocaron.
+    - ApiClientActions.test.ts queda con @e2e-tooling.
+  
+  3. UUID fijo: en TemplateOwnSettings.test.ts del API, '00000000-0000-0000-0000-00000000dead' pasa a randomUUID(), con el import de
+  node:crypto como en ApiClientActions.test.ts.
+  4. Comentario de TemplateInheritedSettings.test.ts (UI):
+    - El comentario de Eli apuntaba a la línea 161 del commit original. Hoy es la 153.
+    - El nuevo texto dice lo comprobado en TemplateDashboard.vue: el dashboard monta las pestañas Configurations y Secrets junto con la
+  plantilla, y la prueba no las abre hasta ese punto.
+    - El comentario de la línea 192 ("The tabs were open before the change") es correcto y no se tocó: esa prueba sí abre las pestañas
+  antes de cambiar la versión.
+  
+  5. Renombrado:
+    - TemplateSettingsTab.wrapper.ts y TemplateSettingDrawer.wrapper.ts.
+    - Actualicé pages/index.ts, el import de TemplateDashboardPage.wrapper.ts y el import entre los dos archivos.
+    - Los tests importan solo desde pages/index.ts, así que no cambian. La clase base TenantSettingsTab queda igual.
+  
+  Evidencia de convenciones y mecanismos
+  - Tags: tags.ts es la fuente de eslint.config.ts:226 (valid-test-tags) y de checkTags.ts. El tag check confirma que cada prueba tiene un
+  tag de área.
+  - Filtros de ejecución: ni los workflows de CI ni task_e2eRun.sh filtran por tags de área concretos. Solo hay un ejemplo en comentarios:
+  --grep @tenants.
+  - Nombres: los demás archivos de pages/ usan .wrapper en el specificador (./ProductPanel.wrapper), igual que los nuevos.
+  
+  Autorrevisión
+  1. Cambié un comentario mío. Quité "matching Quality's 'Templates' Product Area" de tags.ts: no tengo evidencia de que Quality tenga esa
+  área, solo lo que dice Eli sobre la aprobación de Mariana. El comentario no afirma ya nada que no conste.
+  2. La aprobación de @templates sigue sin verificar. Solo consta en el comentario de Eli. Conviene confirmar con Quality antes de mergear,
+  porque tags.ts dice que Quality mantiene la lista.
+  3. Los renombrados están en el área de preparación de git. Usé git mv, así que el cambio de nombre quedó indexado. No hice commit. Si
+  prefieres el árbol sin cambios en el índice, se revierte con git restore --staged.
+  4. TenantSettingsTab.ts sigue sin .wrapper. Es de #384 y las nuevas clases lo extienden. Queda una inconsistencia de nombres que ya
+  existía.
+  5. Sin código huérfano. No encontré imports sin uso (ESLint limpio).
+ 
+▸ Credits: turn 9.66 • session 489.09 | Time: 55s
 
-Los cuatro bloques anteriores están validados dentro del alcance del PBI.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 48%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Implementa exclusivamente las correcciones de convenciones E2E solicitadas por Eli:
-
-1. Incorporar @templates en AREA_TAGS de e2e/tags.ts y actualizar la documentación correspondiente en e2e/README.md.
-
-2. Aplicar @templates a los describe principales de las tres suites Template del API y las tres suites Template de UI correspondientes al PBI. Sustituir los tags de área anteriores y conservar @pbi-498940. No modificar ApiClientActions.test.ts ni su tag @e2e-tooling.
-
-3. Sustituir el UUID fijo utilizado para representar un Setting inexistente en TemplateOwnSettings.test.ts del API por randomUUID(), siguiendo las convenciones existentes.
-
-4. Corregir el comentario de TemplateInheritedSettings.test.ts de UI que indica que los tabs están abiertos antes de añadir un producto. El comentario debe describir el comportamiento real.
-
-5. Renombrar TemplateSettingsTab.ts y TemplateSettingDrawer.ts siguiendo la convención .wrapper.ts. Actualizar todas sus referencias, imports y exports. No modificar las clases base ni su comportamiento.
-
-Antes de implementar:
-
-- Consulta las convenciones existentes y las conclusiones de nuestras investigaciones anteriores.
-- Identifica todos los consumidores afectados.
-- Verifica que no exista ya una implementación equivalente.
-- Comprueba que los nuevos tags no afecten filtros, configuraciones o mecanismos existentes de ejecución.
-
-Controles de calidad:
-
-- No introducir abstracciones innecesarias.
-- No duplicar tipos, funciones ni configuraciones.
-- Mantener la cobertura y las aserciones existentes.
-- Evitar cambios ajenos al alcance.
-- Realizar una autorrevisión crítica del diff.
-
-Restricciones:
-
-- No modificar código de producción.
-- No modificar el comportamiento de los Page Objects.
-- No eliminar pruebas funcionales.
-- No implementar todavía los cambios de Settings coincidentes.
-- No modificar los bloques previamente validados.
-- No ejecutar commits ni push.
-
-Ejecuta pnpm check en e2e.
-
-No ejecutes todavía las pruebas E2E.
-
-Entrega los archivos modificados, evidencia de cumplimiento de las convenciones, resultados de las comprobaciones y hallazgos de tu autorrevisión.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
