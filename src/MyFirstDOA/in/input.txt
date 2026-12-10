@@ -1,10 +1,1 @@
-**SWATH:** 4
-
-**What's up:**  
-Worked on PBI AB#518931, automating API test cases for Clusters and Cluster Groups. The initial implementation passed `pnpm check` and all 289 API E2E tests. Also reviewed Eli's and Peter's feedback on PR #393 for PBI AB#498940 and raised four questions with Eli and Leo regarding architectural and functional decisions.
-
-**Top Priority:**  
-Address the PR #393 feedback and continue working on PBI AB#518931, applying the lessons learned to ensure code reusability, avoid redundant tests and duplicate implementations, and improve maintainability.
-
-**Blockers:**  
-Awaiting responses from Eli and Leo regarding the four outstanding questions for PBI AB#498940. No blockers for PBI AB#518931.
+Hi Eli, I left a comment on PBI AB#498940 with two technical questions following the PR review. Could you please take a look when you have a chance? Thanks!
