@@ -1,1 +1,70 @@
---project=api --grep @pbi-498940 --workers=1
+Estamos trabajando en el PBI AB#498940, Support Product Versions in Template Management, PR #393, rama pbi/498940_support-product-versions-in-template-management.
+
+Ya completamos y validamos ocho bloques de correcciones independientes. Respeta todos los cambios actuales, incluyendo los archivos staged y unstaged.
+
+DECISIONES CONFIRMADAS POR ELI
+
+"I'd like to keep Template management consistent with what we did for Tenants, so I think both belong in this PR:
+
+1. Server-side version validation: Can we use the same guard that tenants got in PR 384? That seems like the simplest solution and keeps things consistent.
+
+2. Inherited settings: I think this is going to re-work or eliminate a bunch of the frontend work and its tests, which are a big chunk of the PR. If we're planning on re-working this anyway, we're just putting it into the codebase now to make a big PR to rip it out and replace later."
+
+DECISIONES CONFIRMADAS POR LEO
+
+- Mantener el comportamiento actual de Edit.
+- Cuando un Setting propio del Template también sea requerido por una Product Version, conservar únicamente el heredado y eliminar la asociación propia.
+- No modificar la definición del Setting en el catálogo global.
+
+OBJETIVO
+
+Diseñar una solución conjunta, sencilla y consistente con Tenant Management, evitando duplicación, retrabajo y mecanismos innecesarios.
+
+Antes de proponer cambios, revisa los ADR aplicables, README, convenciones del repositorio, criterios de aceptación y reglas de negocio disponibles.
+
+INVESTIGACIÓN OBLIGATORIA
+
+1. Revisa la implementación real del PR #384, sus servicios, validaciones, pruebas y reglas de negocio. Identifica exactamente qué podemos reutilizar para Templates. No asumas que las reglas de Tenant y Template son idénticas.
+
+2. Revisa cómo Tenant Management obtiene sus Settings desde el servidor y determina qué arquitectura existente puede reutilizarse para Template Management.
+
+3. Diseña el procesamiento de Settings heredados del lado del servidor. Identifica los servicios, repositorios, consultas, modelos y endpoints existentes que podemos aprovechar antes de proponer otros nuevos.
+
+4. Diseña la eliminación persistente de asociaciones propias coincidentes con Settings heredados. Analiza Add Product, Change Version, Remove Product, CreateFromTenant y las operaciones directas de Settings mediante API.
+
+5. Verifica la integridad transaccional, especialmente si una versión deja de ser elegible durante Change Version. No debemos perder la asociación anterior por una operación rechazada.
+
+6. Identifica toda la lógica del frontend que podremos eliminar o simplificar, incluyendo consultas duplicadas, watchers, estados, mecanismos de sincronización, helpers, modelos y avisos.
+
+7. Identifica las pruebas que deben conservarse, eliminarse, modificarse o incorporarse. Reutiliza la infraestructura existente. Evita duplicar cobertura entre pruebas unitarias, API y UI E2E.
+
+8. Comprueba la cobertura de los 14 criterios de aceptación y las reglas de negocio.
+
+9. Evalúa el impacto sobre Tenant Management y otros consumidores de los servicios compartidos.
+
+ENTREGABLE
+
+- Arquitectura actual.
+- Arquitectura propuesta.
+- Evidencia concreta de reutilización del PR #384.
+- Archivos y métodos existentes que se modificarían.
+- Código que podremos eliminar.
+- Matriz de cobertura de criterios de aceptación.
+- Estrategia de pruebas.
+- Riesgos y decisiones pendientes.
+- Plan ordenado de implementación por bloques, evitando trabajo duplicado.
+
+RESTRICCIONES
+
+- Trabaja como arquitecto y desarrollador Senior.
+- Prioriza reutilización, simplicidad y consistencia.
+- No inventes requisitos.
+- No introduzcas abstracciones innecesarias.
+- No tomes decisiones funcionales no autorizadas.
+- No modifiques ningún archivo todavía.
+- No ejecutes checkout, stash, commits ni push.
+- No trabajes en el desbordamiento visual ni en el PBI AB#518931.
+- Sustenta todas las conclusiones con evidencia del repositorio.
+- Realiza una autorrevisión crítica de tu propuesta antes de entregarla.
+
+Responde en español. Código y comentarios en inglés.
