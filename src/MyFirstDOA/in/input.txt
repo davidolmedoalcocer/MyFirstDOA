@@ -1,1 +1,1 @@
-find /workspaces/dev-portal/e2e/ui/tests -iname '*AddProducts*'
+ui/tests/tenantUi/AddProducts.test.ts --workers=1
