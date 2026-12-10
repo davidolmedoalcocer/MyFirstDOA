@@ -1,1 +1,42 @@
-Hi Eli, I left a comment on PBI AB#498940 with two technical questions following the PR review. Could you please take a look when you have a chance? Thanks!
+Comenzamos parcialmente la fase 5 del plan de correcciones del PR #393, correspondiente al PBI AB#498940.
+
+Las investigaciones de Eli y Peter están completas. No las repitas.
+
+Implementa exclusivamente las correcciones relacionadas con:
+
+- Comentario 4861884383 de Eli: consolidación de createProductWithVersions y createReleasedProductWithVersions.
+- Comentario 4861971111 de Peter: reutilización de TestHelpers.generateProductNames.
+
+Requisitos:
+
+1. Consolidar ambas funciones en un único método reutilizable de ApiHelpers.
+2. Permitir especificar el estado y los Settings requeridos por cada versión.
+3. Reutilizar TestHelpers.generateProductNames, siguiendo la implementación existente del PR #384.
+4. Conservar la creación de versiones en orden descendente, respetando ADR-004 Decision 4.
+5. Asignar los Settings antes de liberar las versiones.
+6. Conservar los identificadores necesarios para las pruebas existentes.
+7. Mantener el registro de limpieza de los datos.
+8. Actualizar los consumidores afectados.
+9. Preservar el control positivo de la prueba que verifica que los productos sin versiones Released no aparecen en el selector. Considerar que generateProductNames genera sufijos independientes.
+10. Eliminar únicamente los helpers que queden realmente sin consumidores.
+
+Reutiliza las conclusiones de las investigaciones anteriores y verifica los consumidores antes de modificar las firmas.
+
+Prioriza una solución sencilla, mantenible y consistente con el código existente. No introduzcas abstracciones innecesarias.
+
+Restricciones:
+
+- No modificar código de producción.
+- No modificar los demás grupos de helpers.
+- No eliminar pruebas funcionales.
+- No modificar el comportamiento de Edit ni de Settings coincidentes.
+- No modificar el store ni la validación del backend.
+- No trabajar en el PBI AB#518931.
+- No ejecutar commits ni push.
+- No ejecutar todavía la suite E2E.
+
+Al finalizar, presenta los archivos modificados, los cambios realizados, las razones técnicas y cualquier riesgo pendiente.
+
+Si encuentras una decisión no contemplada que pueda afectar el comportamiento, detente y consulta.
+
+Responde en español. Todo el código y los comentarios deben estar en inglés.
