@@ -1,76 +1,26 @@
-• Los tests de UI E2E ya reflejan el comportamiento actual. pnpm check en e2e termina con 0 errores, 36 warnings (los ya existentes) y el
-  formato correcto. Hay 456 tests, cada uno con tag @pbi- y un tag de área. No ejecuté Playwright, así que ninguno de los tests de UI se ha
-  corrido.
-  
-  Pruebas modificadas
-  
-  - TemplateOwnSettings.test.ts, el caso de coincidencia, uno por tipo (Configuration y Secret). Ahora crea primero el Setting propio y
-  después fija la versión que lo requiere. Comprueba:
-    - Una sola fila.
-    - Origen Product Version.
-    - Sin acciones Edit ni Remove.
-    - Que la asociación propia ya no existe (getTemplateSettingIds devuelve []).
-  
-    Esto cubre los puntos 1 a 4 de la tarea 3. Quité las aserciones del aviso y del segundo "Template", y la del note, que ya se prueba en
-  otros tests.
-  
-  - TemplateInheritedSettings.test.ts, el caso de coincidencia (solo Configuration). Mismo orden de preparación. Al retirar la última
-  versión que lo requiere, la fila desaparece y no reaparece tras recargar, y la plantilla no guarda nada propio. Cubre el punto 5 de la
-  tarea 3. Antes creaba la coincidencia por API y recibiría un 409. Retiré el Secret sobrante que creaba el helper y el comentario de
-  cabecera que decía que las filas se derivaban al cargar las pestañas.
-  
-  Prueba añadida
-  
-  - TemplateProductVersions.test.ts: "confirming a version that was deprecated meanwhile shows the server message and keeps the previous
-  version". No existía cobertura: el test de Deprecated existente deprecia antes de abrir el drawer. El nuevo test:
-    - Selecciona 2.0.0 en el drawer y deprecia esa versión por API antes de confirmar.
-    - Comprueba el toast {producto} 2.0.0 is Deprecated and can't be staged., con variante danger. El patrón es el mismo del test de tenant
-  en AddProducts.test.ts.
-    - Comprueba que el drawer sigue abierto y que la plantilla sigue en 1.0.0, tanto en la lista como por API.
-  
-  Eliminado
-  
-  - Aviso de coincidencias. ALSO_INHERITED_NOTICE y expectRowNotice salieron de TemplateSettingsTab.wrapper.ts. Con ellos, rowShowsSource
-  ya no necesita explicar el caso de dos filas, y actualicé su comentario.
-  - ProductVersionSettingsOfVersionsQueryTests.cs. Lo añadió este PR y su propia documentación dice que fija la consulta de
-  getProductVersionSettingsOfVersions. Esa función ya no existe. No queda ningún consumidor del filtro productVersionId in (...): las demás
-  llamadas a /productVersionSettings usan getProductVersionSettings y addProductVersionSetting, que conservan su cobertura. Compilé el
-  proyecto de pruebas y los 36 tests de Startup pasan. El archivo quedó eliminado con git rm, o sea en el área de staging, sin commit.
-  - Las únicas menciones que quedan de getProductVersionSettingsOfVersions están en .claude-flow/prxref/.../pre.diff, un artefacto de
-  herramienta, no código.
-  
-  Sin cambios
-  
-  - Change Version con PATCH. El test existente solo comprueba lo visible y el estado final, que no cambian con PATCH. Que el PATCH
-  conserve la fila lo cubre el API E2E.
-  - Add, Change y Remove actualizan Configurations y Secrets. Ya había tests de UI para los tres. Los dos de Add y Change comprueban la
-  actualización sin recargar y que persiste.
-  - Recuperación del drawer tras fallos parciales. Ya tiene cobertura unitaria y no encontré un riesgo de integración sin cubrir, así que
-  no añadí un E2E.
-  
-  Helpers reutilizados
-  
-  api.createProductWithVersions, createReleasedProductRequiring, createSettingOfKind, addSettingToTemplate, addProductBuildToTemplate,
-  getTemplateSettingIds, getTemplateProducts y deprecateProductVersion. De los page objects: expectRowSource, expectRowCount,
-  expectRowActionIconsOf, dashboard.removeProduct y toastNotification. No creé helpers nuevos y mantuve los tags @templates y @pbi-498940.
-  
-  UI E2E esperados
-  
-  - Plantillas: 25 tests: Inherited 10, Own 10 y ProductVersions 5.
-  - Total: 456, uno más que antes.
-  
-  Riesgos pendientes
-  
-  - No ejecutados. Los tres tests reescritos y el nuevo dependen de selectores y de flujos que no he corrido contra el stack. Pueden fallar
-  por el orden de renderizado o por esperas.
-  - Orden del toast. El toast del test nuevo se comprueba con toContainText, como en el test de tenant. Si el servidor cambiara el mensaje
-  de ProductVersionStagingRule, fallarían ese test, el de tenant y el de la API a la vez.
-  - Ausencia de la fila. En el test de Inherited, expectRowCount(…, 0) se reintenta durante 5 s. La ausencia solo se prueba bien si la fila
-  llegó a mostrarse antes de retirarla, y para eso está la comprobación previa de expectRowSource.
- 
-▸ Credits: turn 15.95 • session 977.16 | Time: 2m 40s
+La ejecución UI E2E del PBI AB#498940 terminó con 24 pruebas exitosas y una fallida.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 28%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+Archivo: e2e/ui/tests/adminUi/TemplateProductVersions.test.ts, línea 240:78.
 
-›  ask a question or describe a task ↵
+Error: strict mode violation.
+
+El selector infios-tab-panel[name="products"] infios-card-list encuentra dos elementos que coinciden con el nombre del producto y la versión 1.0.0:
+
+- El producto de la lista principal.
+- El producto dentro de product-drawer, que permanece abierto después del rechazo.
+
+Corrige exclusivamente el alcance del selector para identificar inequívocamente el producto de la lista principal.
+
+Revisa primero los Page Objects y selectores existentes para reutilizarlos.
+
+No utilices first(), nth(), esperas artificiales ni incrementes el timeout para esconder la ambigüedad.
+
+Conserva todas las aserciones funcionales de la prueba, incluyendo el mensaje del servidor, el drawer abierto y la persistencia de la versión anterior.
+
+No modifiques código de producción.
+
+Ejecuta pnpm check. No ejecutes Playwright, commits ni push.
+
+Entrega el diff y explica por qué el selector corregido identifica únicamente el elemento esperado.
+
+Responde en español. Código y comentarios en inglés.
