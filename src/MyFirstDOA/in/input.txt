@@ -1,21 +1,51 @@
-Revisé el diff de los Page Objects y no encuentro problemas que justifiquen modificar la implementación actual antes de validarla mediante E2E.
+• Actualicé los comentarios de addButton, rowActionSlots y mainActionButtons en e2e/ui/src/pages/TenantSettingsTab.ts. No toqué ninguna
+  implementación, firma, selector ni prueba, ni expectRowNotice. No ejecuté pruebas, commits ni push. Prettier pasa sobre el archivo.
+  
+  Comentarios modificados
+  
+  addButton
+  
+  /**
+   * The Add button of the tab. The tenant tab renders none, so a test asserts it is hidden. The template tab renders
+   * one that opens the drawer to add a Setting, matched by its label.
+   */
+  
+  Antes decía que era el botón "que se usaba para añadir a mano" y que servía para comprobar que ya no existe. Eso solo era cierto para
+  Tenant. En Template el botón existe y lo pulsan TemplateOwnSettings.test.ts (líneas 29 y 116).
+  
+  rowActionSlots
+  
+  /**
+   * The `row-actions` slot of the table. The tenant tab fills none. The template tab sets its row actions with a
+   * renderer instead, so this slot stays empty there too. Assert on the icons themselves with `expectRowActionIcons`.
+   */
+  
+  Antes decía "The tab fills none", que es falso para Template, aunque el conteo de 0 también se cumple allí. La aserción correcta sobre
+  iconos en Tenant es expectRowActionIcons.
+  
+  mainActionButtons
+  
+  /**
+   * The buttons in the table's `main-actions` slot. The tenant tab has none, only the search field. The template tab
+   * adds its Add button there, so a count of 0 does not hold on that tab.
+   */
+  
+  Antes decía "The tab fills none", que era falso para Template: su botón Add está en main-actions (TemplateConfigTabPanel.vue, dentro de
+  <div slot="main-actions">). Por eso este conteo no sirve como aserción en Template.
+  
+  Justificación
+  - Cada comentario describe lo que pasa en las dos pestañas, con la referencia a la aserción de Tenant que sí se sostiene.
+  - Se quitó el lenguaje de "solo lectura" de los tres comentarios. Esa afirmación ya no se usa para toda la clase.
+  - Se mantiene el estilo de los comentarios de campo del archivo: frases cortas con punto final, sin tipos ni repeticiones de la firma.
+  
+  Pendiente
+  - El comentario de note sigue diciendo que "they can't be edited here", referido a las filas heredadas. Es correcto en Template, pero no
+  entraba en los tres campos pedidos. Lo dejo sin tocar.
+ 
+▸ Credits: turn 3.44 • session 500.59 | Time: 25s
 
-Completa exclusivamente la actualización de documentación pendiente del comentario 4861884391 de Eli.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-haiku-5.5 · thinking · medium · ◑ 45%                                                           /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-Revisa y actualiza los comentarios de addButton, rowActionSlots y mainActionButtons en e2e/ui/src/pages/TenantSettingsTab.ts para que describan correctamente su comportamiento tanto en Tenant Management como en Template Management.
-
-Requisitos:
-
-- Documentar el comportamiento real y las responsabilidades de cada elemento.
-- No afirmar que las pestañas son exclusivamente de solo lectura cuando también existen consumidores con acciones de edición.
-- Seguir las convenciones de documentación existentes.
-- Evitar comentarios redundantes.
-- No modificar ninguna implementación, firma, selector ni prueba.
-- No modificar expectRowNotice.
-- No modificar otros archivos.
-
-Revisa el diff y entrega únicamente los comentarios modificados y su justificación.
-
-No ejecutes pruebas, commits ni push.
-
-Responde en español. Los comentarios del código deben estar en inglés.
+›  ask a question or describe a task ↵
