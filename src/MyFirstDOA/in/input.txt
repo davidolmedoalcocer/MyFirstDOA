@@ -1,46 +1,43 @@
-Continuamos en la fase 5 del plan de correcciones del PR #393, PBI AB#498940.
+• Los helpers están consolidados en un único método de ApiHelpers, y pnpm check en e2e pasa (0 errores, 36 avisos que ya existían, Prettier
+  conforme, tag check de 454 pruebas). No he ejecutado los E2E. No hubo decisiones arquitectónicas ni funcionales que consultar.
+  
+  Archivos modificados
+  - e2e/ui/src/utils/ApiHelpers.ts
+  - e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
+  - e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+  
+  Qué reutilicé y qué cambió
+  - Evidencia de reutilización:
+    - ApiHelpers.createSetting(key, version) ya creaba el Setting y registraba su borrado con cleanup. Las dos funciones duplicadas
+  llamaban a ese método con el mismo cuerpo, así que extendí ApiHelpers en lugar de crear algo paralelo.
+    - TestHelpers no tiene constructores de Settings.
+    - Los configVersion/secretVersion de e2e/api/data no se tocan, para respetar la separación entre infraestructura API y UI.
+  
+  - Método nuevo: ApiHelpers.createSettingOfKind(kind: 'Configuration' | 'Secret', label, suffix) devuelve { key, id }. Conserva los
+  patrones de clave e2e.cfg|sec.<label>.<suffix>.
+  - TemplateOwnSettings.test.ts: se elimina createSettingOf y las 11 llamadas pasan a api.createSettingOfKind(kind, ...). También se
+  eliminan el import SettingVersionBody, el import ApiHelpers y el tipo Kind, que quedaron sin uso.
+  - TemplateInheritedSettings.test.ts:
+    - Se elimina createPair. Era un envoltorio que desestructuraba y volvía a armar el mismo objeto, y sus 9 usos pasan a
+  createConfigurationAndSecret.
+    - createConfigurationAndSecret se queda: tiene 12 consumidores que desestructuran { configuration, secret }, y ahora son dos llamadas
+  al método compartido. Ya no reconstruye los cuerpos de los Settings.
+  
+  Autorrevisión del diff
+  1. Los datos creados cambian ligeramente. Los valores y las expresiones de vault de createConfigurationAndSecret ahora incluyen el label,
+  como hacía createSettingOf. Antes solo llevaban el sufijo. Ninguna prueba lee esos campos (comprobé que .value, .vaultKey y .vaultId no
+  se usaban fuera de la función), y los campos sobrantes del retorno desaparecen.
+  2. La cobertura y las aserciones no cambian. Solo se tocaron funciones de preparación de datos.
+  3. Una duplicación fuera de alcance. TenantSettingsReadOnly.test.ts (de Peter) sigue construyendo los mismos cuerpos en línea. No lo
+  toqué por ser de #384.
+  4. Nombre del método. createSettingOfKind es descriptivo pero algo largo. Es un nombre fácil de cambiar si prefieres otro.
+  5. Tipo del parámetro. 'Configuration' | 'Secret' está escrito en línea en ApiHelpers, y KINDS en TemplateOwnSettings repite los mismos
+  literales. Son compatibles, pero la unión está en dos sitios.
+  6. Sin imports ni código huérfano. pnpm check lo confirma: no hay referencias a createSettingOf ni createPair.
+ 
+▸ Credits: turn 8.94 • session 452.81 | Time: 1m 8s
 
-El bloque anterior está validado: pnpm check exitoso y 24/24 pruebas E2E UI exitosas.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 43%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Trabaja exclusivamente en la consolidación de los helpers de creación de Configurations y Secrets.
-
-Utiliza las conclusiones de nuestra investigación anterior sobre createConfigurationAndSecret, createSettingOf y createPair.
-
-Antes de implementar:
-
-1. Revisa los helpers existentes en ApiHelpers, TestHelpers y las convenciones documentadas de E2E.
-2. Determina qué implementación existente podemos reutilizar o extender, evitando crear otra solución paralela.
-3. Respeta la separación entre infraestructura de pruebas API y UI.
-4. Identifica todos los consumidores y conserva sus necesidades funcionales.
-5. Evalúa si createPair sigue siendo necesario después de la consolidación.
-
-Implementa la solución mínima necesaria para eliminar la duplicación.
-
-Requisitos de calidad:
-
-- Utiliza nombres descriptivos.
-- Evita abstracciones, parámetros y wrappers innecesarios.
-- Conserva el aislamiento y cleanup de los datos.
-- Preserva las aserciones y la cobertura funcional.
-- No introduzcas conversiones de tipos innecesarias.
-- No agregues comentarios que simplemente repitan lo que hace el código.
-- Elimina código que quede sin consumidores.
-- Realiza una autorrevisión crítica del diff antes de entregar.
-
-Restricciones:
-
-- No modificar código de producción.
-- No modificar el comportamiento de Edit ni de Settings coincidentes.
-- No modificar el store ni la validación del backend.
-- No alterar las correcciones del bloque anterior.
-- No eliminar pruebas funcionales.
-- No trabajar en otros PBI.
-- No ejecutar commits ni push.
-
-Ejecuta pnpm check en e2e. Las pruebas E2E las ejecutaré yo desde Docker.
-
-Si encuentras una decisión arquitectónica o funcional no autorizada, detente y consulta.
-
-Entrega los archivos modificados, la justificación de la solución, evidencia de reutilización, resultados de validación y hallazgos de tu autorrevisión.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
