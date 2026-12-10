@@ -1,30 +1,430 @@
-Continuamos en la fase 1 de investigación de los comentarios de Eli sobre el PR #393, correspondiente al PBI AB#498940 — Support Product Versions in Template Management.
+• Investigación: comentario 4861884420 de Eli (stores/templateSetting.ts)
+  
+  Solo hice lectura: no modifiqué archivos ni ejecuté pruebas. Cada punto lleva una etiqueta:
+  - [Evidencia]: lo leí en el repositorio o en el PR.
+  - [Inferencia]: lo deduzco del código, pero no lo verifiqué ejecutándolo.
+  - [Propuesta]: es una idea mía, no implementada.
+  
+  La pregunta de Eli sobre resolver la herencia en el servidor queda fuera, como pediste.
+  
+  Resumen
+  
+  - El store hace su propia llamada a GetTemplateProducts aunque el store de productos ya trae los mismos datos. Al abrir una plantilla
+  salen dos llamadas idénticas.
+  - Con la fuente de Eli, la deduplicación, force y loadedSignature dejan de tener función. latest-request-wins sigue haciendo falta, ahora
+  con una sola espera.
+  - Lo delicado es el cambio de plantilla. templateProducts no indica de qué plantilla es, y el filtro por templateId choca con un watch
+  que solo mira la firma. Hay que decidir cómo resolverlo antes de implementar.
+  - Las pruebas que dependen del mecanismo actual son siete del spec del store (líneas 329, 352, 375, 394, 404, 432 y 451). El spec de
+  refresco debería seguir valiendo, aunque no lo ejecuté.
+  
+  1. Comentario original completo
+  
+  [Evidencia] Está anclado a sharedUIComponents/src/stores/templateSetting.ts:130, commit 7d7b5b8e3:
+  
+  │ @davidolmedoinfios This adds its own GetTemplateProducts call, plus the request counter, in-flight dedupe, signature and template-id
+  filter. The store already watches productStore.templateProducts, so can we build the sources from that and keep a single "latest request
+  wins" guard? Also, Peter's tenant tabs get their inherited rows from the server (getTenantConfigurations). Was deriving them client-side
+  here a deliberate choice?
+  
+  2. Rutas, líneas y código actual
+  
+  [Evidencia]
+  
+  sharedUIComponents/src/stores/templateSetting.ts:
+  - Línea 30: const productStore = useTemplateProductStore().
+  - Líneas 110-121: estado de la herencia (inheritedSettings, inheritedLoading, inheritedError, inheritedTemplateId,
+  latestInheritedRequest, inFlight, loadedSignature).
+  - Líneas 123-128: currentInheritedSettings (filtro por templateId) y las vistas por placement.
+  - Líneas 130-148: loadInheritedSettings.
+  - Líneas 157-170: fetchInheritedSettings.
+  - Líneas 174-180: el watch.
+  
+  El código central:
+  
+  // 118-121
+  let latestInheritedRequest = 0
+  let inFlight: { templateId: string; promise: Promise<void> } | undefined
+  let loadedSignature: string | undefined
+  
+  // 123-124
+  const currentInheritedSettings = computed(() =>
+    inheritedSettings.value.filter(row => row.templateId === inheritedTemplateId.value))
+  
+  // 130-148
+  async function loadInheritedSettings(templateId: string, request: number) {
+    try {
+      const products = await getTemplateProducts(templateId)
+      if (request !== latestInheritedRequest) return
+      const sources = sourcesOfTemplateProducts(products)
+      const versionSettings = await getProductVersionSettingsOfVersions([...sources.keys()])
+      if (request !== latestInheritedRequest) return
+      inheritedSettings.value = buildInheritedSettings(templateId, versionSettings, sources)
+      loadedSignature = productVersionSignature(products)
+    } catch (err: any) {
+      if (request !== latestInheritedRequest) return
+      console.error('Failed to fetch inherited template settings', err)
+      inheritedError.value = err.message
+      inheritedSettings.value = []
+      loadedSignature = undefined
+    } finally {
+      if (request === latestInheritedRequest) inheritedLoading.value = false
+    }
+  }
+  
+  // 157-170
+  function fetchInheritedSettings(templateId: string, options: { force?: boolean } = {}): Promise<void> {
+    inheritedTemplateId.value = templateId
+    if (!options.force && inFlight?.templateId === templateId) return inFlight.promise
+    const request = ++latestInheritedRequest
+    inheritedLoading.value = true
+    inheritedError.value = undefined
+    const promise = loadInheritedSettings(templateId, request)
+    inFlight = { templateId, promise }
+    void promise.finally(() => {
+      if (inFlight?.promise === promise) inFlight = undefined
+    })
+    return promise
+  }
+  
+  // 174-180
+  watch(
+    () => productVersionSignature(productStore.templateProducts),
+    (signature) => {
+      if (!inheritedTemplateId.value || signature === loadedSignature) return
+      void fetchInheritedSettings(inheritedTemplateId.value, { force: true })
+    },
+  )
+  
+  Funciones auxiliares en sharedUIComponents/src/helpers/templateSettingRows.ts:
+  - Línea 14: sourcesOfTemplateProducts.
+  - Líneas 28-30: productVersionSignature, que devuelve [...sourcesOfTemplateProducts(products).keys()].sort().join(',').
+  
+  Las pestañas que lo llaman:
+  - TemplateConfigTabPanel.vue, líneas 113-116: en onMounted llama a fetchTemplateSettings(templateId) y a
+  fetchInheritedSettings(templateId).
+  - TemplateSecretTabPanel.vue, líneas 104-107: hace lo mismo.
+  
+  3. Cómo se carga productStore.templateProducts
+  
+  [Evidencia]
+  - Store (stores/templateProduct.ts). No forma parte del diff de este PR, así que ya existía.
+    - fetchTemplateProducts(templateId) (líneas 15-30) llama a getTemplateProducts(templateId), ordena por productName y asigna un array
+  nuevo. Si falla, deja [] y guarda error.
+    - addProducts (45), removeProducts (68) y changeVersions (103 y 105) vuelven a llamar a fetchTemplateProducts cuando terminan, también
+  si fallan (removeProducts y changeVersions).
+    - El store no guarda a qué plantilla pertenece la lista. El modelo TemplateProduct (models/templateProduct.ts) no tiene templateId.
+  
+  - Quién lo carga. TemplateProductTabPanel.vue:75 llama a fetchTemplateProducts(props.templateId) en onMounted.
+  - Dashboard (TemplateDashboard.vue:54-87). Pinta los tres infios-tab-panel (Products, Configurations y Secrets) sin v-if. Cada panel
+  tiene :key ligado a selectedTemplate.id, así que los tres se vuelven a montar al cambiar de plantilla.
+  - [Inferencia] Los tres paneles se montan juntos al elegir una plantilla, aunque solo una pestaña sea visible. Por eso el store de
+  productos siempre se carga, aunque el usuario no abra la pestaña Products. mountTabs del spec de refresco (líneas 103-110) monta las dos
+  pestañas y llama a fetchTemplateProducts, que reproduce ese comportamiento.
+  - [Inferencia] Al cambiar de plantilla A→B, templateProducts sigue con la lista de A hasta que llega la respuesta de B. Nada la vacía
+  antes.
+  
+  4. Cómo funciona el watch del store templateSetting
+  
+  [Evidencia] (líneas 174-180)
+  - Vigila un texto: los ids de versión ordenados y unidos por comas. Vue solo llama al callback cuando ese texto cambia. Como
+  fetchTemplateProducts siempre asigna un array nuevo, vigilar el array dispararía en cada recarga. Con el texto, una recarga con las
+  mismas versiones no dispara nada.
+  - No es immediate: no dispara al crearse el store.
+  - No hace nada si no hay inheritedTemplateId, es decir, si ninguna pestaña cargó todavía. Lo prueba "reads nothing before a template has
+  been loaded" (spec del store, línea 466).
+  - Tampoco hace nada si el texto es igual a loadedSignature, las versiones de las filas que ya se muestran. Lo prueba "does not read again
+  when the versions are the ones already shown" (línea 451).
+  - En otro caso llama a fetchInheritedSettings(inheritedTemplateId, { force: true }), que vuelve a hacer las dos llamadas:
+  GetTemplateProducts y productVersionSettings.
+  
+  5. Por qué hay una llamada adicional a GetTemplateProducts
+  
+  [Evidencia]
+  - loadInheritedSettings saca los ids de versión de su propia llamada getTemplateProducts(templateId) (línea 132), no de
+  productStore.templateProducts.
+  - El JSDoc de fetchInheritedSettings (líneas 150-156) dice "the versions come from GetTemplateProducts and what they require from
+  productVersionSettings".
+  - No encontré un comentario ni un commit que explique por qué no se usa productStore.templateProducts, así que no atribuyo ningún motivo.
+  
+  [Inferencia] Dos consecuencias se siguen del código:
+  - La carga de los Settings heredados no depende de que el panel Products esté montado ni de en qué orden llegan sus respuestas.
+  - Como TemplateProduct no indica su plantilla, la llamada propia garantiza que los ids son los de templateId.
+  
+  Ninguna de las dos está documentada como intención.
+  
+  6. Cómo funciona cada mecanismo
+  
+  [Evidencia]
+  
+  ┌───────────────────────────────────────────┬────────────────────────┬─────────────────────────────────────────────────────────────┐
+  │ Mecanismo                                 │ Código                 │ Qué hace                                                    │
+  ├───────────────────────────────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ Contador de peticiones                    │ latestInheritedRequest │ Cada carga toma un número. Después de cada espera, si ya    │
+  │                                           │ , líneas 118 y 161;    │ empezó otra carga, sale sin escribir filas, error ni        │
+  │                                           │ comprobaciones en 133, │ loading.                                                    │
+  │                                           │ 136, 140 y 146         │                                                             │
+  ├───────────────────────────────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ Deduplicación en vuelo                    │ inFlight, líneas 119,  │ Si ya hay una carga en curso para la misma plantilla y no   │
+  │                                           │ 159 y 165-168          │ se pide force, devuelve esa misma promesa.                  │
+  ├───────────────────────────────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ productVersionSignature + loadedSignature │ líneas 121, 138, 144 y │ loadedSignature recuerda las versiones de las que salieron  │
+  │                                           │ 177                    │ las filas. El watch no recarga si templateProducts tiene    │
+  │                                           │                        │ esas mismas versiones.                                      │
+  ├───────────────────────────────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ Filtro por templateId                     │ inheritedTemplateId    │ Las vistas solo muestran filas cuyo templateId es la        │
+  │                                           │ (114, 158) y           │ plantilla actual. Al cambiar de plantilla, las filas de la  │
+  │                                           │ currentInheritedSettin │ anterior desaparecen en cuanto se llama a                   │
+  │                                           │ gs (123-124)           │ fetchInheritedSettings, antes de que llegue la respuesta.   │
+  ├───────────────────────────────────────────┼────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ force                                     │ línea 159              │ Se salta la deduplicación. Solo lo usa el watch.            │
+  └───────────────────────────────────────────┴────────────────────────┴─────────────────────────────────────────────────────────────┘
+  
+  7. Qué problema resuelve cada mecanismo y cuáles hacen falta
+  
+  [Evidencia] Los comentarios del código dicen qué problema atiende cada uno:
+  - Contador, comentario en 116-117: "switching template, or a change of versions, while a request is pending must not let its late answer
+  replace the newer rows". Lo prueba "ignores the answer of a template that was left while its request was pending" (línea 352).
+  - Deduplicación, JSDoc en 151-153: "Both tabs call it when they mount, so a call for a template that is already loading shares that
+  request". Lo prueba "shares one request between the two tabs that load the same template" (línea 394).
+  - Filtro por templateId, JSDoc en 113: "rows of any other template are not shown, whatever is still loading". Lo prueba "does not show
+  rows of another template while the selected one is loading" (línea 375).
+  - loadedSignature: no tiene comentario propio sobre su motivo. Su efecto lo prueba la línea 451.
+  
+  [Inferencia] Si la fuente pasa a ser productStore.templateProducts, cada mecanismo queda así:
+  - Contador: sigue siendo necesario. Siempre puede haber dos cargas solapadas, por ejemplo dos cambios de versión seguidos o un cambio de
+  plantilla. Es justo el latest-request-wins que Eli pide conservar.
+  - Deduplicación: deja de ser necesaria si el único disparador es el watch. Las dos pestañas ya no lanzarían cada una su carga.
+  - loadedSignature: deja de ser necesaria. Hoy evita que el watch repita lo que la llamada propia ya cargó. Si no hay llamada propia, no
+  hay nada que repetir. El texto de la firma sigue siendo útil como lo que vigila el watch, para no recargar cuando llega un array nuevo
+  con las mismas versiones.
+  - force: desaparece con la deduplicación.
+  - Filtro por templateId: su necesidad depende de cómo se resuelva el cambio de plantilla (puntos 11 y 12). Además, con la propuesta de
+  Eli puede estorbar, como explico en el punto 11.
+  
+  [Inferencia] Hoy hay una carrera al abrir una plantilla:
+  1. Salen a la vez la llamada del store de productos y la del store de settings.
+  2. Si la del store de productos llega antes de que termine la carga propia, loadedSignature todavía es undefined.
+  3. El watch dispara entonces una carga forzada (force), y el contador descarta la carga inicial.
+  
+  En el peor caso salen dos GetTemplateProducts y dos productVersionSettings adicionales. Ninguna prueba fija el orden de llegada en este
+  caso, así que no está verificado.
+  
+  8. Qué propone Eli
+  
+  [Evidencia] Según su comentario:
+  - Construir las fuentes (sources) a partir de productStore.templateProducts, que el store ya vigila.
+  - Quitar la llamada propia a GetTemplateProducts.
+  - Conservar un único guardián de tipo latest-request-wins.
+  - Por cómo enumera los mecanismos, la deduplicación, la firma y el filtro por templateId serían prescindibles. No dice explícitamente qué
+  hacer con cada uno.
+  
+  9. Cómo funcionaría latest-request-wins
+  
+  [Propuesta] Con una sola espera:
+  
+  load():
+    request = ++latest
+    ids = versionIds(productStore.templateProducts)
+    rows = await getProductVersionSettingsOfVersions(ids)
+    if request !== latest: return        // a newer load started: drop this answer
+    inheritedSettings = buildInheritedSettings(templateId, rows, sources)
+    (on error, the same check before writing error and clearing rows; loading only cleared by the latest)
+  - Cada disparo del watch empieza una carga y queda como la última.
+  - Una respuesta vieja que llega tarde no escribe nada.
+  - A diferencia de hoy, hay una sola espera, así que una sola comprobación.
+  
+  10. Pruebas que cubren estos comportamientos
+  
+  [Evidencia]
+  
+  ┌─────────────────────────────────────────────────┬─────────────────────────────────────────────────┬─────────────────────────────┐
+  │ Comportamiento                                  │ Prueba                                          │ Archivo y línea             │
+  ├─────────────────────────────────────────────────┼─────────────────────────────────────────────────┼─────────────────────────────┤
+  │ Respuesta fuera de orden al cambiar de          │ "ignores the answer of a template that was left │ stores/__tests__/templateSe │
+  │ plantilla                                       │ while its request was pending"                  │ tting.spec.ts:352           │
+  ├─────────────────────────────────────────────────┼─────────────────────────────────────────────────┼─────────────────────────────┤
+  │ No mostrar filas de otra plantilla mientras     │ "does not show rows of another template while   │ templateSetting.spec.ts:375 │
+  │ carga                                           │ the selected one is loading"                    │                             │
+  ├─────────────────────────────────────────────────┼─────────────────────────────────────────────────┼─────────────────────────────┤
+  │ Deduplicación entre las dos pestañas            │ "shares one request between the two tabs that   │ templateSetting.spec.ts:394 │
+  ┌────────────────────────────────────────────┬────────────────────────────────────────────┬───────────────────────────────────────┐
+  │ Comportamiento                             │ Prueba                                     │ Archivo y línea                       │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ Respuesta fuera de orden al cambiar de     │ "ignores the answer of a template that was │ stores/__tests__/templateSetting.spec │
+  │ plantilla                                  │ left while its request was pending"        │ .ts:352                               │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ No mostrar filas de otra plantilla         │ "does not show rows of another template    │ templateSetting.spec.ts:375           │
+  │ mientras carga                             │ while the selected one is loading"         │                                       │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ Deduplicación entre las dos pestañas       │ "shares one request between the two tabs   │ templateSetting.spec.ts:394           │
+  │                                            │ that load the same template"               │                                       │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ force                                      │ "reads again when forced, even while a     │ templateSetting.spec.ts:404           │
+  │                                            │ request for the template is under way"     │                                       │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ Recarga al añadir un producto (watch);     │ "reads the inherited Settings again when a │ templateSetting.spec.ts:432           │
+  │ cuenta 2 llamadas a getTemplateProducts    │ product is added"                          │                                       │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ No recargar con las mismas versiones       │ "does not read again when the versions are │ templateSetting.spec.ts:451           │
+  ┌────────────────────────────────────────────┬────────────────────────────────────────────┬────────────────────────────────────────┐
+  │ Comportamiento                             │ Prueba                                     │ Archivo y línea                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Respuesta fuera de orden al cambiar de     │ "ignores the answer of a template that was │ stores/__tests__/templateSetting.spec. │
+  │ plantilla                                  │ left while its request was pending"        │ ts:352                                 │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ No mostrar filas de otra plantilla         │ "does not show rows of another template    │ templateSetting.spec.ts:375            │
+  │ mientras carga                             │ while the selected one is loading"         │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Deduplicación entre las dos pestañas       │ "shares one request between the two tabs   │ templateSetting.spec.ts:394            │
+  │                                            │ that load the same template"               │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ force                                      │ "reads again when forced, even while a     │ templateSetting.spec.ts:404            │
+  │                                            │ request for the template is under way"     │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Recarga al añadir un producto (watch);     │ "reads the inherited Settings again when a │ templateSetting.spec.ts:432            │
+  │ cuenta 2 llamadas a getTemplateProducts    │ product is added"                          │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ No recargar con las mismas versiones       │ "does not read again when the versions are │ templateSetting.spec.ts:451            │
+  │                                            │ the ones already shown"                    │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ No cargar antes de elegir plantilla        │ "reads nothing before a template has been  │ templateSetting.spec.ts:466            │
+  │                                            │ loaded"                                    │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Error al leer los productos                │ "reports a failure reading the template's  │ templateSetting.spec.ts:329            │
+  │                                            │ products the same way"                     │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Error al leer los requisitos, y limpieza   │ "reports a failed load..." y "clears an    │ templateSetting.spec.ts:314 y 339      │
+  │ del error                                  │ earlier error..."                          │                                        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Cambio de versión (AC13)                   │ 6 pruebas                                  │ components/__tests__/TemplateInherited │
+  │                                            │                                            │ SettingsRefresh.spec.ts:145-206        │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Quitar un producto (AC14)                  │ 6 pruebas                                  │ TemplateInheritedSettingsRefresh.spec. │
+  │                                            │                                            │ ts:225-282                             │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ Asociación propia coincidente              │ 3 pruebas                                  │ TemplateInheritedSettingsRefresh.spec. │
+  │                                            │                                            │ ts:301-322                             │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ La pestaña pide la carga al montarse       │ expect(mockFetchInherited).toHaveBeenCalle │ TemplateConfigTabPanel.spec.ts:356,    │
+  │                                            │ dWith('tmpl-1')                            │ TemplateSecretTabPanel.spec.ts:378     │
+  ├────────────────────────────────────────────┼────────────────────────────────────────────┼────────────────────────────────────────┤
+  │ E2E con navegador (cambio, quitar, último) │ 5 pruebas en el describe "when the         │ e2e/ui/tests/adminUi/TemplateInherited │
+  │                                            │ template's versions change"                │ Settings.test.ts:170-392               │
+  └────────────────────────────────────────────┴────────────────────────────────────────────┴────────────────────────────────────────┘
+  
+  Otras observaciones sobre estas pruebas:
+  - Ninguna prueba cubre dos cambios de versión seguidos con respuestas fuera de orden dentro de la misma plantilla. El contador lo
+  cubriría, pero no está probado.
+  - Las pruebas del spec de refresco pasan los cambios por el store de productos real y no cuentan llamadas.
+  - [Inferencia] Por eso el spec de refresco debería seguir siendo válido con la propuesta. Las líneas 352, 375, 394, 404, 432 y 329
+  dependen del mecanismo actual y habría que reescribirlas o eliminarlas.
+  
+  11. Comportamientos que podrían perderse
+  
+  [Inferencia] Todos salen del código; ninguno está verificado ejecutándolo.
+  
+  1. Filas de la plantilla anterior durante un cambio de plantilla.
+    - templateProducts no indica su plantilla y conserva la lista de A hasta que llega la de B.
+    - Si las pestañas de B cargan en cuanto se montan, usarían las versiones de A.
+    - El contador lo corrige cuando llega la lista de B, pero hasta entonces se verían las filas de A en B. Hoy eso lo impiden el filtro
+  por templateId y la llamada propia, como prueba la línea 375.
+  
+  2. Conflicto entre el filtro por templateId y un watch que solo mira la firma.
+    - Si A y B están en las mismas versiones, o ninguna de las dos tiene productos, la firma no cambia al pasar de A a B y el watch no
+  dispara.
+    - Con el filtro actual, las filas siguen etiquetadas con A y se ocultan en B. B quedaría vacía aunque herede Settings.
+    - Para evitarlo, o el watch incluye la plantilla en lo que vigila o el filtro desaparece.
+  
+  3. El error de productos se vuelve silencioso.
+    - Hoy, si falla GetTemplateProducts, la herencia muestra su propio error (línea 329).
+    - Con la propuesta, un fallo del store de productos deja templateProducts = []. Las pestañas mostrarían "sin Settings heredados" sin
+  error, salvo que también lean productStore.error.
+  
+  4. Dependencia del panel Products. La herencia solo se cargaría si algo llama a fetchTemplateProducts. Hoy lo garantiza el dashboard, que
+  monta los tres paneles, pero si otro contexto usara las pestañas sin el panel Products, no cargarían nada.
+  5. El contrato de fetchInheritedSettings(templateId). Las pestañas lo llaman y sus specs lo comprueban (356 y 378). Si la carga pasa a
+  dispararla el watch, la función cambia de papel: solo fijaría la plantilla y, si cambió, vaciaría las filas.
+  
+  12. Propuesta conceptual de simplificación
+  
+  [Propuesta]
+  - Fuente única: los ids de versión salen de productStore.templateProducts, con el sourcesOfTemplateProducts actual. Se elimina la llamada
+  propia a GetTemplateProducts.
+  - Disparador único: un watch sobre [inheritedTemplateId, productVersionSignature(productStore.templateProducts)]. Al incluir la plantilla
+  se resuelve el punto 11.2. Las pestañas solo fijan la plantilla al montarse, y si es distinta de la anterior se vacían las filas, lo que
+  cubre el punto 11.1 sin filtro por templateId.
+  - Guardián único: el contador latest-request-wins sobre la única espera (productVersionSettings).
+  - Se eliminan: inFlight, force, loadedSignature y probablemente currentInheritedSettings. Las filas pueden conservar templateId porque
+  buildInheritedSettings lo pone.
+  - Decisiones abiertas, que no tomo:
+    1. Cómo saber que templateProducts es de la plantilla actual. Opciones:
+      - Que el store de productos guarde el templateId de su lista, lo que cambia un store que ya existía.
+      - Que se vacíe la lista al cambiar de plantilla.
+      - Aceptar un instante con filas vacías mientras llega la lista.
+  
+    2. Si la herencia debe mostrar el error del store de productos.
+  
+  Las pruebas de las líneas 352, 375, 394, 404, 432 y 329 tendrían que adaptarse a la nueva fuente. Los escenarios del spec de refresco
+  deberían mantenerse sin cambios.
+  
+  Ejemplo cronológico de peticiones
+  
+  Plantilla T con los productos alpha (v1) y beta (vb). El usuario la abre y luego cambia alpha a v2.
+  
+  Antes, según el código actual [Inferencia a partir del código]
+  
+  open T
+   t0  Products mount        GET Templates(T)/GetTemplateProducts         #1 (product store)
+   t0  Config mount          GET TemplateSettings?templateId=T             (own)
+   t0                        GET Templates(T)/GetTemplateProducts         #2 (inherited, request 1)
+   t0  Secrets mount         GET TemplateSettings?templateId=T             (own, not deduplicated)
+                             fetchInheritedSettings(T) -> shares #2 (in-flight)
+   t1  #2 answers            GET ProductVersionSettings?in(v1,vb)         #3
+   t2a if #3 answered before #1: loadedSignature = "v1,vb"; #1 answers, watch sees the same -> nothing
+   t2b if #1 answered first: watch sees "v1,vb" != undefined -> force, request 2
+                             GET Templates(T)/GetTemplateProducts         #4
+                             GET ProductVersionSettings?in(v1,vb)         #5   (#3 discarded by the counter)
+  
+  change alpha to v2
+   t3  DELETE TemplateProductBuilds(tpb-alpha); POST TemplateProductBuilds(b-alpha-2)
+   t4  GET Templates(T)/GetTemplateProducts (product store)               #6
+   t5  watch: "v2,vb" != "v1,vb" -> force
+                             GET Templates(T)/GetTemplateProducts         #7
+                             GET ProductVersionSettings?in(v2,vb)         #8
+  
+  Total para la herencia: entre 3 y 5 peticiones al abrir, más 3 después de cambiar la versión.
+  
+  Después, con la propuesta [Propuesta]
+  
+  open T
+   t0  Products mount        GET Templates(T)/GetTemplateProducts         #1
+   t0  Config/Secrets mount  GET TemplateSettings?templateId=T (x2, own; unchanged)
+                             set the template, clear the rows; nothing requested for inheritance yet
+   t1  #1 answers            watch [T, "v1,vb"] -> request 1
+                             GET ProductVersionSettings?in(v1,vb)         #2
+  
+  change alpha to v2
+   t2  DELETE + POST (unchanged)
+   t3  GET Templates(T)/GetTemplateProducts (product store)               #3
+   t4  watch [T, "v2,vb"] -> request 2
+                             GET ProductVersionSettings?in(v2,vb)         #4
+  
+  Total para la herencia: 1 petición propia al abrir y 1 al cambiar la versión. GetTemplateProducts solo lo pide el store de productos.
+  
+  Las dos llamadas a TemplateSettings al montar las pestañas son de los Settings propios. Ya existían en la base y no forman parte de este
+  comentario.
+  
+  Evidencia que falta
+  
+  - No verifiqué en el navegador el orden real de llegada de las respuestas, así que no sé cuál de las ramas t2a/t2b ocurre hoy.
+  - No encontré documentación del motivo de la llamada propia a GetTemplateProducts.
+  - El cambio de plantilla en el dashboard (A→B, montaje de las pestañas y estado del store de productos) solo lo cubre el spec del store
+  con mocks. No encontré una prueba E2E que cambie de plantilla y compruebe las pestañas.
+ 
+▸ Credits: turn 11.71 • session 378.37 | Time: 2m 29s
 
-Ya terminamos los temas de helpers duplicados, pruebas redundantes, falso positivo de Source y reutilización de TenantSettingsTab. No repitas esas investigaciones.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◑ 29%           /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Ahora investiga exclusivamente el comentario 4861884420 de Eli sobre sharedUIComponents/src/stores/templateSetting.ts.
-
-Limita esta investigación a la simplificación del store. La decisión arquitectónica de resolver la herencia en frontend o backend se analizará posteriormente.
-
-Necesito comprender:
-
-1. El comentario original completo de Eli.
-2. Las rutas exactas, números de línea y código actual involucrado.
-3. Cómo se cargan los productos y sus versiones en productStore.templateProducts.
-4. Cómo funciona el watch del store templateSetting.
-5. Por qué nuestra implementación realiza una consulta adicional a GetTemplateProducts.
-6. Cómo funcionan los mecanismos actuales de request counter, in-flight deduplication, productVersionSignature y filtrado por templateId.
-7. Qué problema intenta resolver cada mecanismo y cuáles son realmente necesarios.
-8. Cómo propone Eli reutilizar productStore.templateProducts y simplificar la implementación.
-9. Cómo funcionaría el mecanismo latest-request-wins.
-10. Qué pruebas existentes cubren los cambios de versión, eliminación de productos, cambio de Template y respuestas asíncronas fuera de orden.
-11. Qué comportamientos podrían perderse al simplificar el store.
-12. Una propuesta conceptual de simplificación, sin implementar nada.
-
-Incluye un ejemplo cronológico de las peticiones al servidor antes y después de la simplificación propuesta.
-
-Distingue claramente entre evidencia, inferencias y propuestas. No atribuyas motivaciones a la implementación original si no encuentras evidencia.
-
-No modifiques archivos, no ejecutes pruebas, no realices commits, no investigues comentarios de Peter y no amplíes el alcance.
-
-Responde en español. Mantén el código y los identificadores en inglés.
+›  ask a question or describe a task ↵
