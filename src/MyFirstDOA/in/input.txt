@@ -1,273 +1,47 @@
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git --no-pager diff -- sharedUIComponents/
-diff --git a/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts b/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
-index 2746a82a..6b0f3551 100644
---- a/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
-+++ b/sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
-@@ -58,7 +58,7 @@ vi.mock('../../services', () => ({
- // A version as getReleasedProductVersions returns it: the status is already the label the models use.
- const versionRow = (
-   id: string, productId: string, productName: string, version: string, status: ProductVersionStatus,
--  options: { customerId?: string, releaseBuild?: boolean } = {},
-+  options: { releaseBuild?: boolean } = {},
- ): ProductVersion => {
-   const [major, minor, patch] = version.split('.').map(Number)
-   return {
-@@ -67,7 +67,7 @@ const versionRow = (
-     releaseProductBuild: options.releaseBuild === false ? undefined : {
-       id: `rb-${id}`, version: `${version}-20261101.1`, isActive: true, productVersionId: id, registeredAt: '2026-11-01T00:00:00Z',
-     },
--    product: { id: productId, displayName: productName, productName, namespace: 'ns', customerId: options.customerId },
-+    product: { id: productId, displayName: productName, productName, namespace: 'ns' },
-   }
- }
- 
-@@ -393,48 +393,9 @@ describe('TemplateProductTabPanel', () => {
-         expect(await getReleased()).toHaveBeenCalledWith()
-       })
- 
--      it.each([
--        ['In Development', V.InDevelopment],
--        ['Deprecated', V.Deprecated],
--        ['Removed', V.Removed],
--      ])('does not offer a version that is %s, even if the service sent it', async (_, status) => {
--        ;(await getReleased()).mockResolvedValue([
--          versionRow('v-g1', 'p3', 'Product Gamma', '1.0.0', status),
--          versionRow('v-h1', 'p4', 'Product Delta', '1.0.0', V.Released),
--        ])
--
--        const rows = await openAndFetch('actions-add-products')
--
--        expect(rows.map(r => r.productName)).toEqual(['Product Delta'])
--      })
--
--      it('offers only the Released version of a product that also has In Development, Deprecated and Removed ones', async () => {
--        ;(await getReleased()).mockResolvedValue([
--          versionRow('v-1', 'p3', 'Product Gamma', '1.0.0', V.Deprecated),
--          versionRow('v-2', 'p3', 'Product Gamma', '2.0.0', V.Released),
--          versionRow('v-3', 'p3', 'Product Gamma', '3.0.0', V.InDevelopment),
--          versionRow('v-4', 'p3', 'Product Gamma', '4.0.0', V.Removed),
--        ])
--
--        const rows = await openAndFetch('actions-add-products')
--
--        expect(rows).toHaveLength(1)
--        expect(rows[0]!.eligibleVersions!.map(v => [v.version, v.status, v.productBuildId])).toEqual([['2.0.0', 'Released', 'rb-v-2']])
--      })
--
--      it('does not offer a product that has no Released version', async () => {
--        ;(await getReleased()).mockResolvedValue([
--          versionRow('v-1', 'p3', 'Product Gamma', '1.0.0', V.InDevelopment),
--          versionRow('v-2', 'p3', 'Product Gamma', '0.9.0', V.Deprecated),
--        ])
--
--        expect(await openAndFetch('actions-add-products')).toEqual([])
--      })
--
--      it('keeps the existing product restrictions: no product already on the template, no customer product', async () => {
-+      it('keeps the existing product restriction: no product already on the template', async () => {
-         ;(await getReleased()).mockResolvedValue([
-           versionRow('v-a2', 'p1', 'Product Alpha', '2.0.0', V.Released),
--          versionRow('v-c1', 'p5', 'Customer Product', '1.0.0', V.Released, { customerId: 'cust-1' }),
-           versionRow('v-g1', 'p3', 'Product Gamma', '1.0.0', V.Released),
-         ])
- 
-@@ -457,13 +418,10 @@ describe('TemplateProductTabPanel', () => {
-         expect(await getReleased()).toHaveBeenCalledWith(['p1'])
-       })
- 
--      it('offers only Released versions, each pinning its release Build', async () => {
-+      it('offers each Released version, newest first, pinning its release Build', async () => {
-         ;(await getReleased()).mockResolvedValue([
-           versionRow('v-a1', 'p1', 'Product Alpha', '1.0.0', V.Released),
-           versionRow('v-a2', 'p1', 'Product Alpha', '2.0.0', V.Released),
--          versionRow('v-a3', 'p1', 'Product Alpha', '3.0.0', V.InDevelopment),
--          versionRow('v-a0', 'p1', 'Product Alpha', '0.9.0', V.Deprecated),
--          versionRow('v-a4', 'p1', 'Product Alpha', '4.0.0', V.Removed),
-         ])
- 
-         const [row] = await openAndFetch('actions-change-versions', ['p1'])
-@@ -489,8 +447,8 @@ describe('TemplateProductTabPanel', () => {
-         expect(row!.eligibleVersions!.map(v => v.productVersionId)).toEqual(['v-b2'])
-       })
- 
--      it('lists the selected product with no versions to choose from when none is Released', async () => {
--        ;(await getReleased()).mockResolvedValue([versionRow('v-b3', 'p2', 'Product Beta', '3.0.0', V.InDevelopment)])
-+      it('lists the selected product with no versions to choose from when the service answers none', async () => {
-+        ;(await getReleased()).mockResolvedValue([])
- 
-         const [row] = await openAndFetch('actions-change-versions', ['p2'])
- 
-@@ -533,14 +491,8 @@ describe('TemplateProductTabPanel', () => {
-         mockChangeVersions.mockReset().mockResolvedValue(undefined)
-       })
- 
--      it('Add Product: only Released versions are selectable and the release Build is what gets added', async () => {
--        ;(await getReleased()).mockResolvedValue([
--          versionRow('v-g1', 'p3', 'Product Gamma', '1.0.0', V.Released),
--          versionRow('v-g2', 'p3', 'Product Gamma', '2.0.0', V.InDevelopment),
--          versionRow('v-g3', 'p3', 'Product Gamma', '3.0.0', V.Deprecated),
--          versionRow('v-g4', 'p3', 'Product Gamma', '4.0.0', V.Removed),
--          versionRow('v-h1', 'p4', 'Product Delta', '1.0.0', V.InDevelopment),
--        ])
-+      it('Add Product: the Released version is selectable and the release Build is what gets added', async () => {
-+        ;(await getReleased()).mockResolvedValue([versionRow('v-g1', 'p3', 'Product Gamma', '1.0.0', V.Released)])
-         const wrapper = mountPanel()
-         await wrapper.find('[data-testid="actions-add-products"]').trigger('infios-click')
-         await flushPromises()
-@@ -556,8 +508,8 @@ describe('TemplateProductTabPanel', () => {
-         ])
-       })
- 
--      it('Add Product: a product with no Released version has no selector', async () => {
--        ;(await getReleased()).mockResolvedValue([versionRow('v-h1', 'p4', 'Product Delta', '1.0.0', V.InDevelopment)])
-+      it('Add Product: with no Released version offered there is no selector', async () => {
-+        ;(await getReleased()).mockResolvedValue([])
-         const wrapper = mountPanel()
-         await wrapper.find('[data-testid="actions-add-products"]').trigger('infios-click')
-         await flushPromises()
-@@ -567,12 +519,10 @@ describe('TemplateProductTabPanel', () => {
-         expect(mockAddProducts).not.toHaveBeenCalled()
-       })
- 
--      it('Change Version: only another Released version is selectable and its release Build replaces the current one', async () => {
-+      it('Change Version: each Released version is selectable and its release Build replaces the current one', async () => {
-         ;(await getReleased()).mockResolvedValue([
-           versionRow('v-a1', 'p1', 'Product Alpha', '1.0.0', V.Released),
-           versionRow('v-a2', 'p1', 'Product Alpha', '2.0.0', V.Released),
--          versionRow('v-a3', 'p1', 'Product Alpha', '3.0.0', V.InDevelopment),
--          versionRow('v-a0', 'p1', 'Product Alpha', '0.9.0', V.Deprecated),
-         ])
-         const wrapper = mountPanel()
-         ;(wrapper.find('infios-card-list').element as any).getSelectedItems = () => [{ dataset: { id: 'p1' } }]
-@@ -592,7 +542,6 @@ describe('TemplateProductTabPanel', () => {
-       it('Change Version: a Deprecated current version stays visible as the current one and is not offered as a target', async () => {
-         ;(await getReleased()).mockResolvedValue([
-           versionRow('v-b2', 'p2', 'Product Beta', '3.0.0', V.Released),
--          versionRow('v-b1', 'p2', 'Product Beta', '2.0.0', V.Deprecated),
-         ])
-         const wrapper = mountPanel()
-         ;(wrapper.find('infios-card-list').element as any).getSelectedItems = () => [{ dataset: { id: 'p2' } }]
-diff --git a/sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts b/sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts
-index ca2a9c3e..26538a14 100644
---- a/sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts
-+++ b/sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts
-@@ -38,23 +38,6 @@ describe('releasedVersionsToEligible', () => {
-     }])
-   })
- 
--  it.each([
--    ['In Development', ProductVersionStatus.InDevelopment],
--    ['Deprecated', ProductVersionStatus.Deprecated],
--    ['Removed', ProductVersionStatus.Removed],
--  ])('drops a %s version', (_, status) => {
--    expect(releasedVersionsToEligible([version({ status })])).toEqual([])
--  })
--
--  it('drops a version whose status is unknown', () => {
--    expect(releasedVersionsToEligible([version({ status: undefined })])).toEqual([])
--  })
--
--  it('drops a version of a customer product', () => {
--    const product = { id: 'p1', displayName: 'Alpha', productName: 'alpha', namespace: 'ns', customerId: 'c1' }
--    expect(releasedVersionsToEligible([version({ product })])).toEqual([])
--  })
--
-   it('drops a version with no loaded release Build, since there is no Build to pin', () => {
-     expect(releasedVersionsToEligible([version({ releaseProductBuild: undefined })])).toEqual([])
-   })
-@@ -63,12 +46,11 @@ describe('releasedVersionsToEligible', () => {
-     expect(releasedVersionsToEligible([version({ product: undefined })])).toEqual([])
-   })
- 
--  it('keeps every eligible version when ineligible ones are mixed in', () => {
-+  it('keeps every version that has its product and release Build when others lack them', () => {
-     const rows = [
-       version({ id: 'a', productId: 'pa' }),
--      version({ id: 'b', status: ProductVersionStatus.InDevelopment }),
--      version({ id: 'c', status: ProductVersionStatus.Deprecated }),
--      version({ id: 'd', status: ProductVersionStatus.Removed }),
-+      version({ id: 'b', releaseProductBuild: undefined }),
-+      version({ id: 'c', product: undefined }),
-       version({ id: 'e', productId: 'pe' }),
-     ]
-     expect(releasedVersionsToEligible(rows).map(v => v.productVersionId)).toEqual(['a', 'e'])
-diff --git a/sharedUIComponents/src/helpers/templateProductVersions.ts b/sharedUIComponents/src/helpers/templateProductVersions.ts
-index 90dfbe6e..a183e10c 100644
---- a/sharedUIComponents/src/helpers/templateProductVersions.ts
-+++ b/sharedUIComponents/src/helpers/templateProductVersions.ts
-@@ -1,4 +1,4 @@
--import { ProductVersionStatus, type ProductVersion } from '../models'
-+import type { ProductVersion } from '../models'
- import type { EligibleProductVersionDto } from '../dto'
- 
- /**
-@@ -6,14 +6,13 @@ import type { EligibleProductVersionDto } from '../dto'
-  * A template pins the release Build of the version the user picks (ADR-004 Decision 6), so the option's
-  * `productBuildId` is that Build and there is nothing to resolve.
-  *
-- * The server query already asks for Released versions of global products; the checks here only drop a row that
-- * could not be offered whatever the server answered: not Released, owned by a customer, or without the loaded
-- * release Build to pin.
-+ * The server query (`getReleasedProductVersions`) already limits the rows to Released versions of global products,
-+ * so only what it leaves optional is checked here: the loaded product, and the release Build to pin.
-  */
- export function releasedVersionsToEligible(versions: ProductVersion[]): EligibleProductVersionDto[] {
-   return versions.flatMap((v): EligibleProductVersionDto[] => {
-     const build = v.releaseProductBuild
--    if (v.status !== ProductVersionStatus.Released || !v.product || v.product.customerId || !build) return []
-+    if (!v.product || !build) return []
-     return [{
-       productVersionId: v.id,
-       productId: v.productId,
-diff --git a/sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts b/sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts
-index d095209d..5e2c0d9c 100644
---- a/sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts
-+++ b/sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts
-@@ -91,13 +91,13 @@ describe('templateSettingService', () => {
-   })
- 
-   describe('updateTemplateSetting', () => {
--    it('patches only the Setting of the row, keeping its id and its template', async () => {
--      mockPatch.mockResolvedValue({ id: 'ts1', templateId: 't1', settingId: 's2' })
-+    it('patches only the Setting of the row, and returns nothing because the service answers 204', async () => {
-+      mockPatch.mockResolvedValue('')
- 
-       const result = await updateTemplateSetting('ts1', 's2')
- 
-       expect(mockPatch).toHaveBeenCalledWith('/templateSettings(ts1)', { settingId: 's2' })
--      expect(result).toEqual({ id: 'ts1', templateId: 't1', settingId: 's2' })
-+      expect(result).toBeUndefined()
-     })
- 
-     it('propagates a refusal, such as a Setting the template already has', async () => {
-@@ -106,7 +106,7 @@ describe('templateSettingService', () => {
-     })
- 
-     it('never writes to the Settings catalog', async () => {
--      mockPatch.mockResolvedValue({ id: 'ts1', templateId: 't1', settingId: 's2' })
-+      mockPatch.mockResolvedValue('')
-       await updateTemplateSetting('ts1', 's2')
-       expect(mockPatch.mock.calls.every(([url]) => url.startsWith('/templateSettings('))).toBe(true)
-       expect(mockPost).not.toHaveBeenCalled()
-diff --git a/sharedUIComponents/src/services/templateSettingService.ts b/sharedUIComponents/src/services/templateSettingService.ts
-index c6262af9..cb873244 100644
---- a/sharedUIComponents/src/services/templateSettingService.ts
-+++ b/sharedUIComponents/src/services/templateSettingService.ts
-@@ -32,12 +32,13 @@ export function createTemplateSetting(data: CreateTemplateSettingPayload): Promi
- /**
-  * Points a template's own Setting at another catalog Setting (PATCH, AB#498940). Only the association changes: the
-  * row keeps its id and its template, and neither Setting's definition is touched. The service refuses a Setting the
-- * template already has (409) and an unknown one (422).
-+ * template already has (409) and an unknown one (422). The OData PATCH answers 204 No Content, so nothing is
-+ * returned; read the template's Settings again to see the change.
-  * @param id - The id of the template's TemplateSetting row.
-  * @param settingId - The catalog Setting the row should name from now on.
-  */
--export function updateTemplateSetting(id: string, settingId: string): Promise<TemplateSetting> {
--  return odataClient.patch<TemplateSetting, CreateTemplateSettingPayload>(`${endpoint}(${id})`, { settingId })
-+export async function updateTemplateSetting(id: string, settingId: string): Promise<void> {
-+  await odataClient.patch<void, CreateTemplateSettingPayload>(`${endpoint}(${id})`, { settingId })
- }
- 
- export function deleteTemplateSetting(id: string): Promise<void> {
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
+Continuamos en la fase 5 del plan de correcciones del PR #393, PBI AB#498940.
+
+Los cuatro bloques anteriores están validados dentro del alcance del PBI.
+
+Implementa exclusivamente las correcciones de convenciones E2E solicitadas por Eli:
+
+1. Incorporar @templates en AREA_TAGS de e2e/tags.ts y actualizar la documentación correspondiente en e2e/README.md.
+
+2. Aplicar @templates a los describe principales de las tres suites Template del API y las tres suites Template de UI correspondientes al PBI. Sustituir los tags de área anteriores y conservar @pbi-498940. No modificar ApiClientActions.test.ts ni su tag @e2e-tooling.
+
+3. Sustituir el UUID fijo utilizado para representar un Setting inexistente en TemplateOwnSettings.test.ts del API por randomUUID(), siguiendo las convenciones existentes.
+
+4. Corregir el comentario de TemplateInheritedSettings.test.ts de UI que indica que los tabs están abiertos antes de añadir un producto. El comentario debe describir el comportamiento real.
+
+5. Renombrar TemplateSettingsTab.ts y TemplateSettingDrawer.ts siguiendo la convención .wrapper.ts. Actualizar todas sus referencias, imports y exports. No modificar las clases base ni su comportamiento.
+
+Antes de implementar:
+
+- Consulta las convenciones existentes y las conclusiones de nuestras investigaciones anteriores.
+- Identifica todos los consumidores afectados.
+- Verifica que no exista ya una implementación equivalente.
+- Comprueba que los nuevos tags no afecten filtros, configuraciones o mecanismos existentes de ejecución.
+
+Controles de calidad:
+
+- No introducir abstracciones innecesarias.
+- No duplicar tipos, funciones ni configuraciones.
+- Mantener la cobertura y las aserciones existentes.
+- Evitar cambios ajenos al alcance.
+- Realizar una autorrevisión crítica del diff.
+
+Restricciones:
+
+- No modificar código de producción.
+- No modificar el comportamiento de los Page Objects.
+- No eliminar pruebas funcionales.
+- No implementar todavía los cambios de Settings coincidentes.
+- No modificar los bloques previamente validados.
+- No ejecutar commits ni push.
+
+Ejecuta pnpm check en e2e.
+
+No ejecutes todavía las pruebas E2E.
+
+Entrega los archivos modificados, evidencia de cumplimiento de las convenciones, resultados de las comprobaciones y hallazgos de tu autorrevisión.
+
+Responde en español. Código y comentarios en inglés.
