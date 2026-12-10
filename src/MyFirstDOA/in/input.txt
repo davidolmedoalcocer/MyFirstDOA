@@ -1,21 +1,47 @@
-Revisé el diff del séptimo bloque.
+• Eliminé la justificación de ubicación del JSDoc y la prueba del aviso. Las dos pruebas restantes del renderer pasan (2/2). No ejecuté
+  E2E, commits ni push.
+  
+  Diff del ajuste
+  
+  sharedUIComponents/src/components/templateSettingSourceCell.ts
+  
+    * the Product Versions it comes from, and, on a template's own row, the
+    * notice that a Product Version also requires it.
+  - *
+  - * It lives here, not in `helpers`, because it builds uikit components: the stores import `helpers`, and they must not
+  - * load UI components with it.
+    * @param row - A row of the tab.
+  
+  sharedUIComponents/src/components/__tests__/templateSettingSourceCell.spec.ts
+  
+  -  it('adds the notice only to an own row whose Setting a version also requires', () => {
+  -    const withNotice = renderSourceCell(own, new Set(['s1'])) as Element
+  -    const withoutNotice = renderSourceCell(own, new Set(['s2'])) as Element
+  -
+  -    expect(withNotice.querySelector('[data-testid="also-inherited-notice"]')?.textContent).toBe('Also required by a Product Version')
+  -    expect(withoutNotice.querySelector('[data-testid="also-inherited-notice"]')).toBeNull()
+  -  })
+  
+  El renderer, su implementación, los estilos, los paneles y las pruebas preexistentes no cambian. El aviso sigue en el código de
+  producción.
+  
+  Resultados
+  - templateSettingSourceCell.spec.ts: 1 archivo, 2 pruebas pasan. Son "says Product Version … lists every version it comes from" y "says
+  Template on the template's own row…".
+  
+  Prettier no está disponible en sharedUIComponents (Command "prettier" not found), así que no pude comprobar el formato de los dos
+  archivos tocados. e2e sí tiene Prettier, pero no es el paquete afectado.
+  
+  Nota
+  
+  La frase del JSDoc que menciona el aviso ("the notice that a Product Version also requires it") sigue describiendo el aviso como parte de
+  la celda. Como el aviso debe desaparecer, ese texto quedará obsoleto cuando se elimine. Lo señalo para que no se olvide en esa tarea; no
+  lo cambié porque lo pediste así.
+ 
+▸ Credits: turn 3.06 • session 540.42 | Time: 20s
 
-Realiza exclusivamente los siguientes ajustes:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-haiku-5.5 · thinking · medium · ◑ 48%                                                           /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-1. Elimina del JSDoc de templateSettingSourceCell.ts el párrafo que justifica su ubicación fuera de helpers. No debemos declarar restricciones arquitectónicas no documentadas. La justificación se comunicará a Eli en el PR.
-
-2. Elimina únicamente la nueva prueba unitaria que valida el aviso Also required by a Product Version. Leo ya confirmó que ese comportamiento debe desaparecer, por lo que no debemos ampliar su cobertura.
-
-3. Conserva las otras dos pruebas unitarias del renderer.
-
-No elimines todavía el aviso del código de producción ni modifiques las pruebas preexistentes que lo utilizan.
-
-No cambies la ubicación del renderer, su implementación, los estilos, los paneles ni otros bloques.
-
-Ejecuta las pruebas unitarias de templateSettingSourceCell.spec.ts.
-
-Entrega el diff del ajuste y los resultados de las pruebas.
-
-No ejecutes E2E, commits ni push.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
