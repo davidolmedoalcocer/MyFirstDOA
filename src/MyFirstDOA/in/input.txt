@@ -1,70 +1,48 @@
-• Actualicé el comentario obsoleto en las dos suites de TemplateProductVersions.test.ts, la de API y la de UI. Solo cambié esos
-  comentarios. No ejecuté E2E, commits ni push.
-  
-  1. Diff de los comentarios
-  
-  La suite UI llevaba el mismo comentario obsoleto, así que también lo actualicé. Si prefieres dejarla como estaba, se revierte solo ese
-  bloque.
-  
-  e2e/api/tests/TemplateProductVersions.test.ts
-  
-  -// the release Build. These run the query it sends against the real service and database; the service doesn't yet
-  -// reject a template build of another status (AB#510000), so nothing here asserts that.
-  +// the release Build. These run the query it sends against the real service and database, and check that the service
-  +// refuses a new target that is not a Released version's release Build, and that a refused change keeps the old row.
-  
-  e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
-  
-  -// products and pins their release Build. The service doesn't yet reject a template build of another status
-  -// (AB#510000), so nothing here asserts that.
-  +// products and pins their release Build. The service refuses any other target, which the API tests cover, so these
-  +// check only what the UI offers and pins.
-  
-  2. Productos de cliente en plantillas
-  
-  No encontré ninguna regla explícita que obligue al servidor a rechazarlos.
-  
-  Lo que sí hay:
-  - ADR-004: no menciona clientes en la Decisión 6 ni en la tabla de elegibilidad. La única regla de visibilidad por cliente es para
-  tenants, en el diseño de PR #384 (pbi-498936-tenant-product-versions.md:167): "Only products the tenant's customer can see", y se aplica
-  al listar las versiones elegibles (TenantRepository.cs:141).
-  - Tenants: el servidor tampoco rechaza al preparar el cambio un producto de otro cliente. ProductVersionStagingRule no mira CustomerId, y
-  ni DeploymentRequestService ni DeploymentRequestProductBuildService comprueban CustomerId. Es decir, para tenants la regla vive solo en
-  la consulta de listado.
-  - Plantillas: la exclusión de productos de cliente es una convención del código, no una regla escrita:
-    - CreateFromTenant los excluye al copiar (TemplateService.cs:137-140, "Copy products excluding customer-specific ones").
-    - La UI los filtra (customerId eq null, en getAddableProductsFilterForTemplate desde antes de este PBI y en
-  getReleasedProductVersions).
-  
-  - PBI AB#498940: el texto oficial de las reglas de negocio no dice nada de clientes.
-  
-  Solución mínima recomendada, si se decide aplicarla: añadir en LoadEligibleTargetAsync una comprobación version.Product!.CustomerId !=
-  null que lance 422 con un mensaje propio (por ejemplo "…is a customer product: a template accepts only global products"). GetByIdAsync ya
-  carga Product, así que no hace falta otra consulta. Haría falta una prueba unitaria y otra de API.
-  
-  Cómo lo valoro: no es un requisito del PBI ni de los ADR, y tenant tampoco lo hace en servidor. Lo trataría como una mejora de
-  endurecimiento que decide Eli, no como una omisión de este bloque. No la implementé.
-  
-  3. Mensajes esperados frente a los datos reales
-  
-  Comprobado, coinciden:
-  - Los productos de estas pruebas se crean con registerProduct (ProductDataHelper.ts), que llama a RegisterProductBuild. Ese servicio fija
-  DisplayName = ProductName (ProductRegistrationService.cs:66, "registration carries no display name, so it defaults to ProductName"). La
-  regla del servidor nombra el producto con Product.DisplayName (ProductVersionStagingRule.cs: version.Product?.DisplayName), y es lo mismo
-  que usa la prueba existente de PR #384 (${product.productName} 0.2.0 is …).
-  - ProductVersion.Version es "{Major}.{Minor}.{Patch}" (ProductVersion.cs:44-47), no el tag del build. Por eso los mensajes esperan 1.0.0
-  y 4.1.0 aunque el build se registre como 1.0.0-e2e.1 o 4.1.0-e2e.1.
-  - Los mensajes que escribí en las pruebas API coinciden con el código:
-    - ${product.productName} 1.0.0 is InDevelopment: a template accepts only Released versions.
-    - ${product.productName} 4.1.0 is Deprecated and can't be staged.
-  
-  Un matiz sobre la primera: el estado se imprime con {version.Status}, y el enum se convierte a texto como InDevelopment (sin espacio),
-  igual que ProductVersionStatus.InDevelopment. La prueba unitaria equivalente pasó, y la regla de tenant usa el mismo patrón de
-  interpolación.
- 
-▸ Credits: turn 12.67 • session 655.50 | Time: 47s
+Continuamos en la fase 5, bloque 10, del PBI AB#498940, PR #393.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◕ 64%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+El bloque 9 está validado en backend: 35/35 pruebas API E2E exitosas.
 
-›  ask a question or describe a task ↵
+Implementa la eliminación persistente de Settings propios coincidentes con los requeridos por una Product Version, conforme a la decisión de Leo.
+
+ALCANCE
+
+- Add Product mediante Create de TemplateProductBuildService.
+- Change Version mediante Update de TemplateProductBuildService.
+- Configurations y Secrets.
+- Eliminación de la asociación propia, sin modificar el catálogo global.
+
+REQUISITOS
+
+1. Reutiliza ProductVersionSettingRepository y los mecanismos existentes de eliminación, transacciones y ReferenceStatusService.
+2. Garantiza que la asignación del producto y la eliminación de coincidencias formen parte de una misma transacción.
+3. Si alguna operación falla, conserva el estado anterior.
+4. Elimina exclusivamente las asociaciones propias coincidentes del Template afectado.
+5. Conserva los Settings propios no coincidentes y los requeridos por otras Product Versions.
+6. Verifica que el recálculo de referencias respete las convenciones existentes.
+7. No restaures automáticamente asociaciones eliminadas al retirar un producto. Verifica esta consecuencia contra AC14 y las reglas de negocio.
+8. Analiza cómo impedir nuevas coincidencias mediante Create y Update de TemplateSettingService. Si requiere una decisión funcional adicional, presenta la evidencia antes de implementarlo.
+
+PRUEBAS
+
+- Reutiliza las pruebas y helpers existentes.
+- Actualiza la prueba API que actualmente comprueba que se conserva la asociación propia coincidente.
+- Cubre Add Product, Change Version, integridad transaccional y conservación del catálogo global.
+- Evita duplicar cobertura entre pruebas unitarias y API.
+
+RESTRICCIONES
+
+- No modificar todavía el frontend.
+- No modificar CreateFromTenant ni CreateFromTemplate.
+- No realizar migraciones ni limpieza masiva de datos existentes.
+- No implementar todavía las funciones de consulta de Settings heredados.
+- No modificar Tenant Management.
+- No trabajar en el desbordamiento visual.
+- No ejecutar E2E, commits ni push.
+
+Ejecuta las pruebas unitarias de backend afectadas y pnpm check en e2e.
+
+Realiza una autorrevisión crítica del diff, incluyendo comentarios obsoletos, duplicación, integridad de datos y posibles regresiones.
+
+Entrega los archivos modificados, mecanismos reutilizados, resultados de validación y riesgos pendientes.
+
+Responde en español. Código y comentarios en inglés.
