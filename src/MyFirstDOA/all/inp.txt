@@ -1,12 +1,3 @@
-Working with Charles has been a valuable experience. I appreciate his organized approach to work, his technical expertise, and his ability to provide objective and constructive feedback. His guidance has been very helpful in my work and professional development.
+I require access to Snyk as part of my software development responsibilities for the NGLS team. This access is needed to identify, analyze, and remediate security vulnerabilities in application code and open-source dependencies, including the TrackGuard Portal application, in accordance with the team's security requirements.
 
-One opportunity for improvement would be to strengthen communication and knowledge sharing within the team. Providing more context about his implementations and technical decisions would help team members better understand the solutions being developed.
-
-Moving forward, I would encourage Charles to continue sharing his technical expertise while creating more opportunities for knowledge transfer and team collaboration.
-
-
-Although I have had limited opportunities to work directly with Luis, I appreciate his positive attitude and constructive contributions to team discussions.
-
-I particularly value his presentations and initiatives focused on team improvements. One of his strengths is his ability to move beyond proposing ideas and make progress toward turning them into actionable initiatives.
-
-Given our limited direct collaboration, I have not identified a specific area for improvement. Moving forward, I would encourage Luis to continue developing these initiatives and sharing their progress with the team to promote collaboration and continuous improvement.
+I have successfully configured and authenticated the Snyk extension in Visual Studio using my Allstate corporate account, but I am currently unable to access the NGLS organization.
