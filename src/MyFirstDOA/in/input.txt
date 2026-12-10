@@ -1,141 +1,21 @@
-node ➜ /workspaces/dev-portal/e2e (pbi/498940_support-product-versions-in-template-management) $ git -C /workspaces/dev-portal --no-pager diff HEAD --find-renames -- e2e/ui/src/pages/
-diff --git a/e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts b/e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts
-index 03f14682..cb47b60e 100644
---- a/e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts
-+++ b/e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts
-@@ -7,7 +7,7 @@ import { expect } from '@playwright/test'
- import { NavigationTreeItemComponent, SearchComponent } from '@infios/uikit.test'
- import { BasePage } from './BasePage.wrapper'
- import { ProductTab } from './ProductTab.wrapper'
--import { TemplateSettingsTab } from './TemplateSettingsTab'
-+import { TemplateSettingsTab } from './TemplateSettingsTab.wrapper'
- import { ROUTES, TestHelpers } from '../utils'
- 
- export class TemplateDashboardPage extends BasePage {
-diff --git a/e2e/ui/src/pages/TemplateSettingDrawer.ts b/e2e/ui/src/pages/TemplateSettingDrawer.wrapper.ts
-similarity index 100%
-rename from e2e/ui/src/pages/TemplateSettingDrawer.ts
-rename to e2e/ui/src/pages/TemplateSettingDrawer.wrapper.ts
-diff --git a/e2e/ui/src/pages/TemplateSettingsTab.ts b/e2e/ui/src/pages/TemplateSettingsTab.wrapper.ts
-similarity index 80%
-rename from e2e/ui/src/pages/TemplateSettingsTab.ts
-rename to e2e/ui/src/pages/TemplateSettingsTab.wrapper.ts
-index ec53a9f4..180191cc 100644
---- a/e2e/ui/src/pages/TemplateSettingsTab.ts
-+++ b/e2e/ui/src/pages/TemplateSettingsTab.wrapper.ts
-@@ -3,10 +3,10 @@
-  * Each lists the template's own Settings and the ones its Product Versions give it, told apart by the Source
-  * column. It reuses what the tenant dashboard's tabs have in common: the table, the note and the row actions.
-  */
--import type { Page } from '@playwright/test'
-+import type { Locator, Page } from '@playwright/test'
- import { expect } from '@playwright/test'
- import { TenantSettingsTab } from './TenantSettingsTab'
--import { TemplateSettingDrawer } from './TemplateSettingDrawer'
-+import { TemplateSettingDrawer } from './TemplateSettingDrawer.wrapper'
- 
- /** What the Source column says: a Setting from one of the template's Product Versions, or one the template holds. */
- export type SettingSource = 'Product Version' | 'Template'
-@@ -17,13 +17,6 @@ export const ALSO_INHERITED_NOTICE = 'Also required by a Product Version'
- /** The row action icons a template's own rows offer. */
- export type RowActionIcon = 'pencil' | 'trash-can'
- 
--/** Whether a row's text is the row of a source: the template's own says `Template`, an inherited one does not. */
--function isSource(rowText: string, source: SettingSource): boolean {
--  return source === 'Template'
--    ? rowText.includes('Template')
--    : rowText.includes('Product Version') && !rowText.includes('Template')
--}
--
- export class TemplateSettingsTab extends TenantSettingsTab {
-   /** The drawer this tab opens to add, edit or remove one of the template's own Settings. */
-   readonly drawer: TemplateSettingDrawer
-@@ -39,21 +32,21 @@ export class TemplateSettingsTab extends TenantSettingsTab {
- 
-   /* Getters */
-   /**
--   * Waits for the row of a Setting that shows the given source and returns its index. A Setting the template holds
--   * and a Product Version also requires has two rows, which this tells apart: the template's own row says `Template`
--   * and may carry a notice that mentions a Product Version, so an inherited row is the one that says `Product Version`
--   * and not `Template`.
-+   * Whether a row's Source chip says exactly the given source. A Setting the template holds and a Product Version also
-+   * requires has two rows, and the own one carries a notice that mentions a Product Version, so only the chip tells them
-+   * apart.
-+   */
-+  private rowShowsSource(source: SettingSource): (row: Locator) => Promise<boolean> {
-+    const sourceChip = new RegExp(`^${source}$`)
-+    return async (row) => (await row.locator('infios-chip').filter({ hasText: sourceChip }).count()) > 0
-+  }
-+
-+  /**
-+   * Waits for the row of a Setting that shows the given source and returns its index.
-    * @throws {Error} If the table shows no such row in time.
-    */
-   private async waitForRowOf(key: string, source: SettingSource): Promise<number> {
--    let found = -1
--    await expect(async () => {
--      const rows = await this.table.getTableRows()
--      const texts = await Promise.all(rows.map((row) => row.textContent()))
--      found = texts.findIndex((text) => !!text?.includes(key) && isSource(text, source))
--      expect(found).toBeGreaterThanOrEqual(0)
--    }).toPass({ timeout: 5000 })
--    return found
-+    return (await this.waitForRow(key, this.rowShowsSource(source))).index
-   }
- 
-   /* Assertions */
-@@ -63,7 +56,7 @@ export class TemplateSettingsTab extends TenantSettingsTab {
-    * @param source - `Product Version` for an inherited Setting, `Template` for one the template holds.
-    */
-   async expectRowSource(key: string, source: SettingSource): Promise<void> {
--    await expect(await this.getRow(key)).toContainText(source)
-+    await this.waitForRow(key, this.rowShowsSource(source))
-   }
- 
-   /**
-diff --git a/e2e/ui/src/pages/TenantSettingsTab.ts b/e2e/ui/src/pages/TenantSettingsTab.ts
-index 0bb2af9a..c95a0d0d 100644
---- a/e2e/ui/src/pages/TenantSettingsTab.ts
-+++ b/e2e/ui/src/pages/TenantSettingsTab.ts
-@@ -51,17 +51,22 @@ export class TenantSettingsTab {
-    * Waits for the row of a Setting and returns it with its index. Matches by text, not position: the key is
-    * unique to the test. The row and its index come from the same read, so they can't disagree.
-    * @param key - The Setting key.
-+   * @param matches - Further condition a row with the key must meet, for a key that more than one row shows. The
-+   *   first row with the key that meets it is the one returned.
-    * @returns The row's locator and its index in the table.
--   * @throws {Error} If the table shows no row for the key in time.
-+   * @throws {Error} If the table shows no such row in time.
-    */
--  private async waitForRow(key: string): Promise<{ index: number; row: Locator }> {
-+  protected async waitForRow(
-+    key: string,
-+    matches?: (row: Locator) => Promise<boolean>,
-+  ): Promise<{ index: number; row: Locator }> {
-     let found: { index: number; row: Locator } | undefined
-     await expect(async () => {
-       const rows = await this.table.getTableRows()
-       for (let index = 0; index < rows.length; index++) {
-         const cells = await this.table.getTableCells(index)
-         const texts = await Promise.all(cells.map((cell) => cell.textContent()))
--        if (texts.some((text) => text?.includes(key))) {
-+        if (texts.some((text) => text?.includes(key)) && (!matches || (await matches(rows[index])))) {
-           found = { index, row: rows[index] }
-           return
-         }
-diff --git a/e2e/ui/src/pages/index.ts b/e2e/ui/src/pages/index.ts
-index b83357ae..be02237a 100644
---- a/e2e/ui/src/pages/index.ts
-+++ b/e2e/ui/src/pages/index.ts
-@@ -15,8 +15,8 @@ export * from './ReleaseDrawer.wrapper'
- export * from './SettingExpressionInput.wrapper'
- export * from './SettingsPage.wrapper'
- export * from './TemplateDashboardPage.wrapper'
--export * from './TemplateSettingDrawer'
--export * from './TemplateSettingsTab'
-+export * from './TemplateSettingDrawer.wrapper'
-+export * from './TemplateSettingsTab.wrapper'
- export * from './TenantDashboardPage.wrapper'
- export * from './TenantInformationPage.wrapper'
- export * from './TenantSettingsTab'
-node ➜ /workspaces/dev-portal/e2e (pbi/498940_support-product-versions-in-template-management) $ 
+Revisé el diff de los Page Objects y no encuentro problemas que justifiquen modificar la implementación actual antes de validarla mediante E2E.
+
+Completa exclusivamente la actualización de documentación pendiente del comentario 4861884391 de Eli.
+
+Revisa y actualiza los comentarios de addButton, rowActionSlots y mainActionButtons en e2e/ui/src/pages/TenantSettingsTab.ts para que describan correctamente su comportamiento tanto en Tenant Management como en Template Management.
+
+Requisitos:
+
+- Documentar el comportamiento real y las responsabilidades de cada elemento.
+- No afirmar que las pestañas son exclusivamente de solo lectura cuando también existen consumidores con acciones de edición.
+- Seguir las convenciones de documentación existentes.
+- Evitar comentarios redundantes.
+- No modificar ninguna implementación, firma, selector ni prueba.
+- No modificar expectRowNotice.
+- No modificar otros archivos.
+
+Revisa el diff y entrega únicamente los comentarios modificados y su justificación.
+
+No ejecutes pruebas, commits ni push.
+
+Responde en español. Los comentarios del código deben estar en inglés.
