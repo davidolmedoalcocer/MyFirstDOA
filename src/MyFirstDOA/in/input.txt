@@ -1,45 +1,10 @@
-Hi Eli, after reviewing the feedback on PR #393, I'd like to confirm two technical decisions:
+**SWATH:** 4
 
-**1. Server-side version validation**
+**What's up:**  
+Worked on PBI AB#518931, automating API test cases for Clusters and Cluster Groups. The initial implementation passed `pnpm check` and all 289 API E2E tests. Also reviewed Eli's and Peter's feedback on PR #393 for PBI AB#498940 and raised four questions with Eli and Leo regarding architectural and functional decisions.
 
-Currently, Template Management only offers Released versions through the OData query. However, if a version becomes Deprecated after the dropdown is populated, the backend does not prevent it from being assigned.
+**Top Priority:**  
+Address the PR #393 feedback and continue working on PBI AB#518931, applying the lessons learned to ensure code reusability, avoid redundant tests and duplicate implementations, and improve maintainability.
 
-Based on Peter's comment, my understanding is that server-side eligibility validation is within the scope of AB#510000. Should we keep the original scope or include this validation in the current PBI?
-
-**2. Inherited Settings logic**
-
-The current implementation retrieves the required data through existing endpoints and calculates the inherited Settings in the frontend.
-
-After reviewing Peter's feedback, I agree that this business logic should reside in the backend to ensure consistency, reusability, and maintainability.
-
-Should we move this logic to the backend as part of this PBI or address it in a follow-up PBI, as Peter suggested?
-
-Thanks!
-
-
-
-Hi Leo, following the review of PR #393, I'd like to clarify two functional requirements before completing this PBI.
-
-**1. Editing Template-specific Settings (AC11 and AC12)**
-
-The current implementation allows users to edit a Template-specific Setting by replacing its association with another existing Setting from the catalog, without modifying the global Setting definition.
-
-For example, a Template could replace its associated Configuration "Region" with "Country" without affecting other Templates or products.
-
-Is this the intended Edit behavior?
-
-**2. Overlapping Template-specific and inherited Settings**
-
-Consider a Template that already has a Configuration called "Region". If a Product Version is subsequently added and also requires "Region", the current implementation displays both entries, distinguishes their sources, and shows a notice indicating that the Template-specific Setting is also required by a Product Version.
-
-Should we:
-
-- Keep both entries with the notice?
-- Prevent overlapping associations?
-- Remove the Template-specific association when the Setting becomes inherited?
-
-My preference would be to avoid automatically removing existing Template-specific associations, since removing the Product Version later could result in the loss of a Setting that the user originally added independently.
-
-Could you confirm the expected behavior so we can align the implementation and acceptance criteria accordingly?
-
-Thanks!
+**Blockers:**  
+Awaiting responses from Eli and Leo regarding the four outstanding questions for PBI AB#498940. No blockers for PBI AB#518931.
