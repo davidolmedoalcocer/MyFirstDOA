@@ -1,1 +1,629 @@
-git -C /workspaces/dev-portal --no-pager diff HEAD -- devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs devPortalService/src/Infrastructure/Repositories/TenantRepository.cs devPortalService/src/Domain.Services/TemplateService.cs devPortalService/src/Api/Controllers/OData/TemplatesController.cs e2e/shared/client/actions.ts e2e/shared/client/types.ts e2e/api/tests/TemplateInheritedSettings.test.ts e2e/api/tests/ApiClientActions.test.ts; git -C /workspaces/dev-portal ls-files --others --exclude-standard -- devPortalService/
+node ➜ /workspaces/dev-portal/e2e (pbi/498940_support-product-versions-in-template-management) $ git -C /workspaces/dev-portal --no-pager diff HEAD -- devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs devPortalService/src/Infrastructure/Repositories/TenantRepository.cs devPortalService/src/Domain.Services/TemplateService.cs devPortalService/src/Api/Controllers/OData/TemplatesController.cs e2e/shared/client/actions.ts e2e/shared/client/types.ts e2e/api/tests/TemplateInheritedSettings.test.ts e2e/api/tests/ApiClientActions.test.ts; git -C /workspaces/dev-portal ls-files --others --exclude-standard -- devPortalService/
+diff --git a/devPortalService/src/Api/Controllers/OData/TemplatesController.cs b/devPortalService/src/Api/Controllers/OData/TemplatesController.cs
+index 28e1606e..35649cad 100644
+--- a/devPortalService/src/Api/Controllers/OData/TemplatesController.cs
++++ b/devPortalService/src/Api/Controllers/OData/TemplatesController.cs
+@@ -44,6 +44,43 @@ public class TemplatesController(
+         return templateService.GetTemplateProducts(key);
+     }
+ 
++    /// <summary>
++    /// Upper bound on rows returned by <see cref="GetTemplateConfigurations"/> and <see cref="GetTemplateSecrets"/>,
++    /// far above the Settings any template holds or inherits, but still a ceiling.
++    /// </summary>
++    public const int SettingsPageSize = 10000;
++
++    /// <summary>
++    /// AB#498940: the template's Configurations, its own and the ones its pinned Product Versions require, the way
++    /// <c>Tenants({key})/GetTenantConfigurations</c> serves a tenant's.
++    /// </summary>
++    /// <remarks>
++    /// The body is a bare JSON array, which has no next link, so paging is lifted from the global 100 rows to
++    /// <see cref="SettingsPageSize"/> as <c>Tenants({key})/GetEligibleProductVersions</c> does (PR 384 review):
++    /// a cut at 100 would silently drop Settings. The other query options are unaffected.
++    /// </remarks>
++    [HttpGet("OData/Templates({key})/[action]")]
++    [ODataOperation(OperationType = ODataOperationType.Function, OperationScope = ODataOperationScope.Single)]
++    [ODataResponse(typeof(IEnumerable<TemplateConfigViewDto>), isCollection: true)]
++    [EnableQuery(MaxAnyAllExpressionDepth = 3, MaxExpansionDepth = 3, PageSize = SettingsPageSize)]
++    public IQueryable<TemplateConfigViewDto> GetTemplateConfigurations(Guid key)
++    {
++        return templateService.GetTemplateConfigurations(key);
++    }
++
++    /// <summary>
++    /// AB#498940: the template's Secrets, its own and the ones its pinned Product Versions require, the way
++    /// <c>Tenants({key})/GetTenantSecrets</c> serves a tenant's. Paged as <see cref="GetTemplateConfigurations"/>.
++    /// </summary>
++    [HttpGet("OData/Templates({key})/[action]")]
++    [ODataOperation(OperationType = ODataOperationType.Function, OperationScope = ODataOperationScope.Single)]
++    [ODataResponse(typeof(IEnumerable<TemplateSecretViewDto>), isCollection: true)]
++    [EnableQuery(MaxAnyAllExpressionDepth = 3, MaxExpansionDepth = 3, PageSize = SettingsPageSize)]
++    public IQueryable<TemplateSecretViewDto> GetTemplateSecrets(Guid key)
++    {
++        return templateService.GetTemplateSecrets(key);
++    }
++
+     [HttpGet("OData/Templates/[action]")]
+     [ODataOperation(OperationType = ODataOperationType.Function, OperationScope = ODataOperationScope.Collection)]
+     [ODataResponse(typeof(IEnumerable<string>), isCollection: true)]
+diff --git a/devPortalService/src/Domain.Services/TemplateService.cs b/devPortalService/src/Domain.Services/TemplateService.cs
+index 807d4591..130bd068 100644
+--- a/devPortalService/src/Domain.Services/TemplateService.cs
++++ b/devPortalService/src/Domain.Services/TemplateService.cs
+@@ -75,6 +75,16 @@ public class TemplateService(
+         return templateRepository.GetTemplateProducts(templateId);
+     }
+ 
++    public IQueryable<TemplateConfigViewDto> GetTemplateConfigurations(Guid templateId)
++    {
++        return templateRepository.GetTemplateConfigurations(templateId);
++    }
++
++    public IQueryable<TemplateSecretViewDto> GetTemplateSecrets(Guid templateId)
++    {
++        return templateRepository.GetTemplateSecrets(templateId);
++    }
++
+     public async Task<Template> CreateFromTemplate(Template model, Guid sourceTemplateId, CancellationToken cancellationToken = default)
+     {
+         var source = await templateRepository.GetByIdAsync(sourceTemplateId, cancellationToken)
+diff --git a/devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs b/devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs
+index 2e9cb8e7..83d83fd0 100644
+--- a/devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs
++++ b/devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs
+@@ -30,4 +30,112 @@ public class TemplateRepository(ILogger<TemplateRepository> logger, DevPortalDbC
+ 
+         return query.AsNoTracking();
+     }
++
++    /// <summary>
++    /// AB#498940: the template's Configurations, its own and the ones the Product Versions it is pinned on require,
++    /// the way <see cref="TenantRepository.GetTenantConfigurations"/> serves a tenant's. One row per Setting.
++    /// </summary>
++    public IQueryable<TemplateConfigViewDto> GetTemplateConfigurations(Guid templateId)
++    {
++        var requirements = GetTemplateRequirements(templateId);
++        return GetTemplateSettingRows(templateId, SettingManifestPlacement.Config)
++            .Select(row => new TemplateConfigViewDto
++            {
++                Key = row.Key,
++                SettingId = row.SettingId,
++                TemplateSettingId = row.TemplateSettingId,
++                ValueStrategy = row.Version.ValueStrategy,
++                ValueExpression = row.Version.ValueExpression,
++                GeneratedFormat = row.Version.GeneratedFormat,
++                GeneratedLength = row.Version.GeneratedLength,
++                Sources = requirements
++                    .Where(r => r.SettingId == row.SettingId)
++                    .OrderBy(r => r.ProductName).ThenBy(r => r.Version)
++                    .Select(r => new TemplateSettingSourceDto { ProductVersionId = r.ProductVersionId, ProductName = r.ProductName, Version = r.Version })
++                    .ToList()
++            })
++            .AsNoTracking();
++    }
++
++    /// <summary>
++    /// AB#498940: the template's Secrets, its own and the ones the Product Versions it is pinned on require, the way
++    /// <see cref="TenantRepository.GetTenantSecrets"/> serves a tenant's. One row per Setting.
++    /// </summary>
++    public IQueryable<TemplateSecretViewDto> GetTemplateSecrets(Guid templateId)
++    {
++        var requirements = GetTemplateRequirements(templateId);
++        return GetTemplateSettingRows(templateId, SettingManifestPlacement.Secret)
++            .Select(row => new TemplateSecretViewDto
++            {
++                Key = row.Key,
++                SettingId = row.SettingId,
++                TemplateSettingId = row.TemplateSettingId,
++                ValueStrategy = row.Version.ValueStrategy,
++                VaultKeyExpression = row.Version.VaultKeyExpression,
++                VaultIdExpression = row.Version.VaultIdExpression,
++                Sources = requirements
++                    .Where(r => r.SettingId == row.SettingId)
++                    .OrderBy(r => r.ProductName).ThenBy(r => r.Version)
++                    .Select(r => new TemplateSettingSourceDto { ProductVersionId = r.ProductVersionId, ProductName = r.ProductName, Version = r.Version })
++                    .ToList()
++            })
++            .AsNoTracking();
++    }
++
++    /// <summary>
++    /// What each Build pinned on the template requires: its Product Version's Settings (#509996, requirements are
++    /// stored per version), with the product and the pinned tag that name the version on the Source column.
++    /// </summary>
++    private IQueryable<TemplateRequirementRow> GetTemplateRequirements(Guid templateId) =>
++        from tpb in context.TemplateProductBuilds
++        where tpb.TemplateId == templateId
++        join pb in context.ProductBuilds on tpb.ProductBuildId equals pb.Id
++        join pvs in context.ProductVersionSettings on pb.ProductVersionId equals pvs.ProductVersionId
++        select new TemplateRequirementRow
++        {
++            SettingId = pvs.SettingId,
++            ProductVersionId = pb.ProductVersionId,
++            ProductName = pb.ProductVersion!.Product!.ProductName,
++            Version = pb.Version
++        };
++
++    /// <summary>
++    /// The Settings the template holds or its pinned versions require whose current revision has
++    /// <paramref name="placement"/>, once each, with the template's own association when it has one.
++    /// </summary>
++    private IQueryable<TemplateSettingRow> GetTemplateSettingRows(Guid templateId, SettingManifestPlacement placement)
++    {
++        var own = context.TemplateSettings.Where(ts => ts.TemplateId == templateId);
++        var requirements = GetTemplateRequirements(templateId);
++        return
++            from v in context.SettingVersions.CurrentWithPlacement(placement)
++            join s in context.Settings on v.SettingId equals s.Id
++            where own.Any(ts => ts.SettingId == s.Id) || requirements.Any(r => r.SettingId == s.Id)
++            orderby s.Key
++            select new TemplateSettingRow
++            {
++                Key = s.Key,
++                SettingId = s.Id,
++                TemplateSettingId = own.Where(ts => ts.SettingId == s.Id).Select(ts => (Guid?)ts.Id).FirstOrDefault(),
++                Version = v
++            };
++    }
++
++    // Init-only properties (not positional records) so EF can keep translating member access on them when the
++    // projections are composed into the outer queries, as TenantRepository's StagedSettingRow does.
++    private sealed class TemplateRequirementRow
++    {
++        public Guid SettingId { get; init; }
++        public Guid ProductVersionId { get; init; }
++        public required string ProductName { get; init; }
++        public required string Version { get; init; }
++    }
++
++    private sealed class TemplateSettingRow
++    {
++        public required string Key { get; init; }
++        public Guid SettingId { get; init; }
++        public Guid? TemplateSettingId { get; init; }
++        public required SettingVersion Version { get; init; }
++    }
+ }
+diff --git a/devPortalService/src/Infrastructure/Repositories/TenantRepository.cs b/devPortalService/src/Infrastructure/Repositories/TenantRepository.cs
+index f1700705..2a6e166b 100644
+--- a/devPortalService/src/Infrastructure/Repositories/TenantRepository.cs
++++ b/devPortalService/src/Infrastructure/Repositories/TenantRepository.cs
+@@ -189,9 +189,7 @@ public class TenantRepository(ILogger<TenantRepository> logger, DevPortalDbConte
+ 
+     /// <summary>Each setting's current (highest-RevisionNumber) revision, restricted to one placement.</summary>
+     private IQueryable<SettingVersion> GetCurrentSettingVersions(SettingManifestPlacement placement) =>
+-        context.SettingVersions.Where(v =>
+-            v.ManifestPlacement == placement &&
+-            !context.SettingVersions.Any(newer => newer.SettingId == v.SettingId && newer.RevisionNumber > v.RevisionNumber));
++        context.SettingVersions.CurrentWithPlacement(placement);
+ 
+     // Init-only properties (not a positional record) so EF can keep translating member access on it
+     // when the projection is composed into the outer queries. Nullable so the left join can yield null.
+diff --git a/e2e/api/tests/ApiClientActions.test.ts b/e2e/api/tests/ApiClientActions.test.ts
+index 864298ba..4713ce4c 100644
+--- a/e2e/api/tests/ApiClientActions.test.ts
++++ b/e2e/api/tests/ApiClientActions.test.ts
+@@ -4,12 +4,14 @@ import { test } from '../fixtures/ApiRequestFixture'
+ import {
+   TestProduct,
+   addBuildToTemplate,
++  addSettingToTemplate,
+   configVersion,
+   createSetting,
+   createTemplate,
+   createTenant,
+   deployTenant,
+   registerProduct,
++  secretVersion,
+ } from '../data'
+ import type { ITenant } from '../../shared/client'
+ import { ApiClient, odataString } from '../../shared/client'
+@@ -283,6 +285,47 @@ test.describe('API client actions', { tag: '@e2e-tooling' }, () => {
+     )
+   })
+ 
++  test.describe('templates.getConfigurations and templates.getSecrets', () => {
++    test(
++      "list the template's own Settings and the ones its versions require, by tab",
++      { tag: '@pbi-498940' },
++      async ({ api, cleanup }) => {
++        const own = await createSetting(api, cleanup, { version: configVersion('own-value') })
++        const inherited = await createSetting(api, cleanup, { version: secretVersion() })
++        const { build, versionId } = await registerProduct(api, cleanup, {
++          version: '1.0.0-e2e.1',
++          secretKeys: [inherited.key],
++          status: 'Released',
++        })
++        const { id: templateId } = await createTemplate(api, cleanup)
++        await addBuildToTemplate(api, templateId, build.productBuildId)
++        const ownRow = await addSettingToTemplate(api, templateId, own.id)
++
++        const configurations = await (await api.actions.templates.getConfigurations(templateId)).json()
++        const secrets = await (await api.actions.templates.getSecrets(templateId)).json()
++
++        expect(configurations).toEqual([
++          expect.objectContaining({
++            key: own.key,
++            settingId: own.id,
++            templateSettingId: ownRow.id,
++            valueExpression: 'own-value',
++            sources: [],
++          }),
++        ])
++        expect(secrets).toEqual([
++          expect.objectContaining({
++            key: inherited.key,
++            settingId: inherited.id,
++            templateSettingId: null,
++            vaultKeyExpression: inherited.version.vaultKeyExpression,
++            sources: [{ productVersionId: versionId, productName: build.productName, version: '1.0.0-e2e.1' }],
++          }),
++        ])
++      },
++    )
++  })
++
+   test.describe('productVersions lifecycle', () => {
+     test(
+       'release, deprecate and remove answer 200 with the updated version',
+diff --git a/e2e/api/tests/TemplateInheritedSettings.test.ts b/e2e/api/tests/TemplateInheritedSettings.test.ts
+index cbb2f08b..52930cbc 100644
+--- a/e2e/api/tests/TemplateInheritedSettings.test.ts
++++ b/e2e/api/tests/TemplateInheritedSettings.test.ts
+@@ -1,45 +1,35 @@
+ import { expect } from '@playwright/test'
+ import { test } from '../fixtures/ApiRequestFixture'
+-import { addBuildToTemplate, createSetting, createTemplate, registerProduct, secretVersion } from '../data'
++import {
++  addBuildToTemplate,
++  addSettingToTemplate,
++  createSetting,
++  createTemplate,
++  registerProduct,
++  secretVersion,
++} from '../data'
+ import { odataString } from '../../shared/client'
+-import type { ApiClient, ITemplateProduct, ODataQuery } from '../../shared/client'
++import type { ApiClient, ITemplateConfigView, ITemplateSecretView } from '../../shared/client'
+ import type { Cleanup } from '../../shared/CleanupFixture'
+ 
+-/** A row of the query Template Management derives a template's inherited Settings from. */
+-interface VersionSettingRow {
+-  productVersionId: string
+-  settingId: string
+-  setting: { key: string; settingVersions: { manifestPlacement: string }[] }
+-}
+-
+-/**
+- * The query Template Management sends for the Product Versions a template is on
+- * (`getProductVersionSettingsOfVersions` in `sharedUIComponents/src/services/productVersionSettingService.ts`): what
+- * the versions require, with each Setting's key and revisions. Keep it in step with that function.
+- */
+-function inheritedQuery(versionIds: string[]): ODataQuery {
+-  const ids = versionIds.map((id) => `'${id}'`).join(',')
++/** A template's Configurations and Secrets tabs, as `Templates({key})/GetTemplateConfigurations` and `…Secrets` list them. */
++async function templateSettings(
++  api: ApiClient,
++  templateId: string,
++): Promise<{ configurations: ITemplateConfigView[]; secrets: ITemplateSecretView[] }> {
+   return {
+-    $filter: `productVersionId in (${ids})`,
+-    $expand:
+-      'setting($select=id,key;$expand=settingVersions($select=id,settingId,revisionNumber,manifestPlacement,' +
+-      'valueStrategy,valueExpression,generatedFormat,generatedLength,vaultKeyExpression,vaultIdExpression))',
++    configurations: await (await api.actions.templates.getConfigurations(templateId)).json(),
++    secrets: await (await api.actions.templates.getSecrets(templateId)).json(),
+   }
+ }
+ 
+-/** What the versions of a template's products require, read the way the Configurations and Secrets tabs do. */
+-async function inheritedRequirements(api: ApiClient, templateId: string): Promise<VersionSettingRow[]> {
+-  const products: ITemplateProduct[] = await (await api.actions.templates.getTemplateProducts(templateId)).json()
+-  const versionIds = products.flatMap((p) => (p.currentProductVersionId ? [p.currentProductVersionId] : []))
+-  // A template with no versions asks nothing: Template Management sends no query for none.
+-  if (versionIds.length === 0) return []
+-  return await api.entity('ProductVersionSettings').values<VersionSettingRow>(inheritedQuery(versionIds))
+-}
+-
+-/** The keys of the Settings a template inherits, once each however many versions require them, sorted. */
++/** The keys of the Settings a template inherits from its versions, on either tab, sorted. */
+ async function inheritedKeys(api: ApiClient, templateId: string): Promise<string[]> {
+-  const rows = await inheritedRequirements(api, templateId)
+-  return [...new Set(rows.map((row) => row.setting.key))].sort()
++  const { configurations, secrets } = await templateSettings(api, templateId)
++  return [...configurations, ...secrets]
++    .filter((row) => row.sources.length > 0)
++    .map((row) => row.key)
++    .sort()
+ }
+ 
+ /** The ids of the template's own Setting rows, sorted: what a version change or a product removal must not touch. */
+@@ -48,16 +38,12 @@ async function ownSettingIds(api: ApiClient, templateId: string): Promise<string
+   return rows.map((row) => row.id).sort()
+ }
+ 
+-/**
+- * Moves a template's product to another Build the way Change Versions does: the row for the old Build goes and the
+- * new Build is pinned.
+- */
++/** Moves a template's product to another Build the way Change Versions does: its row is updated in place. */
+ async function changeBuild(api: ApiClient, templateId: string, fromBuildId: string, toBuildId: string) {
+   const [row] = await api
+     .entity<{ id: string }>('TemplateProductBuilds')
+     .values({ $filter: `templateId eq ${templateId} and productBuildId eq ${fromBuildId}` })
+-  await api.entity('TemplateProductBuilds').delete(row.id)
+-  await addBuildToTemplate(api, templateId, toBuildId)
++  await api.entity('TemplateProductBuilds').update(row.id, { productBuildId: toBuildId })
+ }
+ 
+ /** Takes a product off a template the way Remove does: the row for its Build goes. */
+@@ -68,11 +54,6 @@ async function removeBuild(api: ApiClient, templateId: string, buildId: string)
+   await api.entity('TemplateProductBuilds').delete(row.id)
+ }
+ 
+-/** The placement each Setting key has, so a test compares the split without depending on row order. */
+-function placementsByKey(rows: VersionSettingRow[]): Record<string, string> {
+-  return Object.fromEntries(rows.map((row) => [row.setting.key, row.setting.settingVersions[0].manifestPlacement]))
+-}
+-
+ /** A global product whose Released version requires the given Settings, pinned on a new template. */
+ async function templateOnProductRequiring(
+   api: ApiClient,
+@@ -85,29 +66,31 @@ async function templateOnProductRequiring(
+   return { templateId, versionId }
+ }
+ 
+-// AB#498940 and AB#487065: a template gets its Configurations and Secrets from the Product Versions it is on. They are
+-// derived when the tabs load and are never stored as TemplateSetting rows, which hold the template's own extras only.
+-// These run the query Template Management sends against the real service and database.
+-test.describe('Template inherited settings', { tag: '@product-versions' }, () => {
++// AB#498940 and AB#487065: a template gets its Configurations and Secrets from the Product Versions it is on. The
++// service derives them when they are read and never stores them as TemplateSetting rows, which hold the template's own
++// extras only. These read GetTemplateConfigurations and GetTemplateSecrets against the real service and database.
++test.describe('Template inherited settings', { tag: '@templates' }, () => {
+   test(
+-    "the Settings of a template's version come back with the placement that splits Configurations from Secrets",
++    "the Settings of a template's version are split by their placement into Configurations and Secrets",
+     { tag: '@pbi-498940' },
+     async ({ api, cleanup }) => {
+       const configuration = await createSetting(api, cleanup)
+       const secret = await createSetting(api, cleanup, { version: secretVersion() })
+-      const { templateId } = await templateOnProductRequiring(api, cleanup, {
++      const { templateId, versionId } = await templateOnProductRequiring(api, cleanup, {
+         configKeys: [configuration.key],
+         secretKeys: [secret.key],
+       })
+ 
+-      const rows = await inheritedRequirements(api, templateId)
++      const { configurations, secrets } = await templateSettings(api, templateId)
+ 
+-      expect(placementsByKey(rows)).toEqual({ [configuration.key]: 'Config', [secret.key]: 'Secret' })
++      expect(configurations.map((row) => [row.key, row.templateSettingId])).toEqual([[configuration.key, null]])
++      expect(secrets.map((row) => [row.key, row.templateSettingId])).toEqual([[secret.key, null]])
++      expect(configurations[0].sources.map((source) => source.productVersionId)).toEqual([versionId])
+     },
+   )
+ 
+   test(
+-    "a Setting that two of the template's versions require comes back once for each version",
++    "a Setting that two of the template's versions require is listed once, with both versions as its sources",
+     { tag: '@pbi-498940' },
+     async ({ api, cleanup }) => {
+       const shared = await createSetting(api, cleanup)
+@@ -117,11 +100,12 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       await addBuildToTemplate(api, templateId, first.build.productBuildId)
+       await addBuildToTemplate(api, templateId, second.build.productBuildId)
+ 
+-      const rows = await inheritedRequirements(api, templateId)
++      const { configurations } = await templateSettings(api, templateId)
+ 
+-      // The service answers one row per version; the tabs show the Setting once, with both versions as its sources.
+-      expect(rows.map((row) => row.productVersionId).sort()).toEqual([first.versionId, second.versionId].sort())
+-      expect(new Set(rows.map((row) => row.settingId))).toEqual(new Set([rows[0].settingId]))
++      expect(configurations.map((row) => row.settingId)).toEqual([shared.id])
++      expect(configurations[0].sources.map((source) => source.productVersionId).sort()).toEqual(
++        [first.versionId, second.versionId].sort(),
++      )
+     },
+   )
+ 
+@@ -134,40 +118,10 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       await registerProduct(api, cleanup, { configKeys: [elsewhere.key], status: 'Released' })
+       const { templateId } = await templateOnProductRequiring(api, cleanup, { configKeys: [onTemplate.key] })
+ 
+-      const rows = await inheritedRequirements(api, templateId)
+-
+-      expect(rows.map((row) => row.setting.key)).toEqual([onTemplate.key])
++      expect(await inheritedKeys(api, templateId)).toEqual([onTemplate.key])
+     },
+   )
+ 
+-  test('every Setting a version requires comes back across pages', { tag: '@pbi-498940' }, async ({ api, cleanup }) => {
+-    test.setTimeout(180_000)
+-    // One more than the service's page size of 100, so the last Setting is only on the second page.
+-    const total = 101
+-    const keys: string[] = []
+-    for (let from = 0; from < total; from += 10) {
+-      const chunk = await Promise.all(
+-        Array.from({ length: Math.min(10, total - from) }, () => createSetting(api, cleanup)),
+-      )
+-      keys.push(...chunk.map((setting) => setting.key))
+-    }
+-    const { versionId } = await registerProduct(api, cleanup, { configKeys: keys, status: 'Released' })
+-
+-    const query = inheritedQuery([versionId])
+-    const firstPage = await (await api.entity('ProductVersionSettings').list(query)).json()
+-    expect(firstPage.value).toHaveLength(100)
+-    expect(firstPage['@odata.nextLink']).toBeTruthy()
+-
+-    // Like `getAllPages`: only the link's query string is used, and it carries the original filter and the $skip.
+-    const nextQuery = Object.fromEntries(new URL(firstPage['@odata.nextLink']).searchParams) as ODataQuery
+-    const secondPage = await (await api.entity('ProductVersionSettings').list(nextQuery)).json()
+-    expect(secondPage.value).toHaveLength(1)
+-    expect(secondPage['@odata.nextLink']).toBeUndefined()
+-
+-    const returned = [...firstPage.value, ...secondPage.value].map((row: VersionSettingRow) => row.setting.key)
+-    expect(returned.sort()).toEqual([...keys].sort())
+-  })
+-
+   test(
+     'pinning a template on versions that require Settings stores none of them as TemplateSetting rows',
+     { tag: '@pbi-498940' },
+@@ -180,9 +134,7 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       })
+ 
+       // The template inherits both Settings...
+-      expect(Object.keys(placementsByKey(await inheritedRequirements(api, templateId))).sort()).toEqual(
+-        [configuration.key, secret.key].sort(),
+-      )
++      expect(await inheritedKeys(api, templateId)).toEqual([configuration.key, secret.key].sort())
+       // ...and holds neither: its own extras stay empty.
+       expect(await api.entity('TemplateSettings').count(`templateId eq ${templateId}`)).toBe(0)
+     },
+@@ -194,13 +146,12 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+     async ({ api, cleanup }) => {
+       const { id: templateId } = await createTemplate(api, cleanup)
+ 
+-      // No versions to ask `productVersionSettings` about: Template Management sends no query for none.
+-      expect(await (await api.actions.templates.getTemplateProducts(templateId)).json()).toEqual([])
++      expect(await templateSettings(api, templateId)).toEqual({ configurations: [], secrets: [] })
+     },
+   )
+ 
+   // AC13 and AC14: the inherited Settings follow the versions the template is on. Nothing is stored, so after each
+-  // change a fresh read of the template's products and of what its versions require shows the new answer.
++  // change a fresh read shows the new answer.
+   test.describe("when the template's versions change", () => {
+     /** Two products on a template: alpha on 1.0.0, beta on its only version. Both versions of alpha share a Configuration with beta. */
+     async function templateWithTwoProducts(api: ApiClient, cleanup: Cleanup) {
+@@ -311,8 +262,8 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+         const { templateId, alpha, beta } = await templateWithTwoProducts(api, cleanup)
+         const ownConfig = await createSetting(api, cleanup)
+         const ownSecret = await createSetting(api, cleanup, { version: secretVersion() })
+-        await api.entity('TemplateSettings').create({ templateId, settingId: ownConfig.id })
+-        await api.entity('TemplateSettings').create({ templateId, settingId: ownSecret.id })
++        await addSettingToTemplate(api, templateId, ownConfig.id)
++        await addSettingToTemplate(api, templateId, ownSecret.id)
+         const before = await ownSettingIds(api, templateId)
+         expect(before).toHaveLength(2)
+ 
+@@ -327,19 +278,23 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+     )
+ 
+     test(
+-      "the template's own association of a Setting its version required stays when that version goes",
++      'an own association of a Setting a version also requires shows as one row with both, and stays when that version goes',
+       { tag: '@pbi-498940' },
+       async ({ api, cleanup }) => {
+         const { templateId, keys, alpha } = await templateWithTwoProducts(api, cleanup)
+-        // The same Setting the old version of alpha requires, held by the template as its own.
++        // The same Setting the old version of alpha requires, held by the template as its own. Pinning removes such an
++        // association, but one added afterwards (or stored before) is kept, and the tab must not hide it.
+         const [coinciding] = await api
+           .entity<{ id: string }>('Settings')
+           .values({ $filter: `key eq ${odataString(keys.oldConfig)}`, $select: ['id'] })
+-        const own = await (await api.entity('TemplateSettings').create({ templateId, settingId: coinciding.id })).json()
++        const own = await addSettingToTemplate(api, templateId, coinciding.id)
++        const rowOf = async () =>
++          (await templateSettings(api, templateId)).configurations.filter((row) => row.key === keys.oldConfig)
++        expect((await rowOf()).map((row) => [row.templateSettingId, row.sources.length])).toEqual([[own.id, 1]])
+ 
+         await removeBuild(api, templateId, alpha.v1)
+ 
+-        expect(await inheritedKeys(api, templateId)).not.toContain(keys.oldConfig)
++        expect((await rowOf()).map((row) => [row.templateSettingId, row.sources.length])).toEqual([[own.id, 0]])
+         expect(await ownSettingIds(api, templateId)).toEqual([own.id])
+       },
+     )
+diff --git a/e2e/shared/client/actions.ts b/e2e/shared/client/actions.ts
+index b0496d1e..2315bf89 100644
+--- a/e2e/shared/client/actions.ts
++++ b/e2e/shared/client/actions.ts
+@@ -140,6 +140,23 @@ export function createActions(client: ApiClient) {
+        */
+       getTemplateProducts: (key: string, opts?: RequestOptions) =>
+         call({ method: 'GET', surface: 'OData', path: `Templates(${key})/GetTemplateProducts`, status: 200 }, opts),
++      /**
++       * Lists a template's Configurations: its own and the ones the Product Versions it is pinned on require, once
++       * each (AB#498940). Admin route only. The body is a bare JSON array of `ITemplateConfigView`.
++       * @param key - The template id.
++       */
++      getConfigurations: (key: string, opts?: RequestOptions) =>
++        call(
++          { method: 'GET', surface: 'OData', path: `Templates(${key})/GetTemplateConfigurations`, status: 200 },
++          opts,
++        ),
++      /**
++       * Lists a template's Secrets, as {@link getConfigurations} lists its Configurations. Admin route only. The body
++       * is a bare JSON array of `ITemplateSecretView`.
++       * @param key - The template id.
++       */
++      getSecrets: (key: string, opts?: RequestOptions) =>
++        call({ method: 'GET', surface: 'OData', path: `Templates(${key})/GetTemplateSecrets`, status: 200 }, opts),
+     },
+ 
+     deploymentRequests: {
+diff --git a/e2e/shared/client/types.ts b/e2e/shared/client/types.ts
+index d2558f04..a9acc0c7 100644
+--- a/e2e/shared/client/types.ts
++++ b/e2e/shared/client/types.ts
+@@ -209,6 +209,13 @@ export interface ITemplateProductBuild {
+   useLatest: boolean
+ }
+ 
++/** A Setting a template holds as its own: the row Template Management writes when a user adds a Configuration or a Secret. */
++export interface ITemplateSetting {
++  id: string
++  templateId: string
++  settingId: string
++}
++
+ /** One row of `Templates({key})/GetTemplateProducts`: a product on the template, with the version it is on (AB#498940). */
+ export interface ITemplateProduct {
+   templateProductBuildId: string
+@@ -222,3 +229,38 @@ export interface ITemplateProduct {
+   /** Status of that ProductVersion. A template keeps a version that is Deprecated later. */
+   currentVersionStatus?: ProductVersionStatus | null
+ }
++
++/** A pinned Product Version a template's Setting comes from, as `ITemplateConfigView.sources` lists it. */
++export interface ITemplateSettingSource {
++  productVersionId: string
++  productName: string
++  /** The pinned Build's tag. */
++  version: string
++}
++
++/**
++ * One row of `Templates({key})/GetTemplateConfigurations` (AB#498940): a Setting once, with the template's own
++ * association when it holds it and the pinned versions that require it.
++ */
++export interface ITemplateConfigView {
++  key: string
++  settingId: string
++  /** The template's own row, which it can edit or remove; null when only its versions require the Setting. */
++  templateSettingId: string | null
++  valueStrategy: string
++  valueExpression: string | null
++  generatedFormat: string | null
++  generatedLength: number | null
++  sources: ITemplateSettingSource[]
++}
++
++/** One row of `Templates({key})/GetTemplateSecrets` (AB#498940). See {@link ITemplateConfigView}. */
++export interface ITemplateSecretView {
++  key: string
++  settingId: string
++  templateSettingId: string | null
++  valueStrategy: string
++  vaultKeyExpression: string | null
++  vaultIdExpression: string | null
++  sources: ITemplateSettingSource[]
++}
+devPortalService/src/Dto/TemplateConfigViewDto.cs
+devPortalService/src/Dto/TemplateSecretViewDto.cs
+devPortalService/src/Dto/TemplateSettingSourceDto.cs
+devPortalService/src/Infrastructure/Repositories/SettingVersionQueries.cs
+devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs
+node ➜ /workspaces/dev-portal/e2e (pbi/498940_support-product-versions-in-template-management) $ 
