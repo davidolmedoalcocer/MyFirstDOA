@@ -1,1 +1,117 @@
-cat /workspaces/dev-portal/sharedUIComponents/src/stores/templateProduct.ts
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ cat /workspaces/dev-portal/sharedUIComponents/src/stores/templateProduct.ts
+import type { TemplateProduct, DeploymentRequestProductBuild } from '../models'
+import {
+  createTemplateProductBuild,
+  deleteTemplateProductBuild,
+  getTemplateProducts,
+  updateTemplateProductBuild,
+} from '../services'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+
+export const useTemplateProductStore = defineStore('templateProduct', () => {
+  const templateProducts = ref<TemplateProduct[]>([])
+  const loading = ref(false)
+  const error = ref<string>()
+
+  async function fetchTemplateProducts(templateId: string) {
+    loading.value = true
+    error.value = undefined
+
+    try {
+      const products = await getTemplateProducts(templateId)
+      templateProducts.value = products.sort((a, b) =>
+        a.productName.localeCompare(b.productName),
+      )
+    } catch (err: any) {
+      error.value = err.message
+      templateProducts.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function addProducts(templateId: string, products: DeploymentRequestProductBuild[]) {
+    loading.value = true
+    error.value = undefined
+    try {
+      await Promise.all(
+        products.map(p =>
+          createTemplateProductBuild({
+            templateId,
+            productBuildId: p.targetProductBuildId!,
+            useLatest: false,
+          }),
+        ),
+      )
+      await fetchTemplateProducts(templateId)
+    } catch (err: any) {
+      console.error('Failed to add products', err)
+      error.value = err.message
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function removeProducts(templateId: string, products: TemplateProduct[]) {
+    loading.value = true
+    error.value = undefined
+    try {
+      await Promise.all(
+        products.map(p => deleteTemplateProductBuild(p.templateProductBuildId)),
+      )
+    } catch (err: any) {
+      console.error('Failed to remove products', err)
+      error.value = err.message
+      throw err
+    } finally {
+      const removeError = error.value
+      await fetchTemplateProducts(templateId)
+      if (removeError) {
+        error.value = removeError
+      }
+      loading.value = false
+    }
+  }
+
+  async function changeVersions(
+    templateId: string,
+    products: (DeploymentRequestProductBuild & { productName?: string })[],
+  ) {
+    loading.value = true
+    error.value = undefined
+    try {
+      // AB#498940: each product's row is moved to the new Build in place, so a Build the service refuses (for example
+      // one deprecated since the drawer opened) leaves the template on the version it was on. The service's error is
+      // passed on as it is, so the panel can show its message.
+      await Promise.all(
+        products.map(async (p) => {
+          const existing = templateProducts.value.find(
+            tp => tp.currentProductBuildId === p.currentProductBuildId,
+          )
+          if (existing?.templateProductBuildId) {
+            await updateTemplateProductBuild(existing.templateProductBuildId, p.targetProductBuildId!)
+          } else {
+            await createTemplateProductBuild({
+              templateId,
+              productBuildId: p.targetProductBuildId!,
+              useLatest: false,
+            })
+          }
+        }),
+      )
+      await fetchTemplateProducts(templateId)
+    } catch (err: any) {
+      await fetchTemplateProducts(templateId)
+      console.error('Failed to change product versions', err)
+      error.value = err.message
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  return { templateProducts, loading, error, fetchTemplateProducts, addProducts, removeProducts, changeVersions }
+})
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
