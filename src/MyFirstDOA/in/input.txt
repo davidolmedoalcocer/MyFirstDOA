@@ -1,42 +1,70 @@
-Comenzamos parcialmente la fase 5 del plan de correcciones del PR #393, correspondiente al PBI AB#498940.
+• Los dos comentarios (Eli 4861884383 y Peter 4861971111) están aplicados. Solo se tocaron archivos de e2e/ui, y no hay cambios en código
+  de producción ni en los otros grupos de helpers. tsc --noEmit, ESLint (0 errores) y Prettier pasan sobre los archivos tocados. No ejecuté
+  la suite E2E ni pnpm check completo, y la verificación del control positivo y del orden descendente con estados mixtos queda para tu
+  corrida de Docker.
+  
+  Archivos modificados
+  
+  - e2e/ui/src/utils/ApiHelpers.ts
+  - e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
+  - e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+  - e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
+  
+  Cambios
+  
+  ApiHelpers.ts
+  - Método único createProductWithVersions(product, versions). Sustituye a createReleasedProductWithVersions y a la función local del test.
+    - product acepta el objeto de TestHelpers.generateProductNames o un string, igual que createProduct.
+    - Cada versión es { version, status?, settingIds? }. status por defecto es Released y settingIds por defecto es vacío.
+    - Las versiones se crean de mayor a menor (ADR-004 Decisión 4).
+    - Los Settings se asignan antes de añadir el Build y liberar.
+    - Cada versión recibe un Build con su nombre. Eso conserva el comportamiento del helper que usaba registerProductBuild, incluso en las
+  versiones InDevelopment y Removed.
+    - Released y Deprecated se liberan. Deprecated se depreca después. Removed solo es posible en una versión no liberada.
+    - Devuelve { releaseBuildIds, versionIds }. releaseBuildIds solo se rellena para Released y Deprecated, como antes, y versionIds para
+  todas.
+    - El borrado del producto sigue registrado con cleanup a través de createProduct.
+  
+  - createReleasedProductRequiring(product, settingIds) se conserva. Tiene 14 consumidores, así que no queda sin uso. Ahora delega en el
+  método nuevo y acepta el objeto de nombres.
+  - Eliminado: createReleasedProductWithVersions. Su único consumidor directo se migró.
+  
+  Pruebas
+  - TemplateProductVersions.test.ts:
+    - Se borra la función local createProductWithVersions con VersionSpec y los imports que quedaron sin uso.
+    - Las cuatro pruebas usan api.createProductWithVersions y TestHelpers.generateProductNames.
+  
+  - TemplateInheritedSettings.test.ts:
+    - Los 12 nombres escritos a mano pasan a generateProductNames.
+    - La prueba de cambio de versión usa { releaseBuildIds } del método nuevo.
+    - La prueba de dos productos con el mismo Setting compara contra productName.
+    - La de quitar un producto usa alphaProduct.productName.
+  
+  - TemplateOwnSettings.test.ts: los dos productos pasan a generateProductNames.
+  
+  Control positivo de "no lista un producto sin versión Released"
+  
+  generateProductNames genera un sufijo distinto por llamada, así que ya no sirve buscar por un sufijo compartido. Los dos productos usan
+  la misma etiqueta ('Mixed'), de modo que sus nombres comparten el prefijo e2e-mixed-. La búsqueda usa ese prefijo: productName.slice(0,
+  productName.lastIndexOf('-') + 1). El producto elegible sigue sirviendo de control de que el listado ya cargó.
+  
+  Riesgos pendientes
+  
+  - Orden descendente con estados mixtos. Antes las pruebas creaban las versiones en orden ascendente, y ahora todas se crean descendente.
+  Revisé la validación del servicio y la única regla de creación es la de duplicados, así que no esperaba problemas. No lo he podido ver
+  ejecutarse.
+  - Búsqueda por prefijo. Funciona porque el buscador del drawer filtra por productName (ProductDrawer.vue:226-231). Depende de que
+  generateProductNames ponga el sufijo después del último guion, como ahora.
+  - Visualización del producto. El nombre de pantalla pasa de ser el mismo productName a displayName (E2E <Label> <suffix>). Las pruebas
+  siguen buscando por productName, como las de tenant.
+  - Etiquetas de producto. Las etiquetas (Inh, Ro, Alpha, etc.) son nuevas. No chocan entre pruebas porque cada nombre lleva su propio
+  sufijo.
+  
+  No encontré ninguna decisión no contemplada que obligara a detenerme.
+ 
+▸ Credits: turn 18.01 • session 437.08 | Time: 2m 17s
 
-Las investigaciones de Eli y Peter están completas. No las repitas.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 41%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Implementa exclusivamente las correcciones relacionadas con:
-
-- Comentario 4861884383 de Eli: consolidación de createProductWithVersions y createReleasedProductWithVersions.
-- Comentario 4861971111 de Peter: reutilización de TestHelpers.generateProductNames.
-
-Requisitos:
-
-1. Consolidar ambas funciones en un único método reutilizable de ApiHelpers.
-2. Permitir especificar el estado y los Settings requeridos por cada versión.
-3. Reutilizar TestHelpers.generateProductNames, siguiendo la implementación existente del PR #384.
-4. Conservar la creación de versiones en orden descendente, respetando ADR-004 Decision 4.
-5. Asignar los Settings antes de liberar las versiones.
-6. Conservar los identificadores necesarios para las pruebas existentes.
-7. Mantener el registro de limpieza de los datos.
-8. Actualizar los consumidores afectados.
-9. Preservar el control positivo de la prueba que verifica que los productos sin versiones Released no aparecen en el selector. Considerar que generateProductNames genera sufijos independientes.
-10. Eliminar únicamente los helpers que queden realmente sin consumidores.
-
-Reutiliza las conclusiones de las investigaciones anteriores y verifica los consumidores antes de modificar las firmas.
-
-Prioriza una solución sencilla, mantenible y consistente con el código existente. No introduzcas abstracciones innecesarias.
-
-Restricciones:
-
-- No modificar código de producción.
-- No modificar los demás grupos de helpers.
-- No eliminar pruebas funcionales.
-- No modificar el comportamiento de Edit ni de Settings coincidentes.
-- No modificar el store ni la validación del backend.
-- No trabajar en el PBI AB#518931.
-- No ejecutar commits ni push.
-- No ejecutar todavía la suite E2E.
-
-Al finalizar, presenta los archivos modificados, los cambios realizados, las razones técnicas y cualquier riesgo pendiente.
-
-Si encuentras una decisión no contemplada que pueda afectar el comportamiento, detente y consulta.
-
-Responde en español. Todo el código y los comentarios deben estar en inglés.
+›  ask a question or describe a task ↵
