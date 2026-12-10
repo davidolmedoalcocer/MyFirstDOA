@@ -1,1 +1,39 @@
-inspect($0.closest('infios-container').shadowRoot.querySelector('.container__content'))
+Continuamos con la fase 5, bloque 8, de las correcciones del PR #393, PBI AB#498940.
+
+Los bloques 1 al 7 están validados funcionalmente.
+
+Implementa las correcciones solicitadas por Eli relacionadas con las pruebas API redundantes, utilizando nuestra investigación anterior.
+
+Alcance exclusivo:
+
+- La prueba de paginación en TemplateInheritedSettings.test.ts.
+- La prueba de paginación en TemplateProductVersions.test.ts.
+- Las dos pruebas parametrizadas de creación, consulta y eliminación de Settings propios en TemplateOwnSettings.test.ts.
+
+Antes de eliminar cada prueba:
+
+1. Identifica qué comportamiento verifica.
+2. Identifica las pruebas existentes que cubren ese mismo comportamiento, indicando archivo y nombre de la prueba.
+3. Comprueba que no estamos perdiendo cobertura de criterios de aceptación, reglas de negocio o escenarios exclusivos de integración.
+4. Verifica los comentarios originales de Eli para garantizar que estamos atendiendo exactamente su solicitud.
+
+Si alguna prueba proporciona cobertura exclusiva, no la elimines sin consultarnos.
+
+Elimina únicamente los imports, variables y helpers que queden sin consumidores como consecuencia directa de estos cambios.
+
+Restricciones:
+
+- No eliminar todavía las pruebas API de herencia de Settings, porque la decisión arquitectónica de Eli está pendiente.
+- No modificar código de producción.
+- No agregar pruebas nuevas para sustituir pruebas redundantes.
+- No modificar otros bloques previamente validados.
+- No trabajar en el desbordamiento visual detectado.
+- No ejecutar E2E, commits ni push.
+
+Realiza una autorrevisión crítica del diff y ejecuta pnpm check en e2e.
+
+Entrega una matriz que indique las pruebas eliminadas, las pruebas existentes que conservan su cobertura, los archivos modificados, los resultados de pnpm check y cualquier riesgo pendiente.
+
+Esperamos eliminar cuatro pruebas, siempre que la evidencia confirme que son redundantes.
+
+Responde en español. Código y comentarios en inglés.
