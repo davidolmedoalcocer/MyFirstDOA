@@ -1,1 +1,1 @@
---project=admin-ui --grep "confirming a version that was deprecated meanwhile" --workers=1
+--project=admin-ui --grep "TenantSettingsReadOnly|AddProducts" --workers=1
