@@ -1,1 +1,22 @@
---project=admin-ui --grep @pbi-498940 --workers=1
+Continuamos en la fase 6 de 7 del PBI AB#498940, PR #393.
+
+La última ejecución UI E2E terminó con 25/25 pruebas exitosas después de las correcciones de la revisión independiente.
+
+Ejecuta exclusivamente la suite completa de pruebas del backend siguiendo el procedimiento documentado del repositorio.
+
+Necesitamos actualizar la evidencia de validación después de eliminar ProductVersionSettingsOfVersionsQueryTests.cs.
+
+Reporta:
+
+- Total de pruebas ejecutadas.
+- Pruebas exitosas.
+- Pruebas fallidas.
+- Pruebas omitidas y su justificación.
+- Resultado de compilación.
+
+No modifiques archivos.
+No ejecutes Playwright ni pruebas de frontend.
+No hagas commit ni push.
+No realices refactorizaciones ni investigaciones adicionales.
+
+Responde en español.
