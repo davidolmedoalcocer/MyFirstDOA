@@ -1,1 +1,79 @@
-git -C /workspaces/dev-portal add -N -- devPortalService/src/Dto/TemplateConfigViewDto.cs devPortalService/src/Dto/TemplateSecretViewDto.cs devPortalService/src/Dto/TemplateSettingSourceDto.cs devPortalService/src/Infrastructure/Repositories/SettingVersionQueries.cs devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs sharedUIComponents/src/components/__tests__/templateSettingSourceCell.spec.ts sharedUIComponents/src/components/templateSettingSourceCell.ts sharedUIComponents/src/dto/templateConfigViewDto.ts sharedUIComponents/src/dto/templateSecretViewDto.ts sharedUIComponents/src/dto/templateSettingSourceDto.ts && git -C /workspaces/dev-portal diff HEAD --shortstat && git -C /workspaces/dev-portal diff origin/develop --shortstat && git -C /workspaces/dev-portal diff HEAD --check
+Realiza una revisión técnica independiente del PBI AB#498940, Support Product Versions in Template Management, PR #393.
+
+Rama: pbi/498940_support-product-versions-in-template-management.
+
+Estamos en la fase 6 de 7: validación integral.
+
+RESULTADOS DISPONIBLES
+
+- Backend: 1940 pruebas exitosas antes de la eliminación del Startup test obsoleto.
+- Frontend: 1391 pruebas unitarias exitosas.
+- API E2E: 37 exitosas.
+- UI E2E: 25 exitosas.
+- TenantSettingsReadOnly: 3 exitosas.
+- AddProducts: 14 exitosas.
+- pnpm check en e2e: 0 errores.
+- git diff HEAD --check: sin errores.
+
+OBJETIVO
+
+Realizar una revisión con nivel de Senior Developer antes de actualizar el PR.
+
+Revisa el código real, incluyendo cambios staged, unstaged y archivos nuevos registrados mediante intent-to-add.
+
+Utiliza el merge base con origin/develop para identificar el alcance acumulado del PR y distingue los cambios originales de las correcciones posteriores.
+
+CRITERIOS DE REVISIÓN
+
+1. Cumplimiento de ADRs, README y convenciones del repositorio.
+2. Reutilización de implementaciones existentes antes de crear nuevas.
+3. Duplicación de código y pruebas.
+4. Complejidad innecesaria.
+5. Consistencia con Tenant Management y PR #384.
+6. Integridad de datos y validaciones del servidor.
+7. Correcta eliminación de la lógica de herencia del frontend.
+8. Manejo de errores, concurrencia y fallos parciales.
+9. Pruebas frágiles, redundantes o que permitan falsos positivos.
+10. Impacto sobre consumidores de componentes y helpers compartidos.
+11. Código muerto y comentarios obsoletos.
+12. Cambios ajenos al alcance del PBI.
+13. Separación respecto al trabajo de AB#518931.
+
+DECISIONES CONFIRMADAS
+
+- Eli: validación de versiones en servidor y procesamiento de Settings heredados en backend dentro de este PR.
+- Leo: Edit modifica la asociación, no la definición global del Setting.
+- Leo: ante coincidencias entre Settings propios y heredados, prevalece el heredado y se elimina la asociación propia.
+- No realizar migraciones ni eliminar datos históricos durante consultas.
+
+La presentación de coincidencias históricas mediante dos chips todavía no tiene aprobación explícita.
+
+No inventes comentarios originales del PR ni criterios de aceptación que no puedas consultar.
+
+ENTREGABLE
+
+Presenta los hallazgos clasificados como Critical, High, Medium o Low.
+
+Para cada hallazgo incluye:
+
+- Archivo y línea.
+- Evidencia concreta.
+- Impacto funcional o técnico.
+- Recomendación mínima de corrección.
+- Si está respaldado por un requisito o es solamente una sugerencia.
+
+Distingue problemas reales de preferencias personales de implementación.
+
+Incluye una evaluación de preparación para actualizar el PR.
+
+RESTRICCIONES
+
+Esta tarea es exclusivamente de revisión.
+
+No modifiques archivos.
+No ejecutes pruebas nuevamente.
+No hagas commit, push ni merge.
+No propongas refactorizaciones generales sin una justificación concreta.
+No amplíes el alcance del PBI.
+
+Responde en español.
