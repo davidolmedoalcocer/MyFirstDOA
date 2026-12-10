@@ -1,39 +1,74 @@
-Revisamos manualmente templateProduct.ts del bloque 12, PBI AB#498940, PR #393.
+• Los seis hallazgos están corregidos. Pasan los 1380 tests unitarios (89 archivos) y vue-tsc no da errores nuevos en los archivos tocados.
+  No he tocado backend, Tenant, E2E ni Playwright, y no hay commit ni push. Los cambios E2E y backend que aparecen en git status son de
+  bloques anteriores.
+  
+  Hallazgos
+  
+  1. Fallback POST en Change Version. Lo eliminé. ProductDrawer siempre envía currentProductBuildId en Update, así que ningún consumidor
+  necesitaba el fallback. Si la plantilla no tiene esa fila, changeVersions lanza un error por el mecanismo existente (store, toast y
+  refresco) y no crea nada. También cerré un hueco: un payload sin build actual ya no coincide por azar con una fila que tampoco lo tiene
+  (undefined === undefined).
+  
+  2. Promise.all. En el repo solo ProductTabPanel.refreshSettings usa Promise.allSettled, y es para refrescos, no para escrituras. Usé
+  allSettled en una función privada saveAll que comparten Add, Change y Remove. El orden es:
+    - Esperar a que terminen todas las escrituras.
+    - Releer los productos.
+    - Lanzar el primer rechazo.
+  
+    No hay transacciones. Antes, el primer fallo disparaba el refresco mientras las demás escrituras seguían en vuelo.
+  
+  3. Fallo parcial. Add, Change y Remove releen siempre los productos antes de informar, también cuando algo falla. La lista refleja lo que
+  el servidor tiene. Antes Add no refrescaba tras un fallo y Change lo hacía dos veces; Remove ya lo hacía correctamente.
+  
+  4. Mensaje del servidor. Se lanza el error original, sin envolverlo. Las pruebas de Deprecated usaban un mensaje que no coincidía con el
+  que da la regla para esa situación. ProductVersionStagingRule se ejecuta primero y devuelve {producto} {versión} is Deprecated and can't
+  be staged.. El texto anterior (…a template accepts only Released versions) solo sale para una versión In Development. Corregí las
+  pruebas.
+  
+    No pude comparar con el PR #384 en sí, porque no lo tengo disponible. Comparé con ProductVersionStagingRule.cs de esta rama.
+  
+  5. Parámetros innecesarios. Quité productName? de changeVersions: ProductDrawer lo elimina del payload antes de emitir. El prefijo Failed
+  to change version for "X" ya no existe. En refreshTemplateSettings renombré fetchTemplateSettings por lo que hace ahora (ver punto 6).
+  
+  6. Una operación sobre la plantilla A no pisa la B. Había dos fugas:
+    - Productos. El store es único entre plantillas y no tenía guarda. Ahora recuerda qué plantilla muestra. Una lectura tardía, el
+  refresco posterior a una escritura, loading y error ignoran lo que no es de la plantilla mostrada.
+    - Settings. Había una fuga más grave. El refresco tardío de A llamaba a fetch(A), que cambiaba la plantilla mostrada a A y dejaba la
+  lectura de B como obsoleta. refreshTemplateSettings ahora solo relee las pestañas que muestran esa plantilla. Una pestaña aún no montada
+  se lee al montarse. Esto cubre también guardar, editar o quitar un Setting propio, que tenía el mismo problema.
+  
+  Pruebas
+  
+  - Store de productos: un caso común para las tres operaciones (describe.each), con tres comprobaciones:
+    - No se lee nada mientras otra escritura sigue en vuelo.
+    - Tras un fallo parcial, la lista es la que persistió el servidor y se lanza el mismo error.
+    - Si el usuario cambió de plantilla, no se toca nada.
+  
+    Más los rechazos de Change Version: fila inexistente, sin build actual, el resto de productos se mueve igualmente, y el mensaje de la
+  regla se conserva. También el caso de lecturas entre plantillas.
+  
+  - Store de Settings: el refresco solo afecta a las pestañas de la plantilla mostrada, y un guardado tardío de A no pisa B.
+  - Panel: el rechazo de Change Version muestra el mensaje del servidor, no da éxito y deja el drawer abierto.
+  - No dupliqué las pruebas del backend (422 de la regla de elegibilidad, atomicidad del PATCH).
+  
+  Autorrevisión frente a Eli y Peter
+  
+  - Sin Promise.all con escrituras sueltas: cumple la preocupación de Eli sobre estados parciales.
+  - Mensaje del servidor intacto: cumple lo pedido sobre errores sin enmascarar.
+  - Change Version no crea asociaciones: coincide con la decisión de Leo sobre Edit como cambio de asociación.
+  - Sin abstracciones nuevas: saveAll es privada, de unas 15 líneas.
+  - La guarda por plantilla se repite en dos stores. Es la misma idea que serviceRows, y no la extraje porque los dos stores tienen formas
+  distintas.
+  
+  Observación (no cambiada)
+  
+  Tras un fallo parcial en Add, el drawer sigue abierto con su lista cargada antes de guardar. Reintentar incluiría productos ya añadidos y
+  el servidor los rechazaría con 409. La lista de la plantilla sí se actualiza. Cerrar el drawer o recargar sus opciones sería un cambio de
+  UX que no me pediste. ¿Lo quieres?
+ 
+▸ Credits: turn 10.58 • session 951.03 | Time: 3m 14s
 
-Corrige exclusivamente los siguientes hallazgos:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 20%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-1. Change Version conserva un POST como alternativa cuando no encuentra templateProductBuildId. Verifica sus consumidores y las reglas existentes. Change Version debe actualizar una asociación existente, no crear silenciosamente otra. Si no existe una justificación explícita para ese fallback, elimínalo y utiliza el mecanismo de error existente.
-
-2. Add, Change y Remove utilizan Promise.all. Cuando una operación falla, las demás pueden seguir ejecutándose mientras se refrescan los productos y Settings.
-
-Revisa cómo se manejan operaciones múltiples en otras partes del repositorio. Reutiliza el patrón existente si resuelve este problema. En caso contrario, considera Promise.allSettled como solución mínima.
-
-Garantiza que todas las escrituras iniciadas hayan terminado antes de refrescar los datos y comunicar el resultado.
-
-3. Add Products no refresca la lista cuando ocurre un fallo parcial. Garantiza que Add, Change y Remove reflejen el estado realmente persistido en el servidor, incluso ante fallos parciales.
-
-4. Conserva el mensaje original del servidor. Revisa también que el mensaje utilizado en las pruebas de versiones Deprecated coincida con ProductVersionStagingRule del PR #384.
-
-5. Verifica que no queden parámetros ni tipos innecesarios, como productName opcional en changeVersions, si ya no tienen consumidores que los requieran.
-
-6. Comprueba que una operación iniciada sobre un Template no pueda sobrescribir los datos de otro Template seleccionado posteriormente.
-
-PRUEBAS
-
-Adapta las pruebas existentes del store y del panel. Cubre los fallos parciales y el rechazo de Change Version sin duplicar pruebas del backend.
-
-RESTRICCIONES
-
-- Prioriza reutilización, simplicidad y consistencia.
-- No introduzcas abstracciones innecesarias.
-- No modifiques el backend ni Tenant Management.
-- No modifiques todavía las pruebas UI E2E.
-- No implementes transacciones globales para operaciones múltiples.
-- No trabajes en el desbordamiento visual.
-- No ejecutes Playwright, commits ni push.
-
-Ejecuta las pruebas unitarias directamente afectadas.
-
-Realiza una autorrevisión del diff real antes de reportar los resultados. Contrasta los cambios con la retroalimentación de Eli y Peter.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
