@@ -1,1 +1,34 @@
---project=admin-ui "TemplateOwnSettings|TemplateInheritedSettings" --workers=1
+Durante la validación visual del bloque 7 del PR #393, PBI AB#498940, encontramos un desbordamiento horizontal reproducible en Template Management.
+
+Evidencia de pruebas manuales en Chrome con zoom al 150%, utilizando el Template Analytics Pipeline:
+
+- Products: sin desbordamiento.
+- Secrets con un Setting propio: sin desbordamiento.
+- Configurations con ambos tipos de Settings: desbordamiento.
+- Configurations filtrando únicamente feature.flags.newUI, cuyo Source es Template: sin desbordamiento.
+- Configurations filtrando únicamente review.released.config.3qzx1t, cuyo Source es Product Version: desbordamiento.
+
+La fila heredada contiene:
+- Key: review.released.config.3qzx1t
+- Resolution: Expression: review {{ClusterName}}
+- Source: Product Version, review-released-3qzx1t 1.0.0
+
+El desbordamiento afecta la tabla, el footer, el botón Add Configuration e incluso el botón Delete del Template. Aparece una barra de desplazamiento horizontal en la página.
+
+Realiza exclusivamente una investigación técnica de solo lectura.
+
+1. Revisa las restricciones de ancho de la tabla, sus columnas, renderers y contenedores padre.
+2. Investiga la implementación de infios-table y sus mecanismos existentes para controlar el ancho y el desbordamiento.
+3. Revisa las soluciones existentes en Product Management y Tenant Management, incluyendo el Bug AB#518333.
+4. Compara nuestra implementación contra HEAD y origin/develop, sin cambiar de rama ni alterar el working tree.
+5. Identifica si el problema puede atribuirse a nuestro PBI, a código preexistente o a UIKit.
+6. Revisa si existen requisitos documentados sobre resoluciones, zoom y comportamiento responsive.
+7. Propón la solución mínima siguiendo las convenciones existentes, priorizando reutilización antes de crear estilos o mecanismos nuevos.
+
+Distingue claramente los hechos comprobados de las hipótesis que requieren validación en el navegador.
+
+Si necesitas inspeccionar propiedades específicas del DOM, proporciona instrucciones precisas para que David pueda obtener esa evidencia desde Chrome DevTools.
+
+No modifiques ningún archivo. No ejecutes pruebas, commits, push, checkout ni stash.
+
+Responde en español.
