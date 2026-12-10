@@ -1,35 +1,69 @@
-Implementa los siguientes ajustes derivados de la revisión del bloque 10 del PR #393, PBI AB#498940.
+• Hice los cinco ajustes. Las pruebas unitarias afectadas pasan (54, de las cuales 25 son de TemplateProductBuildServiceTests) y pnpm check
+   en e2e también. No ejecuté E2E ni commits. Las pruebas API reescritas no se han ejecutado contra el stack.
+  
+  Archivos modificados
+  - devPortalService/src/Domain.Services/TemplateProductBuildService.cs
+  - devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs
+  - e2e/api/tests/TemplateOwnSettings.test.ts
+  - e2e/api/tests/TemplateProductVersions.test.ts
+  
+  Cambios
+  1. Nombre y aserción. Create_WhenRemovingAnOwnSettingFails_ShouldNotCommitAndNotRecompute pasa a …ShouldNotCommit, y se quita la aserción
+  Recompute Never. Se conservan las de CommitAsync Never y DisposeAsync Once.
+  2. Theory del bloque 9. Create_WhenTheVersionIsNotReleased… ahora comprueba además que no se abre transacción (BeginTransactionAsync
+  Never) y que no se borra ningún Setting propio. Se eliminó Create_WhenTheTargetIsRefused….
+  3. Update sin cambio de build. Update_ThatKeepsADeprecatedBuild… añade la comprobación de que no se borra ningún Setting propio, con el
+  comentario actualizado. Se eliminó Update_ThatKeepsTheBuild….
+  4. Pruebas API: de 6 a 3 escenarios. Los dos primeros viven en TemplateOwnSettings.test.ts, y el tercero se integró en una prueba del
+  bloque 9:
+    - Add Product: una prueba con una Configuration y un Secret coincidentes, más un Setting no coincidente y una fila de otra plantilla.
+  Comprueba que solo se borran los coincidentes de esa plantilla, que las revisiones de ambos Settings quedan intactas y que HasReferences
+  sigue verdadero.
+    - Change Version: una prueba que cambia a una versión que requiere los dos y comprueba que no queda ninguna fila propia.
+    - Cambio rechazado: en lugar de un test separado, se extendió "changing the version to a Deprecated one is refused (PATCH/PUT)" del
+  bloque 9. La versión rechazada ahora requiere un Setting que la plantilla tiene como propio, y se comprueba que la fila propia sigue
+  (count == 1) además de la versión anterior. El acoplamiento es mínimo: usa los mismos createSetting y addSettingToTemplate de ../data, y
+  no hay una prueba nueva con su producto, versiones y plantilla.
+  
+  5. Update. Se quitó target y se asigna directamente newTarget = await LoadEligibleTargetAsync(...). Dentro del if, el compilador sabe que
+  no es nulo, así que no hace falta ! ni hay avisos CS86xx nuevos.
+  
+  Cantidades
+  
+  ┌──────────────────────────────────────────────────────────────────┬─────────────────┬──────────────────────────────────┐
+  │                                                                  │ Antes           │ Ahora                            │
+  ├──────────────────────────────────────────────────────────────────┼─────────────────┼──────────────────────────────────┤
+  │ Unitarias de TemplateProductBuildServiceTests (casos ejecutados) │ 28              │ 25                               │
+  ├──────────────────────────────────────────────────────────────────┼─────────────────┼──────────────────────────────────┤
+  │ API nuevas del bloque 10                                         │ 6               │ 2                                │
+  ├──────────────────────────────────────────────────────────────────┼─────────────────┼──────────────────────────────────┤
+  │ API del bloque 9 con aserción añadida                            │ 2 (PATCH y PUT) │ 2 (mismas, con una aserción más) │
+  ├──────────────────────────────────────────────────────────────────┼─────────────────┼──────────────────────────────────┤
+  │ Total de pruebas con tag en e2e                                  │ 458             │ 454                              │
+  └──────────────────────────────────────────────────────────────────┴─────────────────┴──────────────────────────────────┘
+  
+  Las 28 unitarias antes incluyen las pruebas de este bloque y del 9. Las 25 de ahora resultan de eliminar dos pruebas sueltas
+  (Create_WhenTheTargetIsRefused… y Update_ThatKeepsTheBuild…) y de contar los casos de la Theory.
+  
+  Cobertura conservada
+  - Rechazo de destino: sigue sin abrir transacción ni borrar. Lo cubre ahora la Theory (Deprecated, Removed, InDevelopment).
+  - Update sin cambio: sigue sin consultar el build ni borrar.
+  - Create y Update con borrado: se conservan las unitarias que prueban el borrado exacto, el commit una vez y el no-commit ante fallo.
+  - Configuration y Secret: ambos tipos quedan cubiertos en las pruebas de Add y de Change Version, sin repetir el escenario por tipo.
+  - Conservación del catálogo y de otras plantillas: en el primer escenario.
+  - Rechazo que conserva ambas cosas: PATCH y PUT del bloque 9.
+  
+  Autorrevisión (duplicación, simplicidad, reutilización, mantenimiento)
+  - Duplicación: las dos pruebas unitarias solapadas desaparecen y los tres escenarios API ya no se repiten por tipo. Cada prueba API
+  restante comprueba algo que una unitaria con mocks no puede: la consulta real contra PostgreSQL, el catálogo y las referencias.
+  - Mantenimiento: el escenario rechazado depende ahora de la prueba del bloque 9 y se ejecuta en PATCH y en PUT. Si se retoca esa prueba,
+  hay que conservar la fila propia.
+  - Riesgo conocido, sin cambios: el rollback real en PostgreSQL sigue sin probarse (el primer ajuste reduce solo lo que no demostraba).
+  - Sin cambios: Tenant Management, TemplateSettingService y las operaciones de copia.
+ 
+▸ Credits: turn 9.14 • session 703.32 | Time: 1m 22s
 
-1. Corrige el nombre de Create_WhenRemovingAnOwnSettingFails_ShouldNotCommitAndNotRecompute y elimina la aserción Recompute Never que no demuestra el comportamiento general ante rollback.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◕ 70%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-2. Consolida Create_WhenTheTargetIsRefused_ShouldOpenNoTransactionAndRemoveNothing dentro de la Theory existente del bloque 9, conservando sus aserciones relevantes.
-
-3. Consolida Update_ThatKeepsTheBuild_ShouldRemoveNoOwnSettings dentro de la prueba existente Update_ThatKeepsADeprecatedBuild_ShouldUpdateWithoutCheckingIt.
-
-4. Reduce las seis pruebas API de coincidencias a tres escenarios, sin perder cobertura:
-   - Add Product elimina exclusivamente las asociaciones coincidentes y conserva el catálogo.
-   - Change Version elimina las asociaciones coincidentes.
-   - Una actualización rechazada conserva tanto la asociación propia como la versión anterior.
-
-Para el primer escenario, evalúa utilizar una Configuration y un Secret dentro de una misma prueba, reutilizando los helpers existentes, para conservar cobertura de ambos tipos sin repetir todo el escenario.
-
-Para el escenario rechazado, verifica si puede integrarse en una prueba existente del bloque 9 de manera más sencilla, sin introducir acoplamiento innecesario.
-
-5. Simplifica la variable redundante target/newTarget en Update, siempre que no perjudique la legibilidad ni el análisis de nulabilidad.
-
-RESTRICCIONES
-
-- No modificar el comportamiento funcional.
-- No agregar pruebas nuevas de rollback en PostgreSQL en este paso.
-- No modificar Tenant Management.
-- No modificar todavía TemplateSettingService ni las operaciones de copia.
-- No introducir helpers o abstracciones innecesarias.
-- No ejecutar E2E, commits ni push.
-
-Ejecuta las pruebas unitarias directamente afectadas y pnpm check en e2e.
-
-Realiza una autorrevisión final considerando específicamente la retroalimentación de Eli sobre duplicación, simplicidad, reutilización y mantenimiento de pruebas.
-
-Entrega el diff, la cantidad anterior y nueva de pruebas, la cobertura conservada y los resultados de validación.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
