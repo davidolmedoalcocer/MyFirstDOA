@@ -1,167 +1,125 @@
-• NEEDS_CHANGES
-  
-  Revisión técnica de AB#498940 (PR #393)
-  
-  El PR no está listo para actualizarse. La lógica de herencia ya vive en el servidor y el frontend quedó limpio, pero el "From Tenant" y
-  el "From Template" siguen creando plantillas sobre versiones que ADR-004 no admite. Encontré un hallazgo High, dos Medium y varios Low.
-  
-  El alcance es el diff acumulado frente al merge base 90f97ce1 con origin/develop: 77 archivos, incluidos los cambios staged, unstaged y
-  los de intent-to-add. No ejecuté pruebas: los resultados que cito vienen del orquestador.
-  
-  Cobertura de ACs
-  
-  No pude leer los criterios de aceptación. ADO no tiene credenciales en esta sesión y el repo no guarda un archivo del ticket. Solo tengo
-  las referencias que aparecen en los comentarios de los tests, así que la tabla está incompleta y no invento texto de ACs.
-  
-  ┌──────────────────────────────────────────────────────────────────┬───────────────────────────────────────┬───────────────────────┐
-  │ AC                                                               │ Dónde está cubierto                   │ Estado                │
-  ├──────────────────────────────────────────────────────────────────┼───────────────────────────────────────┼───────────────────────┤
-  │ AC11, Configurations propias (según                              │ API y UI de TemplateOwnSettings,      │ Cubierto              │
-  │ e2e/*/TemplateOwnSettings.test.ts:7-10)                          │ TemplateSettingService, specs del     │                       │
-  │                                                                  │ panel                                 │                       │
-  ├──────────────────────────────────────────────────────────────────┼───────────────────────────────────────┼───────────────────────┤
-  │ AC12, Secrets propios                                            │ Los mismos archivos                   │ Cubierto              │
-  ├──────────────────────────────────────────────────────────────────┼───────────────────────────────────────┼───────────────────────┤
-  │ AC13 y AC14, las pestañas siguen a las versiones                 │ API y UI de                           │ Cubierto              │
-  │ (TemplateInheritedSettings.test.ts:153/163)                      │ TemplateInheritedSettings,            │                       │
-  │                                                                  │ refreshTemplateSettings               │                       │
-  ├──────────────────────────────────────────────────────────────────┼───────────────────────────────────────┼───────────────────────┤
-  │ Resto de los 14 ACs                                              │ Texto no disponible                   │ Desconocido           │
-  ├──────────────────────────────────────────────────────────────────┼───────────────────────────────────────┼───────────────────────┤
-  │ ADR-004 Decision 6 en Add y Change                               │ TemplateProductBuildService.Create/Up │ Cubierto              │
-  │                                                                  │ date → LoadEligibleTargetAsync        │                       │
-  ├──────────────────────────────────────────────────────────────────┼───────────────────────────────────────┼───────────────────────┤
-  │ ADR-004 Decision 6 en TemplateService.CreateFromTenant y         │ Sin guarda                            │ Missing (hallazgo H1) │
-  │ CreateFromTemplate (definiciones fuera del flujo de Add y        │                                       │                       │
-  │ Change)                                                          │                                       │                       │
-  └──────────────────────────────────────────────────────────────────┴───────────────────────────────────────┴───────────────────────┘
-  
-  No hay ninguna cita del ticket que permita dejar fuera los caminos de copia.
-  
-  Sobre las clases API de los módulos tocados: no pude listar clases *ApiTest porque el perfil bloquea esa búsqueda. En este repo los tests
-  de API viven en e2e/api/tests, y el orquestador reporta los 37 de este PBI como ejecutados y exitosos. No encontré servicios hermanos.
-  
-  High
-  
-  H1. Las copias crean plantillas con versiones no elegibles (gate rv-01ba333c1b).
-  - Dónde: devPortalService/src/Domain.Services/TemplateService.cs:109 (CreateFromTemplate) y :164 (CreateFromTenant).
-  - Evidencia: las dos rutas hacen templateProductBuildRepository.CreateAsync con el ProductBuildId de origen y no pasan por
-  LoadEligibleTargetAsync. "From Tenant" se ofrece en la UI (TemplateDrawer.vue:33). Un tenant no productivo puede estar en una versión
-  InDevelopment, y cualquier tenant o plantilla puede estar en una Deprecated.
-  - Impacto: se crea una plantilla nueva con versiones InDevelopment o Deprecated. Eso contradice ADR-004 Decision 6 ("Templates accept
-  only Released versions"; "existing assignments carry over" solo protege a la fila existente, no a una copia nueva) y la decisión de Eli
-  de validar en el servidor dentro de este PR.
-  - Decisión de producto pendiente: la exención de las copias se tomó durante la implementación. No aparece entre las decisiones
-  confirmadas ni tiene una cita del ticket que la respalde. Antes de corregir, Eli o Peter tienen que elegir entre dos comportamientos:
-    - rechazar la copia con un 422;
-    - omitir las versiones no elegibles e informarlo.
-  
-  - Corrección mínima: aplicar la misma regla de LoadEligibleTargetAsync a cada Build copiado, con el comportamiento que elijan, y añadir
-  un test de servicio por cada camino.
-  - Respaldo: requisito (ADR-004 y la decisión de Eli).
-  
-  Medium
-  
-  M1. Tras un fallo parcial, el drawer se reabre con una selección que puede estar desplazada (rv-fa130e4935).
-  - Dónde: sharedUIComponents/src/components/TemplateProductTabPanel.vue:172-176, junto con :35.
-  - Evidencia:
-    - En el catch, openPanel(action) vuelve a leer cardListProductsRef.getSelectedItems().
-    - Los items de la card list usan :key="index" (código previo al PR), y según la guía de uikit getSelectedItems devuelve los elementos
-  CardListItem.
-    - Tras un Remove parcial, Vue reutiliza los elementos por posición y actualiza su data-id, pero el fallo no llama a clearSelection.
-  
-  - Impacto: el drawer de Remove reabierto puede listar productos que el usuario no eligió, y su confirmación borra todo lo que lista. El
-  usuario ve esa lista antes de confirmar, y el caso solo ocurre con un fallo parcial de DELETE, por eso lo dejo en Medium. No he
-  verificado en ejecución que uikit guarde la selección en el elemento.
-  - Corrección mínima: en el reintento, filtrar selectedProductsForRemoval (y los productos de Update) contra templateProducts en lugar de
-  volver a leer la card list. La alternativa es usar como :key tp.templateProductBuildId.
-  - Respaldo: integridad de datos, introducido por el bloque 12. Es un riesgo, no un fallo reproducido.
-  
-  M2. Comentarios que contradicen el código actual (rv-ceee9292bf).
-  - Dónde:
-    - sharedUIComponents/src/services/productVersionService.ts:53-57: "The server does not yet check that a template's Build belongs to a
-  Released version… a direct API call can still add an ineligible one".
-    - TemplateProductTabPanel.vue:92-95: "the server does not enforce it yet (AB#510000)".
-  
-  - Evidencia: TemplateProductBuildService.LoadEligibleTargetAsync ya rechaza con 422 en Create y en Update.
-  - Impacto: quien lea esos comentarios asumirá que falta una validación que sí existe. Además es justo lo que Eli pidió en este PR.
-  - Corrección mínima: actualizar los dos comentarios. Si se mantiene H1, mencionar que las copias siguen sin la guarda.
-  - Respaldo: convención del repo (los comentarios explican el porqué y deben ser ciertos).
-  
-  Low
-  
-  Ninguno de estos bloquea el PR. Algunos son preferencias, y lo indico.
-  
-  - L1. Código muerto tras migrar las plantillas a eligibleVersions.
-    - getAddableProductsFilterForTemplate, expandActiveProductBuilds, productBuildsOf y activeBuildsOfProductsParams
-  (helpers/tenantProductFilters.ts) ya solo tienen consumidores en specs. El paquete es private: true, así que no hay consumidores
-  externos.
-    - En ProductDrawer.vue, la rama productBuilds (:83, :173, :204) y su comentario de :79 ("templates still offer productBuilds until
-  AB#510000") se quedaron sin consumidor de producción.
-    - ProductDrawer se comparte con Tenant, así que conviene retirarlo en un cambio aparte o como mínimo corregir el comentario. Es una
-  sugerencia.
-  
-  - L2. Posible falso positivo en un test de UI. En e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts:379, expectRowCount(setting.key,
-  0) después de recargar pasa aunque la tabla no haya cargado. No hay control positivo: la plantilla queda sin filas. La línea 380 (API) sí
-  cubre el dato. La corrección es usar emptyState con "No configurations", como hace el test "removing the only product…".
-  - L3. Cobertura UI que repite reglas de negocio. TemplateOwnSettings.test.ts:156 y TemplateInheritedSettings.test.ts:380 vuelven a
-  comprobar con getTemplateSettingIds una regla del backend que ya cubren los tests de API. Es poco costoso y es una sugerencia.
-  - L4. Comentario obsoleto en un page object de Tenant. En e2e/ui/src/pages/TenantSettingsTab.ts:63, matches se documenta "for a key that
-  more than one row shows". Con el contrato de una fila por Setting, el predicado sirve para comprobar el chip de origen, no para elegir
-  entre filas.
-  - L5. Mensajes de error inconsistentes. stores/templateSetting.ts muestra "Update failed" fijo, mientras que el panel de productos
-  muestra el mensaje del servidor. El nuevo 409 "already required by a Product Version" nunca llega al usuario. Solo se alcanza por una
-  carrera, porque el picker ya excluye esos Settings. Es una sugerencia.
-  - L6. Huecos previos al PR, solo informativos.
-    - TemplateProductBuildService.Create no impide fijar dos versiones del mismo producto por API, mientras que Update sí obliga a quedarse
-  en el mismo producto.
-    - La comprobación de TemplateSettingService y el borrado al fijar una versión no son atómicos entre sí. Una carrera dejaría una
-  coincidencia, que el contrato de lectura tolera porque muestra los dos chips.
-  
-  Comprobación de refutación
-  
-  - H1: releí TemplateService.cs:98-112 y :150-167. Ninguna de las dos rutas llama a la regla, así que se mantiene.
-  - M1: releí la guía de uikit, que dice que getSelectedItems devuelve los CardListItem, y la línea :35 con :key="index". Se mantiene, pero
-  lo bajé a Medium y lo dejé como riesgo porque no lo verifiqué en ejecución.
-  - M2: releí LoadEligibleTargetAsync. Se mantiene.
-  
-  Lo que está bien
-  
-  - Servidor:
-    - Create y Update son transaccionales.
-    - El PATCH conserva la fila cuando se rechaza.
-    - ProductVersionStagingRule se reutiliza, así que el mensaje coincide con el de tenant (PR #384).
-    - Los recálculos de estado de referencia se aplazan hasta el commit (ReferenceStatusService).
-    - No hay migraciones ni se borran datos al leer.
-  
-  - Lectura: el contrato es una fila por Setting y replica GetTenantConfigurations/GetTenantSecrets, con PageSize subido para que no se
-  corten filas.
-  - Frontend:
-    - No queda lógica de herencia: getProductVersionSettingsOfVersions y su test de Startup se eliminaron con su consumidor verificado.
-    - Los stores tienen guardas latest-request-wins y de plantilla mostrada.
-    - Las escrituras múltiples usan allSettled y releen antes de informar.
-  
-  - Decisiones de Leo: Edit modifica la asociación y la propia se elimina cuando hay coincidencia, tal como se pidió.
-  - AB#518931: no hay ninguna referencia en el diff.
-  
-  Pendiente de aprobación
-  
-  La presentación de las coincidencias históricas con dos chips (helpers/templateSettingRows.ts, sourceTextsOf) sigue sin aprobación
-  explícita. Tiene que constar en el cuerpo del PR.
-  
-  Preparación para actualizar el PR
-  
-  - Bloqueante: H1 necesita la decisión de Eli o Peter y su implementación.
-  - Antes de pedir revisión: corregir M2 (solo comentarios) y M1 (una línea de filtrado).
-  - Opcionales: los Low.
-  - Gate: sigue en FAIL porque no se ha ejecutado prxref en esta rama. Los tres hallazgos nuevos (rv-01ba333c1b, rv-fa130e4935,
-  rv-ceee9292bf) están pendientes de veredicto y hay que listarlos en el cuerpo del PR.
-  - Prueba de backend pendiente: el recuento de 1940 es anterior al borrado del test de Startup. No he visto una ejecución completa del
-  backend después de ese borrado.
- 
-▸ Credits: turn 44.21 • session 1026.05 | Time: 4m 36s
+Description:
+Update Template Management to support Product Versions managed through Product Lifecycle Management.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · medium · ◑ 34%      /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+When adding or updating Products within a Template, users shall select from available Product Versions associated with the chosen Product. Template Management shall only allow the use of Released Product Versions, ensuring Templates are based on stable and deployable Product definitions.
 
-›  ask a question or describe a task ↵
+Configurations and Secrets defined within the selected Product Version shall be automatically retrieved and displayed within the Template. These inherited definitions shall be read-only and cannot be modified or removed from the Template.
+
+Template-specific Configurations and Secrets shall continue to be supported and managed independently of Product Version definitions.
+
+This functionality establishes Product Versions as the source of truth for Product-related deployment definitions while preserving Template-specific customization capabilities.
+
+Business Rules
+Product Version Selection
+Product assignment within a Template shall be performed using Product Versions.
+Only Product Versions with status Released shall be available for selection.
+Product Versions with status In Development shall not be available for selection.
+Product Versions with status Deprecated shall not be available for selection.
+Users may change the selected Product Version only to another Released Product Version.
+Product Versions already associated with a Template shall continue to be available until changed by the user.
+Configurations and Secrets
+Configurations defined within a Product Version shall be automatically loaded into the Template.
+Secrets defined within a Product Version shall be automatically loaded into the Template.
+Product Version Configurations shall be displayed as read-only.
+Product Version Secrets shall be displayed as read-only.
+Users shall not be able to edit Product Version Configurations from Template Management.
+Users shall not be able to remove Product Version Configurations from Template Management.
+Users shall not be able to edit Product Version Secrets from Template Management.
+Users shall not be able to remove Product Version Secrets from Template Management.
+Template-specific Configurations shall continue to support create, edit, and remove operations.
+Template-specific Secrets shall continue to support create, edit, and remove operations.
+Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries within the user interface.
+When a Product Version is removed, remove the Configurations and Secrets associated with it.
+Keep the Configurations and Secrets used by other Product Versions.
+
+Acceptance Criteria:
+When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
+Product Versions with status In Development are not displayed as selectable options.
+Product Versions with status Deprecated are not displayed as selectable options.
+When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
+When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
+When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
+Configurations inherited from a Product Version are displayed as read-only.
+Secrets inherited from a Product Version are displayed as read-only.
+Users cannot edit or remove Configurations inherited from a Product Version.
+Users cannot edit or remove Secrets inherited from a Product Version.
+Users can continue to create, edit, and remove Template-specific Configurations.
+Users can continue to create, edit, and remove Template-specific Secrets.
+When a Product Version selection changes, the inherited Configurations and Secrets displayed in the Template are updated to reflect the newly selected Product Version.
+When a Product Version is removed, remove the Configurations and Secrets associated with it, keeping the Configurations and Secrets used by other Product Versions.
+
+
+Eli Kramme
+commented 2h ago
+
+
+@David Olmedo Alcocer I'd like to keep Template management consistent with what we did for Tenants, so I think both belong in this PR:
+
+Server-side version validation: Can we use the same guard that tenants got in PR 384? That seems like the simplest solution and keeps things consistent.
+Inherited settings: I think this is going to re-work or eliminate a bunch of the frontend work and its tests, which are a big chunk of the PR. If we're planning on re-working this anyway, we're just putting it into the codebase now to make a big PR to rip it out and replace later.
+Leonardo Santos
+commented 5h ago
+
+
+@David Olmedo Alcocer 
+
+For now that's ok. There will a rework in this UI in 
+522306
+Template Management Rework
+New
+, which will address most of these situation changes.
+We should keep just one definition for it, being the inherited one to be kept. Remove the manually added one. The reason for this is that you can't have more than one Setting with the same definition in a Tenant, therefore the Template should not allow this as well. This is also the behavior expected when adding a Template to a Tenant.
+David Olmedo Alcocer
+commented 18h ago
+
+
+
+
+Hi @Leonardo Santos , following the review of PR#393, I'd like to clarify two functional requirements before completing this PBI.
+
+1. Editing Template-specific Settings (AC11 and AC12)
+
+The current implementation allows users to edit a Template-specific Setting by replacing its association with another existing Setting from the catalog, without modifying the global Setting definition.
+
+For example, a Template could replace its associated Configuration "Region" with "Country" without affecting other Templates or products.
+
+Is this the intended Edit behavior?
+
+2. Overlapping Template-specific and inherited Settings
+
+Consider a Template that already has a Configuration called "Region". If a Product Version is subsequently added and also requires "Region", the current implementation displays both entries, distinguishes their sources, and shows a notice indicating that the Template-specific Setting is also required by a Product Version.
+
+Should we:
+
+Keep both entries with the notice?
+Prevent overlapping associations?
+Remove the Template-specific association when the Setting becomes inherited?
+My preference would be to avoid automatically removing existing Template-specific associations, since removing the Product Version later could result in the loss of a Setting that the user originally added independently.
+
+Could you confirm the expected behavior so we can align the implementation and acceptance criteria accordingly?
+
+Thanks!
+
+David Olmedo Alcocer
+commented 18h ago
+
+
+
+
+Hi @Eli Kramme , after reviewing the feedback on PR#393, I'd like to confirm two technical decisions:
+
+1. Server-side version validation
+
+Currently, Template Management only offers Released versions through the OData query. However, if a version becomes Deprecated after the dropdown is populated, the backend does not prevent it from being assigned.
+
+Based on Peter's comment, my understanding is that server-side eligibility validation is within the scope of AB#510000. Should we keep the original scope or include this validation in the current PBI?
+
+2. Inherited Settings logic
+
+The current implementation retrieves the required data through existing endpoints and calculates the inherited Settings in the frontend.
+
+After reviewing Peter's feedback, I agree that this business logic should reside in the backend to ensure consistency, reusability, and maintainability.
+
+Should we move this logic to the backend as part of this PBI or address it in a follow-up PBI, as Peter suggested?
+
+Thanks!
