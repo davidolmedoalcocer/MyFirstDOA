@@ -1,1 +1,789 @@
-git -C /workspaces/dev-portal --no-pager diff HEAD -- devPortalService/src/Domain.Services/TemplateProductBuildService.cs devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs e2e/api/tests/TemplateOwnSettings.test.ts
+node ➜ /workspaces/dev-portal/e2e (pbi/498940_support-product-versions-in-template-management) $ git -C /workspaces/dev-portal --no-pager diff HEAD -- devPortalService/src/Domain.Services/TemplateProductBuildService.cs devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs e2e/api/tests/TemplateOwnSettings.test.ts
+diff --git a/devPortalService/src/Domain.Services/TemplateProductBuildService.cs b/devPortalService/src/Domain.Services/TemplateProductBuildService.cs
+index 8ad3296c..fb46605e 100644
+--- a/devPortalService/src/Domain.Services/TemplateProductBuildService.cs
++++ b/devPortalService/src/Domain.Services/TemplateProductBuildService.cs
+@@ -7,10 +7,18 @@ namespace DevPortalService.Domain.Services;
+ public class TemplateProductBuildService(
+     ILogger<TemplateProductBuildService> logger,
+     ITemplateProductBuildRepository templateProductBuildRepository,
+-    ITemplateRepository templateRepository) :
++    ITemplateRepository templateRepository,
++    IProductBuildRepository productBuildRepository,
++    IProductVersionSettingRepository productVersionSettingRepository,
++    ITemplateSettingRepository templateSettingRepository,
++    IReferenceStatusService referenceStatusService) :
+         BaseModelService<TemplateProductBuild>(templateProductBuildRepository),
+         ITemplateProductBuildService
+ {
++    /// <remarks>
++    /// AB#498940: a Setting the template held as its own and the new version requires is the version's from now on,
++    /// so that own row goes in the same transaction as the new one. A refused or failed change leaves both as they were.
++    /// </remarks>
+     public override async Task<TemplateProductBuild> Create(TemplateProductBuild model, CancellationToken cancellationToken = default)
+     {
+         var template = await templateRepository.GetByIdAsync(model.TemplateId, cancellationToken);
+@@ -23,14 +31,67 @@ public class TemplateProductBuildService(
+         if (exists)
+             throw new EntityAlreadyExistsException("This product build is already assigned to the template.");
+ 
++        var target = await LoadEligibleTargetAsync(model.ProductBuildId, cancellationToken);
++
+         logger.LogInformation("Adding product build {ProductBuildId} to template {TemplateId}",
+             model.ProductBuildId, model.TemplateId);
++        await using var transaction = await templateProductBuildRepository.BeginTransactionAsync(cancellationToken);
+         await base.Create(model, cancellationToken);
++        await RemoveOwnSettingsRequiredByAsync(model.TemplateId, target.ProductVersionId, cancellationToken);
++        await transaction.CommitAsync(cancellationToken);
+         logger.LogInformation("Successfully added product build {ProductBuildId} to template {TemplateId}",
+             model.ProductBuildId, model.TemplateId);
+         return model;
+     }
+ 
++    /// <summary>
++    /// AB#498940: Change Version updates the template's row in place (PATCH or PUT), so a refused target leaves the
++    /// row, and the version the template was on, as they were. Removing the row and adding another would lose it.
++    /// </summary>
++    /// <remarks>
++    /// Only a new target is checked (ADR-004 Decision 6: an existing assignment carries over), so a row whose version
++    /// was deprecated later can still be saved unchanged. The row stays on its template and its product, as a
++    /// tenant's Update must stay on its product. A new target also takes over the template's own Settings it requires,
++    /// in the same transaction as the row's update.
++    /// </remarks>
++    public override async Task<TemplateProductBuild> Update(Guid id, TemplateProductBuild entity, CancellationToken cancellationToken)
++    {
++        if (entity.Id != id || entity.Id == Guid.Empty)
++            throw new EntityIdMismatchException(id, entity.Id, "Not allowed to update entity with mismatching or empty id.");
++
++        var existing = await GetEntityBeforeUpdate(id) ?? throw new EntityNotFoundException(nameof(TemplateProductBuild), id);
++        if (existing.TemplateId != entity.TemplateId)
++            throw new UnprocessableEntityException("A template's product build cannot be moved to a different template.");
++
++        ProductBuild? newTarget = null;
++        if (existing.ProductBuildId != entity.ProductBuildId)
++        {
++            var target = await LoadEligibleTargetAsync(entity.ProductBuildId, cancellationToken);
++            var current = await productBuildRepository.GetByIdAsync(existing.ProductBuildId, cancellationToken)
++                ?? throw new EntityNotFoundException(nameof(ProductBuild), existing.ProductBuildId);
++            if (current.ProductVersion!.ProductId != target.ProductVersion!.ProductId)
++                throw new UnprocessableEntityException("The new product build must belong to the same product as the current one.");
++
++            var exists = await templateProductBuildRepository.ExistsAsync(
++                tpv => tpv.TemplateId == entity.TemplateId && tpv.ProductBuildId == entity.ProductBuildId && tpv.Id != id,
++                cancellationToken);
++            if (exists)
++                throw new EntityAlreadyExistsException("This product build is already assigned to the template.");
++            newTarget = target;
++        }
++
++        logger.LogInformation("Changing template product build {Id} from {FromProductBuildId} to {ToProductBuildId}",
++            id, existing.ProductBuildId, entity.ProductBuildId);
++        if (newTarget is null)
++            return await templateProductBuildRepository.UpdateAsync(entity, cancellationToken);
++
++        await using var transaction = await templateProductBuildRepository.BeginTransactionAsync(cancellationToken);
++        var updated = await templateProductBuildRepository.UpdateAsync(entity, cancellationToken);
++        await RemoveOwnSettingsRequiredByAsync(entity.TemplateId, newTarget.ProductVersionId, cancellationToken);
++        await transaction.CommitAsync(cancellationToken);
++        return updated;
++    }
++
+     public override async Task Delete(Guid id, CancellationToken cancellationToken = default)
+     {
+         var entity = await templateProductBuildRepository.GetByIdAsync(id, cancellationToken);
+@@ -46,4 +107,54 @@ public class TemplateProductBuildService(
+         if (entity == null)
+             throw new EntityNotFoundException("TemplateProductBuild", id);
+     }
++
++    /// <summary>
++    /// Removes the template's own association with each Setting the Product Version requires (AB#498940). Only the
++    /// <see cref="TemplateSetting"/> rows of this template go: the Settings and their revisions stay in the catalog,
++    /// the template's other own Settings stay, and so do the Settings other versions require, which were taken over
++    /// when those versions were pinned. Runs inside the caller's transaction, and each Setting's reference status is
++    /// recomputed as <see cref="TemplateSettingService"/> does on a delete: after the commit, so a rollback broadcasts nothing.
++    /// </summary>
++    private async Task RemoveOwnSettingsRequiredByAsync(Guid templateId, Guid productVersionId, CancellationToken cancellationToken)
++    {
++        var requiredSettingIds = await productVersionSettingRepository
++            .GetSettingIdsForProductVersionAsync(productVersionId, cancellationToken);
++        if (requiredSettingIds.Count == 0)
++            return;
++
++        var covered = await templateSettingRepository.CreateQuery()
++            .Where(ts => ts.TemplateId == templateId && requiredSettingIds.Contains(ts.SettingId))
++            .ToListAsync(cancellationToken);
++        foreach (var ownSetting in covered)
++        {
++            logger.LogInformation("Template {TemplateId} no longer holds Setting {SettingId} of its own: product version {ProductVersionId} requires it",
++                templateId, ownSetting.SettingId, productVersionId);
++            await templateSettingRepository.DeleteAsync(ownSetting, cancellationToken);
++            await referenceStatusService.Recompute(ReferenceEntity.Setting, ownSetting.SettingId, cancellationToken);
++        }
++    }
++
++    /// <summary>
++    /// Loads the build a template is to be pinned on and refuses it unless it may be a new target there.
++    /// <see cref="ProductVersionStagingRule"/> refuses a Deprecated or Removed version, as for tenants (PBI 498936).
++    /// A template also refuses an In Development version and any Build but the release one (ADR-004 Decision 6:
++    /// a template accepts only Released versions, and pins their release Build).
++    /// </summary>
++    /// <exception cref="UnprocessableEntityException">The build doesn't exist or can't be a template's new target.</exception>
++    private async Task<ProductBuild> LoadEligibleTargetAsync(Guid productBuildId, CancellationToken cancellationToken)
++    {
++        var build = await productBuildRepository.GetByIdAsync(productBuildId, cancellationToken)
++            ?? throw new UnprocessableEntityException("Product build does not exist.");
++        ProductVersionStagingRule.EnsureCanBeStaged(build);
++
++        var version = build.ProductVersion!;
++        var product = version.Product?.DisplayName ?? version.ProductId.ToString();
++        if (version.Status != ProductVersionStatus.Released)
++            throw new UnprocessableEntityException(
++                $"{product} {version.Version} is {version.Status}: a template accepts only Released versions.");
++        if (version.ReleaseProductBuildId != build.Id)
++            throw new UnprocessableEntityException(
++                $"{product} {version.Version} can only be added to a template with its release build.");
++        return build;
++    }
+ }
+diff --git a/devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs b/devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs
+index a714205a..e5397ce7 100644
+--- a/devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs
++++ b/devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs
+@@ -7,6 +7,11 @@ public class TemplateProductBuildServiceTests
+     private readonly Mock<ILogger<TemplateProductBuildService>> _mockLogger;
+     private readonly Mock<ITemplateProductBuildRepository> _mockTemplateProductBuildRepository;
+     private readonly Mock<ITemplateRepository> _mockTemplateRepository;
++    private readonly Mock<IProductBuildRepository> _mockProductBuildRepository;
++    private readonly Mock<IProductVersionSettingRepository> _mockProductVersionSettingRepository;
++    private readonly Mock<ITemplateSettingRepository> _mockTemplateSettingRepository;
++    private readonly Mock<IReferenceStatusService> _mockReferenceStatusService;
++    private readonly Mock<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> _mockTransaction;
+     private readonly TemplateProductBuildService _service;
+     private readonly CancellationToken _cancellationToken = CancellationToken.None;
+ 
+@@ -15,18 +20,92 @@ public class TemplateProductBuildServiceTests
+         _mockLogger = new Mock<ILogger<TemplateProductBuildService>>();
+         _mockTemplateProductBuildRepository = new Mock<ITemplateProductBuildRepository>();
+         _mockTemplateRepository = new Mock<ITemplateRepository>();
++        _mockProductBuildRepository = new Mock<IProductBuildRepository>();
++        _mockProductVersionSettingRepository = new Mock<IProductVersionSettingRepository>();
++        _mockTemplateSettingRepository = new Mock<ITemplateSettingRepository>();
++        _mockReferenceStatusService = new Mock<IReferenceStatusService>();
++        _mockTransaction = new Mock<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction>();
++        _mockTemplateProductBuildRepository
++            .Setup(x => x.BeginTransactionAsync(It.IsAny<CancellationToken>()))
++            .ReturnsAsync(_mockTransaction.Object);
++        _mockTemplateSettingRepository.Setup(x => x.CreateQuery())
++            .Returns(new List<TemplateSetting>().AsQueryable().BuildMock());
++        _mockProductVersionSettingRepository
++            .Setup(x => x.GetSettingIdsForProductVersionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
++            .ReturnsAsync([]);
+ 
+         _service = new TemplateProductBuildService(
+             _mockLogger.Object,
+             _mockTemplateProductBuildRepository.Object,
+-            _mockTemplateRepository.Object);
++            _mockTemplateRepository.Object,
++            _mockProductBuildRepository.Object,
++            _mockProductVersionSettingRepository.Object,
++            _mockTemplateSettingRepository.Object,
++            _mockReferenceStatusService.Object);
++    }
++
++    /// <summary>The Settings the build's version requires, and the template's own Settings.</summary>
++    private void GivenSettings(ProductBuild build, Guid templateId, Guid[] required, params TemplateSetting[] own)
++    {
++        _mockProductVersionSettingRepository
++            .Setup(x => x.GetSettingIdsForProductVersionAsync(build.ProductVersionId, _cancellationToken))
++            .ReturnsAsync(required.ToList());
++        _mockTemplateSettingRepository.Setup(x => x.CreateQuery()).Returns(own.AsQueryable().BuildMock());
++    }
++
++    private static TemplateSetting Own(Guid templateId, Guid settingId) =>
++        new() { Id = Guid.NewGuid(), TemplateId = templateId, SettingId = settingId };
++
++    /// <summary>
++    /// A Build of a version in the given status, loaded with its version and product as
++    /// <c>ProductBuildRepository.GetByIdAsync</c> loads it. A Released or Deprecated version has it as its release
++    /// Build unless <paramref name="isReleaseBuild"/> says otherwise.
++    /// </summary>
++    private ProductBuild GivenBuild(ProductVersionStatus status, Guid? productId = null, bool isReleaseBuild = true)
++    {
++        var product = new Product
++        {
++            Id = productId ?? Guid.NewGuid(),
++            ProductName = "alpha",
++            DisplayName = "Alpha",
++            Namespace = "alpha",
++        };
++        var version = new ProductVersion
++        {
++            Id = Guid.NewGuid(),
++            ProductId = product.Id,
++            Product = product,
++            MajorVersion = 1,
++            MinorVersion = 0,
++            PatchVersion = 0,
++            Status = status,
++        };
++        var build = new ProductBuild { Id = Guid.NewGuid(), ProductVersionId = version.Id, ProductVersion = version, Version = "1.0.0" };
++        if (isReleaseBuild && status is ProductVersionStatus.Released or ProductVersionStatus.Deprecated)
++            version.ReleaseProductBuildId = build.Id;
++        _mockProductBuildRepository.Setup(x => x.GetByIdAsync(build.Id, _cancellationToken)).ReturnsAsync(build);
++        return build;
++    }
++
++    /// <summary>A template row on <paramref name="current"/>, stored as the update reads it.</summary>
++    private TemplateProductBuild GivenRow(ProductBuild current)
++    {
++        var row = new TemplateProductBuild { Id = Guid.NewGuid(), TemplateId = Guid.NewGuid(), ProductBuildId = current.Id };
++        _mockTemplateProductBuildRepository.Setup(x => x.GetByIdWithNoTrackingAsync(row.Id)).ReturnsAsync(row);
++        _mockTemplateProductBuildRepository
++            .Setup(x => x.UpdateAsync(It.IsAny<TemplateProductBuild>(), _cancellationToken))
++            .ReturnsAsync((TemplateProductBuild e, CancellationToken _) => e);
++        return row;
+     }
+ 
++    private static TemplateProductBuild Moved(TemplateProductBuild row, Guid productBuildId) =>
++        new() { Id = row.Id, TemplateId = row.TemplateId, ProductBuildId = productBuildId, UseLatest = row.UseLatest };
++
+     [Fact]
+     public async Task Create_WithValidData_ShouldCreateSuccessfully()
+     {
+         var templateId = Guid.NewGuid();
+-        var productBuildId = Guid.NewGuid();
++        var productBuildId = GivenBuild(ProductVersionStatus.Released).Id;
+         var model = new TemplateProductBuild
+         {
+             Id = Guid.NewGuid(),
+@@ -108,6 +187,298 @@ public class TemplateProductBuildServiceTests
+             .WithMessage("This product build is already assigned to the template.");
+     }
+ 
++    // AB#498940, ADR-004 Decision 6: a template accepts only a Released version, pinned on its release Build.
++    // Deprecated and Removed are refused by the tenants' rule (PBI 498936); In Development by the template-only check.
++    [Theory]
++    [InlineData(ProductVersionStatus.Deprecated, "is Deprecated and can't be staged")]
++    [InlineData(ProductVersionStatus.Removed, "is Removed and can't be staged")]
++    [InlineData(ProductVersionStatus.InDevelopment, "is InDevelopment: a template accepts only Released versions")]
++    public async Task Create_WhenTheVersionIsNotReleased_ShouldThrowUnprocessableEntityAndCreateNothing(
++        ProductVersionStatus status, string reason)
++    {
++        var build = GivenBuild(status);
++        var model = new TemplateProductBuild { TemplateId = Guid.NewGuid(), ProductBuildId = build.Id };
++        _mockTemplateRepository.Setup(x => x.GetByIdAsync(model.TemplateId, _cancellationToken))
++            .ReturnsAsync(new Template { Id = model.TemplateId, Name = "Test Template" });
++
++        var act = () => _service.Create(model, _cancellationToken);
++
++        await act.Should().ThrowAsync<UnprocessableEntityException>().WithMessage($"Alpha 1.0.0 {reason}*");
++        _mockTemplateProductBuildRepository.Verify(
++            x => x.CreateAsync(It.IsAny<TemplateProductBuild>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    [Fact]
++    public async Task Create_WhenTheBuildIsNotTheReleaseBuild_ShouldThrowUnprocessableEntity()
++    {
++        var build = GivenBuild(ProductVersionStatus.Released, isReleaseBuild: false);
++        var model = new TemplateProductBuild { TemplateId = Guid.NewGuid(), ProductBuildId = build.Id };
++        _mockTemplateRepository.Setup(x => x.GetByIdAsync(model.TemplateId, _cancellationToken))
++            .ReturnsAsync(new Template { Id = model.TemplateId, Name = "Test Template" });
++
++        var act = () => _service.Create(model, _cancellationToken);
++
++        await act.Should().ThrowAsync<UnprocessableEntityException>()
++            .WithMessage("Alpha 1.0.0 can only be added to a template with its release build.");
++    }
++
++    [Fact]
++    public async Task Create_WhenTheBuildDoesNotExist_ShouldThrowUnprocessableEntity()
++    {
++        var model = new TemplateProductBuild { TemplateId = Guid.NewGuid(), ProductBuildId = Guid.NewGuid() };
++        _mockTemplateRepository.Setup(x => x.GetByIdAsync(model.TemplateId, _cancellationToken))
++            .ReturnsAsync(new Template { Id = model.TemplateId, Name = "Test Template" });
++
++        var act = () => _service.Create(model, _cancellationToken);
++
++        await act.Should().ThrowAsync<UnprocessableEntityException>().WithMessage("Product build does not exist.");
++    }
++
++    [Fact]
++    public async Task Update_ToTheReleaseBuildOfAnotherReleasedVersion_ShouldUpdateTheRowInPlace()
++    {
++        var productId = Guid.NewGuid();
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released, productId));
++        var target = GivenBuild(ProductVersionStatus.Released, productId);
++
++        var result = await _service.Update(row.Id, Moved(row, target.Id), _cancellationToken);
++
++        result.Id.Should().Be(row.Id);
++        result.ProductBuildId.Should().Be(target.Id);
++        _mockTemplateProductBuildRepository.Verify(
++            x => x.UpdateAsync(It.Is<TemplateProductBuild>(e => e.Id == row.Id && e.ProductBuildId == target.Id), _cancellationToken),
++            Times.Once);
++    }
++
++    // The row is only written once the target passed every check, so a refused change leaves the template on the
++    // version it was on.
++    [Theory]
++    [InlineData(ProductVersionStatus.Deprecated)]
++    [InlineData(ProductVersionStatus.Removed)]
++    [InlineData(ProductVersionStatus.InDevelopment)]
++    public async Task Update_ToAVersionThatIsNotReleased_ShouldThrowUnprocessableEntityAndKeepTheRow(ProductVersionStatus status)
++    {
++        var productId = Guid.NewGuid();
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released, productId));
++        var target = GivenBuild(status, productId);
++
++        var act = () => _service.Update(row.Id, Moved(row, target.Id), _cancellationToken);
++
++        await act.Should().ThrowAsync<UnprocessableEntityException>();
++        _mockTemplateProductBuildRepository.Verify(
++            x => x.UpdateAsync(It.IsAny<TemplateProductBuild>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    // ADR-004 Decision 6: an existing assignment carries over, so a row on a version deprecated later can be saved
++    // unchanged, and no Build is checked.
++    [Fact]
++    public async Task Update_ThatKeepsADeprecatedBuild_ShouldUpdateWithoutCheckingIt()
++    {
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Deprecated));
++        var unchanged = Moved(row, row.ProductBuildId);
++        unchanged.UseLatest = true;
++
++        await _service.Update(row.Id, unchanged, _cancellationToken);
++
++        _mockTemplateProductBuildRepository.Verify(x => x.UpdateAsync(unchanged, _cancellationToken), Times.Once);
++        _mockProductBuildRepository.Verify(
++            x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    [Fact]
++    public async Task Update_ToABuildOfAnotherProduct_ShouldThrowUnprocessableEntityAndKeepTheRow()
++    {
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released));
++        var otherProduct = GivenBuild(ProductVersionStatus.Released);
++
++        var act = () => _service.Update(row.Id, Moved(row, otherProduct.Id), _cancellationToken);
++
++        await act.Should().ThrowAsync<UnprocessableEntityException>()
++            .WithMessage("The new product build must belong to the same product as the current one.");
++        _mockTemplateProductBuildRepository.Verify(
++            x => x.UpdateAsync(It.IsAny<TemplateProductBuild>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    [Fact]
++    public async Task Update_ThatMovesTheRowToAnotherTemplate_ShouldThrowUnprocessableEntity()
++    {
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released));
++        var moved = Moved(row, row.ProductBuildId);
++        moved.TemplateId = Guid.NewGuid();
++
++        var act = () => _service.Update(row.Id, moved, _cancellationToken);
++
++        await act.Should().ThrowAsync<UnprocessableEntityException>()
++            .WithMessage("A template's product build cannot be moved to a different template.");
++        _mockTemplateProductBuildRepository.Verify(
++            x => x.UpdateAsync(It.IsAny<TemplateProductBuild>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    [Fact]
++    public async Task Update_ToABuildTheTemplateAlreadyHas_ShouldThrowEntityAlreadyExists()
++    {
++        var productId = Guid.NewGuid();
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released, productId));
++        var target = GivenBuild(ProductVersionStatus.Released, productId);
++        _mockTemplateProductBuildRepository
++            .Setup(x => x.ExistsAsync(It.IsAny<Expression<Func<TemplateProductBuild, bool>>>(), _cancellationToken))
++            .ReturnsAsync(true);
++
++        var act = () => _service.Update(row.Id, Moved(row, target.Id), _cancellationToken);
++
++        await act.Should().ThrowAsync<EntityAlreadyExistsException>()
++            .WithMessage("This product build is already assigned to the template.");
++    }
++
++    [Fact]
++    public async Task Update_WhenTheRowDoesNotExist_ShouldThrowEntityNotFound()
++    {
++        var entity = new TemplateProductBuild { Id = Guid.NewGuid(), TemplateId = Guid.NewGuid(), ProductBuildId = Guid.NewGuid() };
++        _mockTemplateProductBuildRepository
++            .Setup(x => x.GetByIdWithNoTrackingAsync(entity.Id)).ReturnsAsync((TemplateProductBuild?)null);
++
++        var act = () => _service.Update(entity.Id, entity, _cancellationToken);
++
++        await act.Should().ThrowAsync<EntityNotFoundException>();
++    }
++
++    // AB#498940 (Leo): a Setting the template held as its own and the pinned version requires becomes the version's,
++    // so the own association goes. Only that association: the catalog is untouched, and the template's other Settings,
++    // and other templates' rows, stay.
++    [Fact]
++    public async Task Create_ShouldRemoveOnlyTheOwnSettingsTheVersionRequiresAndCommitOnce()
++    {
++        var build = GivenBuild(ProductVersionStatus.Released);
++        var model = new TemplateProductBuild { TemplateId = Guid.NewGuid(), ProductBuildId = build.Id };
++        _mockTemplateRepository.Setup(x => x.GetByIdAsync(model.TemplateId, _cancellationToken))
++            .ReturnsAsync(new Template { Id = model.TemplateId, Name = "Test Template" });
++        var required = Guid.NewGuid();
++        var kept = Guid.NewGuid();
++        var covered = Own(model.TemplateId, required);
++        var unrelated = Own(model.TemplateId, kept);
++        var otherTemplate = Own(Guid.NewGuid(), required);
++        GivenSettings(build, model.TemplateId, [required, Guid.NewGuid()], covered, unrelated, otherTemplate);
++
++        await _service.Create(model, _cancellationToken);
++
++        _mockTemplateSettingRepository.Verify(x => x.DeleteAsync(covered, _cancellationToken), Times.Once);
++        _mockTemplateSettingRepository.Verify(
++            x => x.DeleteAsync(It.IsAny<TemplateSetting>(), It.IsAny<CancellationToken>()), Times.Once);
++        _mockReferenceStatusService.Verify(
++            x => x.Recompute(ReferenceEntity.Setting, required, _cancellationToken), Times.Once);
++        _mockReferenceStatusService.Verify(
++            x => x.Recompute(It.IsAny<ReferenceEntity>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
++        _mockTransaction.Verify(x => x.CommitAsync(_cancellationToken), Times.Once);
++    }
++
++    [Fact]
++    public async Task Create_WhenTheVersionRequiresNothing_ShouldTouchNoOwnSettings()
++    {
++        var build = GivenBuild(ProductVersionStatus.Released);
++        var model = new TemplateProductBuild { TemplateId = Guid.NewGuid(), ProductBuildId = build.Id };
++        _mockTemplateRepository.Setup(x => x.GetByIdAsync(model.TemplateId, _cancellationToken))
++            .ReturnsAsync(new Template { Id = model.TemplateId, Name = "Test Template" });
++        GivenSettings(build, model.TemplateId, [], Own(model.TemplateId, Guid.NewGuid()));
++
++        await _service.Create(model, _cancellationToken);
++
++        _mockTemplateSettingRepository.Verify(
++            x => x.DeleteAsync(It.IsAny<TemplateSetting>(), It.IsAny<CancellationToken>()), Times.Never);
++        _mockTransaction.Verify(x => x.CommitAsync(_cancellationToken), Times.Once);
++    }
++
++    // A failure while removing an own Setting must not commit the new row: the transaction is disposed uncommitted.
++    [Fact]
++    public async Task Create_WhenRemovingAnOwnSettingFails_ShouldNotCommitAndNotRecompute()
++    {
++        var build = GivenBuild(ProductVersionStatus.Released);
++        var model = new TemplateProductBuild { TemplateId = Guid.NewGuid(), ProductBuildId = build.Id };
++        _mockTemplateRepository.Setup(x => x.GetByIdAsync(model.TemplateId, _cancellationToken))
++            .ReturnsAsync(new Template { Id = model.TemplateId, Name = "Test Template" });
++        var required = Guid.NewGuid();
++        GivenSettings(build, model.TemplateId, [required], Own(model.TemplateId, required));
++        _mockTemplateSettingRepository
++            .Setup(x => x.DeleteAsync(It.IsAny<TemplateSetting>(), _cancellationToken))
++            .ThrowsAsync(new InvalidOperationException("delete failed"));
++
++        var act = () => _service.Create(model, _cancellationToken);
++
++        await act.Should().ThrowAsync<InvalidOperationException>();
++        _mockTransaction.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
++        _mockTransaction.Verify(x => x.DisposeAsync(), Times.Once);
++        _mockReferenceStatusService.Verify(
++            x => x.Recompute(It.IsAny<ReferenceEntity>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    [Fact]
++    public async Task Create_WhenTheTargetIsRefused_ShouldOpenNoTransactionAndRemoveNothing()
++    {
++        var build = GivenBuild(ProductVersionStatus.Deprecated);
++        var model = new TemplateProductBuild { TemplateId = Guid.NewGuid(), ProductBuildId = build.Id };
++        _mockTemplateRepository.Setup(x => x.GetByIdAsync(model.TemplateId, _cancellationToken))
++            .ReturnsAsync(new Template { Id = model.TemplateId, Name = "Test Template" });
++
++        var act = () => _service.Create(model, _cancellationToken);
++
++        await act.Should().ThrowAsync<UnprocessableEntityException>();
++        _mockTemplateProductBuildRepository.Verify(
++            x => x.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Never);
++        _mockTemplateSettingRepository.Verify(
++            x => x.DeleteAsync(It.IsAny<TemplateSetting>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    [Fact]
++    public async Task Update_ToAnotherVersion_ShouldRemoveTheOwnSettingsTheNewVersionRequiresInTheSameTransaction()
++    {
++        var productId = Guid.NewGuid();
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released, productId));
++        var target = GivenBuild(ProductVersionStatus.Released, productId);
++        var required = Guid.NewGuid();
++        var covered = Own(row.TemplateId, required);
++        GivenSettings(target, row.TemplateId, [required], covered, Own(row.TemplateId, Guid.NewGuid()));
++
++        await _service.Update(row.Id, Moved(row, target.Id), _cancellationToken);
++
++        _mockTemplateSettingRepository.Verify(x => x.DeleteAsync(covered, _cancellationToken), Times.Once);
++        _mockTemplateSettingRepository.Verify(
++            x => x.DeleteAsync(It.IsAny<TemplateSetting>(), It.IsAny<CancellationToken>()), Times.Once);
++        _mockReferenceStatusService.Verify(
++            x => x.Recompute(ReferenceEntity.Setting, required, _cancellationToken), Times.Once);
++        _mockTransaction.Verify(x => x.CommitAsync(_cancellationToken), Times.Once);
++    }
++
++    [Fact]
++    public async Task Update_WhenRemovingAnOwnSettingFails_ShouldNotCommit()
++    {
++        var productId = Guid.NewGuid();
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released, productId));
++        var target = GivenBuild(ProductVersionStatus.Released, productId);
++        var required = Guid.NewGuid();
++        GivenSettings(target, row.TemplateId, [required], Own(row.TemplateId, required));
++        _mockTemplateSettingRepository
++            .Setup(x => x.DeleteAsync(It.IsAny<TemplateSetting>(), _cancellationToken))
++            .ThrowsAsync(new InvalidOperationException("delete failed"));
++
++        var act = () => _service.Update(row.Id, Moved(row, target.Id), _cancellationToken);
++
++        await act.Should().ThrowAsync<InvalidOperationException>();
++        _mockTransaction.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
++    }
++
++    // Saving a row without changing its Build assigns nothing new, so the own Settings stay.
++    [Fact]
++    public async Task Update_ThatKeepsTheBuild_ShouldRemoveNoOwnSettings()
++    {
++        var row = GivenRow(GivenBuild(ProductVersionStatus.Released));
++
++        await _service.Update(row.Id, Moved(row, row.ProductBuildId), _cancellationToken);
++
++        _mockProductVersionSettingRepository.Verify(
++            x => x.GetSettingIdsForProductVersionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
++        _mockTemplateSettingRepository.Verify(
++            x => x.DeleteAsync(It.IsAny<TemplateSetting>(), It.IsAny<CancellationToken>()), Times.Never);
++    }
++
+     [Fact]
+     public async Task Delete_WithValidId_ShouldDeleteSuccessfully()
+     {
+diff --git a/e2e/api/tests/TemplateOwnSettings.test.ts b/e2e/api/tests/TemplateOwnSettings.test.ts
+index a95bbf76..de7a938e 100644
+--- a/e2e/api/tests/TemplateOwnSettings.test.ts
++++ b/e2e/api/tests/TemplateOwnSettings.test.ts
+@@ -1,7 +1,9 @@
++import { randomUUID } from 'node:crypto'
+ import { expect } from '@playwright/test'
+ import { test } from '../fixtures/ApiRequestFixture'
+ import {
+   addBuildToTemplate,
++  addSettingToTemplate,
+   configVersion,
+   createSetting,
+   createTemplate,
+@@ -9,14 +11,7 @@ import {
+   secretVersion,
+ } from '../data'
+ import type { TestSetting } from '../data'
+-import type { ApiClient, SettingVersionBody } from '../../shared/client'
+-
+-/** A template's own Setting row, as the Configurations and Secrets tabs read it. */
+-interface OwnRow {
+-  id: string
+-  templateId: string
+-  settingId: string
+-}
++import type { ApiClient, ITemplateSetting, SettingVersionBody } from '../../shared/client'
+ 
+ /** What a test compares to show a Setting's definition was not touched. */
+ interface Definition {
+@@ -29,13 +24,8 @@ interface Definition {
+ }
+ 
+ /** The template's own Setting rows. */
+-async function ownRows(api: ApiClient, templateId: string): Promise<OwnRow[]> {
+-  return await api.entity<OwnRow>('TemplateSettings').values({ $filter: `templateId eq ${templateId}` })
+-}
+-
+-/** Gives a template one of its own Settings, as Template Management does when a user adds one by hand. */
+-async function addOwn(api: ApiClient, templateId: string, settingId: string): Promise<OwnRow> {
+-  return await (await api.entity('TemplateSettings').create({ templateId, settingId })).json()
++async function ownRows(api: ApiClient, templateId: string): Promise<ITemplateSetting[]> {
++  return await api.entity<ITemplateSetting>('TemplateSettings').values({ $filter: `templateId eq ${templateId}` })
+ }
+ 
+ /** Every revision a Setting has, so a test can compare them before and after an edit of a template row. */
+@@ -73,23 +63,8 @@ const KINDS: {
+ // AB#498940 (AC11 and AC12): a template's own Configurations and Secrets can be created, edited and removed. A row is
+ // an association with a catalog Setting; Edit points it at another Setting and leaves every definition as it was.
+ // Inherited rows (from the template's Product Versions) are derived and are never rows of this table.
+-test.describe('Template own settings', { tag: '@settings' }, () => {
++test.describe('Template own settings', { tag: '@templates' }, () => {
+   for (const { name, version, required } of KINDS) {
+-    test(
+-      `a template's own ${name} can be created, listed and removed`,
+-      { tag: '@pbi-498940' },
+-      async ({ api, cleanup }) => {
+-        const setting = await createSetting(api, cleanup, { version: version() })
+-        const { id: templateId } = await createTemplate(api, cleanup)
+-
+-        const created = await addOwn(api, templateId, setting.id)
+-        expect(await ownRows(api, templateId)).toEqual([{ id: created.id, templateId, settingId: setting.id }])
+-
+-        await api.entity('TemplateSettings').delete(created.id)
+-        expect(await ownRows(api, templateId)).toEqual([])
+-      },
+-    )
+-
+     test(
+       `editing a template's own ${name} points it at another Setting, keeps the row and persists`,
+       { tag: '@pbi-498940' },
+@@ -97,7 +72,7 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+         const before = await createSetting(api, cleanup, { version: version() })
+         const after = await createSetting(api, cleanup, { version: version() })
+         const { id: templateId } = await createTemplate(api, cleanup)
+-        const row = await addOwn(api, templateId, before.id)
++        const row = await addSettingToTemplate(api, templateId, before.id)
+ 
+         await api.entity('TemplateSettings').update(row.id, { settingId: after.id })
+ 
+@@ -113,7 +88,7 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+         const before = await createSetting(api, cleanup, { version: version() })
+         const after = await createSetting(api, cleanup, { version: version() })
+         const { id: templateId } = await createTemplate(api, cleanup)
+-        const row = await addOwn(api, templateId, before.id)
++        const row = await addSettingToTemplate(api, templateId, before.id)
+         const definitions = [await definitionOf(api, before.id), await definitionOf(api, after.id)]
+ 
+         await api.entity('TemplateSettings').update(row.id, { settingId: after.id })
+@@ -130,8 +105,8 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+         const first = await createSetting(api, cleanup, { version: version() })
+         const second = await createSetting(api, cleanup, { version: version() })
+         const { id: templateId } = await createTemplate(api, cleanup)
+-        const row = await addOwn(api, templateId, first.id)
+-        await addOwn(api, templateId, second.id)
++        const row = await addSettingToTemplate(api, templateId, first.id)
++        await addSettingToTemplate(api, templateId, second.id)
+ 
+         await api.entity('TemplateSettings').update(row.id, { settingId: second.id }, { expectedStatus: 409 })
+ 
+@@ -146,11 +121,9 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+       async ({ api, cleanup }) => {
+         const setting = await createSetting(api, cleanup, { version: version() })
+         const { id: templateId } = await createTemplate(api, cleanup)
+-        const row = await addOwn(api, templateId, setting.id)
++        const row = await addSettingToTemplate(api, templateId, setting.id)
+ 
+-        await api
+-          .entity('TemplateSettings')
+-          .update(row.id, { settingId: '00000000-0000-0000-0000-00000000dead' }, { expectedStatus: 422 })
++        await api.entity('TemplateSettings').update(row.id, { settingId: randomUUID() }, { expectedStatus: 422 })
+ 
+         expect(await ownRows(api, templateId)).toEqual([{ id: row.id, templateId, settingId: setting.id }])
+       },
+@@ -165,7 +138,7 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+         const { id: templateId } = await createTemplate(api, cleanup)
+         const settings = await streams.openSettings()
+         cleanup.beforeDeletes(async () => settings.close())
+-        const row = await addOwn(api, templateId, before.id)
++        const row = await addSettingToTemplate(api, templateId, before.id)
+         // See the Setting's own `true` arrive first, so a late one can't be mistaken for the answer after the edit.
+         await settings.waitFor((m) => m.settingId === before.id && m.hasReferences)
+ 
+@@ -188,7 +161,7 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+         // A product version requires the Setting, so the template is not the only thing that references it.
+         await registerProduct(api, cleanup, { ...required(shared.key), status: 'Released' })
+         const { id: templateId } = await createTemplate(api, cleanup)
+-        const row = await addOwn(api, templateId, shared.id)
++        const row = await addSettingToTemplate(api, templateId, shared.id)
+ 
+         await api.entity('TemplateSettings').update(row.id, { settingId: other.id })
+ 
+@@ -198,20 +171,81 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+     )
+   }
+ 
+-  // A template can already hold a Setting that a Product Version it is on also requires. Pinning the version must not
+-  // remove or convert the template's own association: both stay, until a user removes the own one.
+-  test(
+-    "pinning a version that requires a Setting the template already holds keeps the template's own association",
+-    { tag: '@pbi-498940' },
+-    async ({ api, cleanup }) => {
+-      const coinciding: TestSetting = await createSetting(api, cleanup)
+-      const { id: templateId } = await createTemplate(api, cleanup)
+-      const own = await addOwn(api, templateId, coinciding.id)
+-      const { build } = await registerProduct(api, cleanup, { configKeys: [coinciding.key], status: 'Released' })
+-
+-      await addBuildToTemplate(api, templateId, build.productBuildId)
+-
+-      expect(await ownRows(api, templateId)).toEqual([{ id: own.id, templateId, settingId: coinciding.id }])
+-    },
+-  )
++  // A template can hold a Setting of its own that a Product Version it is pinned on also requires. Pinning the version
++  // takes the Setting over: only the template's own association goes, in the same transaction as the pin.
++  for (const { name, version, required } of KINDS) {
++    test(
++      `pinning a version that requires a ${name} the template holds removes the own association and keeps the rest`,
++      { tag: '@pbi-498940' },
++      async ({ api, cleanup }) => {
++        const coinciding: TestSetting = await createSetting(api, cleanup, { version: version() })
++        const unrelated = await createSetting(api, cleanup, { version: version() })
++        const { id: templateId } = await createTemplate(api, cleanup)
++        const { id: otherTemplateId } = await createTemplate(api, cleanup)
++        await addSettingToTemplate(api, templateId, coinciding.id)
++        const keptRow = await addSettingToTemplate(api, templateId, unrelated.id)
++        const otherTemplateRow = await addSettingToTemplate(api, otherTemplateId, coinciding.id)
++        const definitions = await definitionOf(api, coinciding.id)
++        const { build } = await registerProduct(api, cleanup, { ...required(coinciding.key), status: 'Released' })
++
++        await addBuildToTemplate(api, templateId, build.productBuildId)
++
++        expect(await ownRows(api, templateId)).toEqual([keptRow])
++        expect(await ownRows(api, otherTemplateId)).toEqual([otherTemplateRow])
++        // The catalog is untouched: the Setting and its revisions are as they were, and a version still references it.
++        expect(await definitionOf(api, coinciding.id)).toEqual(definitions)
++        expect(await hasReferences(api, coinciding.id)).toBe(true)
++      },
++    )
++
++    test(
++      `changing to a version that requires a ${name} the template holds removes the own association`,
++      { tag: '@pbi-498940' },
++      async ({ api, cleanup }) => {
++        const coinciding = await createSetting(api, cleanup, { version: version() })
++        const { id: templateId } = await createTemplate(api, cleanup)
++        const { product, build: first } = await registerProduct(api, cleanup, {
++          version: '1.0.0-e2e.1',
++          status: 'Released',
++        })
++        const second = await product.register('1.1.0-e2e.1', { ...required(coinciding.key), status: 'Released' })
++        const pinned = await addBuildToTemplate(api, templateId, first.productBuildId)
++        await addSettingToTemplate(api, templateId, coinciding.id)
++
++        await api.entity('TemplateProductBuilds').update(pinned.id, { productBuildId: second.productBuildId })
++
++        expect(await ownRows(api, templateId)).toEqual([])
++      },
++    )
++
++    test(
++      `a refused change keeps the own ${name} that the refused version requires, and the pinned version`,
++      { tag: '@pbi-498940' },
++      async ({ api, cleanup }) => {
++        const coinciding = await createSetting(api, cleanup, { version: version() })
++        const { id: templateId } = await createTemplate(api, cleanup)
++        const { product, build: first } = await registerProduct(api, cleanup, {
++          version: '1.0.0-e2e.1',
++          status: 'Released',
++        })
++        const refused = await product.register('1.1.0-e2e.1', { ...required(coinciding.key), status: 'Deprecated' })
++        const pinned = await addBuildToTemplate(api, templateId, first.productBuildId)
++        const own = await addSettingToTemplate(api, templateId, coinciding.id)
++
++        await api
++          .entity('TemplateProductBuilds')
++          .update(pinned.id, { productBuildId: refused.productBuildId }, { expectedStatus: 422 })
++
++        expect(await ownRows(api, templateId)).toEqual([own])
++        expect(
++          (
++            await api
++              .entity('TemplateProductBuilds')
++              .get(pinned.id)
++              .then((r) => r.json())
++          ).productBuildId,
++        ).toBe(first.productBuildId)
++      },
++    )
++  }
+ })
+node ➜ /workspaces/dev-portal/e2e (pbi/498940_support-product-versions-in-template-management) $ 
