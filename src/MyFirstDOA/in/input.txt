@@ -15,3 +15,31 @@ After reviewing Peter's feedback, I agree that this business logic should reside
 Should we move this logic to the backend as part of this PBI or address it in a follow-up PBI, as Peter suggested?
 
 Thanks!
+
+
+
+Hi Leo, following the review of PR #393, I'd like to clarify two functional requirements before completing this PBI.
+
+**1. Editing Template-specific Settings (AC11 and AC12)**
+
+The current implementation allows users to edit a Template-specific Setting by replacing its association with another existing Setting from the catalog, without modifying the global Setting definition.
+
+For example, a Template could replace its associated Configuration "Region" with "Country" without affecting other Templates or products.
+
+Is this the intended Edit behavior?
+
+**2. Overlapping Template-specific and inherited Settings**
+
+Consider a Template that already has a Configuration called "Region". If a Product Version is subsequently added and also requires "Region", the current implementation displays both entries, distinguishes their sources, and shows a notice indicating that the Template-specific Setting is also required by a Product Version.
+
+Should we:
+
+- Keep both entries with the notice?
+- Prevent overlapping associations?
+- Remove the Template-specific association when the Setting becomes inherited?
+
+My preference would be to avoid automatically removing existing Template-specific associations, since removing the Product Version later could result in the loss of a Setting that the user originally added independently.
+
+Could you confirm the expected behavior so we can align the implementation and acceptance criteria accordingly?
+
+Thanks!
