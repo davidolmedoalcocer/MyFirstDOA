@@ -1,21 +1,68 @@
-La revisión manual del diff confirma las correcciones principales del bloque 12.
+• Los cuatro puntos están resueltos. Pasan los 1391 tests unitarios (89 archivos) con salida limpia, y vue-tsc no da errores en los
+  archivos tocados. No toqué backend, Tenant ni E2E de UI, y no hay Playwright, commit ni push.
+  
+  1. Lecturas fuera de orden en templateProduct.ts
+  
+  - Guarda de lecturas. Añadí el contador latest con el mismo patrón que serviceRows en templateSetting.ts. Solo la última lectura escribe
+  filas, loading y error. Con A → B → A, la primera lectura de A y la de B llegan tarde y se ignoran. Antes pasaban la comprobación por
+  plantilla, porque A volvía a ser la mostrada. El caso está probado.
+  - saveAll y shownTemplateId. saveAll ya no lo modifica. Lo vi como un defecto de mi versión anterior: una escritura para otra plantilla
+  habría cambiado la plantilla mostrada sin vaciar sus filas. Ahora solo refresca si la plantilla sigue siendo la mostrada, y solo toca
+  loading y error en ese caso. Hay una prueba que lo comprueba.
+  
+  2. saving hasta terminar el refresco
+  
+  - templateSetting.ts. save() mantiene saving hasta que terminan las lecturas posteriores. Así el drawer no cierra ni acepta un segundo
+  confirm con filas viejas.
+  - TemplateProductTabPanel.vue. El refresco de Settings pasó al finally, antes de saving = false, con un try/finally interno por si falla.
+  Ese fallo no ocurre hoy, porque los stores capturan sus errores.
+  
+  3. Fallos parciales en ProductDrawer
+  
+  - Mecanismo existente. El drawer lee sus productos con fetchProducts al montarse. Tras un fallo parcial conserva su lista y sus
+  selecciones antiguas, así que un reintento reenviaría lo ya guardado. Para Change Version además usaría currentProductBuildId obsoletos y
+  fallaría.
+  - Qué hace ahora el panel.
+    - Compara la lista de productos antes y después del fallo. Si cambió, algo se guardó.
+    - En ese caso vuelve a ejecutar openPanel(action) y monta de nuevo el drawer (:key), que ofrece solo lo que queda.
+    - Si no cambió nada, el drawer sigue como estaba, con la misma selección. Eso mantiene el comportamiento ya probado.
+  
+  - Sin flujo nuevo. No añadí diálogos ni pasos de UX.
+  - Qué pierde el usuario. Tras un fallo parcial se pierden sus selecciones dentro del drawer y debe volver a elegir lo pendiente. Es el
+  coste de no reenviar lo guardado.
+  
+  4. Refrescar ambas pestañas al guardar un Setting propio
+  
+  Lo conservo y lo dejé justificado en el comentario de save. El servidor coloca cada Setting por la placement de su revisión actual, que
+  puede haber cambiado desde que se abrió el picker de la pestaña. En ese caso la fila guardada pertenece a la otra pestaña. Si solo se
+  leyera la pestaña de origen, la fila desaparecería y la otra quedaría desactualizada. No es una cuestión de número de peticiones.
+  
+  Pruebas
+  
+  - Store de productos: A → B → A y escritura sobre otra plantilla sin cambiar la mostrada. Los tests existentes ahora muestran la
+  plantilla antes de escribir.
+  - Store de Settings: saving dura hasta el refresco y se limpia si el cambio se rechaza.
+  - Panel:
+    - busy sigue activo hasta que se releen Configurations y Secrets, y se ignora un confirm mientras tanto.
+    - busy se limpia aunque falle el refresco.
+    - Para Add, Change y Remove, un fallo con algo guardado vuelve a montar el drawer.
+    - Un fallo sin nada guardado no lo monta de nuevo.
+  
+  Revisión del diff
+  
+  - Cambios. Tres archivos de producción (templateProduct.ts, templateSetting.ts, TemplateProductTabPanel.vue) y sus specs.
+  - Duplicación. La guarda por plantilla existe en dos stores, con la misma idea pero formas distintas. No la extraje.
+  - Detalle de un test. Uno de los tests nuevos, el del fallo del refresco, llamaba al manejador a través del evento del drawer y Vue lo
+  reportaba como error sin manejar. Ahora lo invoca directamente.
+  
+  Pendiente para el bloque 13
+  
+  La lista de E2E de UI no cambia respecto a la que te di. Este bloque añade un comportamiento que deberías cubrir allí si quieres: un
+  fallo parcial en Add deja el drawer con las opciones restantes.
+ 
+▸ Credits: turn 10.17 • session 961.20 | Time: 3m 52s
 
-Resuelve exclusivamente los siguientes puntos antes de pasar al bloque 13:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 23%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-1. templateProduct.ts: protege las lecturas fuera de orden del mismo Template, incluyendo el escenario A → B → A. Sigue el mecanismo de latest que ya existe en templateSetting.ts. Comprueba también que saveAll no cambie indebidamente shownTemplateId.
-
-2. Mantén saving activo hasta finalizar el refresco posterior a una escritura, tanto en templateSetting.ts como en TemplateProductTabPanel.vue.
-
-3. Revisa el comportamiento existente de ProductDrawer ante fallos parciales. Reutiliza los mecanismos disponibles para evitar que un reintento incluya operaciones que ya fueron guardadas. No diseñes un flujo de UX nuevo sin autorización.
-
-4. Verifica si guardar un Setting propio necesita refrescar ambas pestañas. Si es necesario para garantizar consistencia, conserva el comportamiento y justifícalo. No optimices únicamente para reducir el número de peticiones.
-
-Adapta las pruebas existentes directamente afectadas, evitando duplicación.
-
-No realices investigaciones arquitectónicas adicionales ni refactorizaciones generales.
-
-No modifiques backend, Tenant Management ni UI E2E. No ejecutes Playwright, commits ni push.
-
-Ejecuta las pruebas unitarias afectadas y revisa el diff real.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
