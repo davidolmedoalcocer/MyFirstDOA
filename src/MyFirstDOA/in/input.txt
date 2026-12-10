@@ -1,68 +1,73 @@
-• Los cuatro puntos están resueltos. Pasan los 1391 tests unitarios (89 archivos) con salida limpia, y vue-tsc no da errores en los
-  archivos tocados. No toqué backend, Tenant ni E2E de UI, y no hay Playwright, commit ni push.
-  
-  1. Lecturas fuera de orden en templateProduct.ts
-  
-  - Guarda de lecturas. Añadí el contador latest con el mismo patrón que serviceRows en templateSetting.ts. Solo la última lectura escribe
-  filas, loading y error. Con A → B → A, la primera lectura de A y la de B llegan tarde y se ignoran. Antes pasaban la comprobación por
-  plantilla, porque A volvía a ser la mostrada. El caso está probado.
-  - saveAll y shownTemplateId. saveAll ya no lo modifica. Lo vi como un defecto de mi versión anterior: una escritura para otra plantilla
-  habría cambiado la plantilla mostrada sin vaciar sus filas. Ahora solo refresca si la plantilla sigue siendo la mostrada, y solo toca
-  loading y error en ese caso. Hay una prueba que lo comprueba.
-  
-  2. saving hasta terminar el refresco
-  
-  - templateSetting.ts. save() mantiene saving hasta que terminan las lecturas posteriores. Así el drawer no cierra ni acepta un segundo
-  confirm con filas viejas.
-  - TemplateProductTabPanel.vue. El refresco de Settings pasó al finally, antes de saving = false, con un try/finally interno por si falla.
-  Ese fallo no ocurre hoy, porque los stores capturan sus errores.
-  
-  3. Fallos parciales en ProductDrawer
-  
-  - Mecanismo existente. El drawer lee sus productos con fetchProducts al montarse. Tras un fallo parcial conserva su lista y sus
-  selecciones antiguas, así que un reintento reenviaría lo ya guardado. Para Change Version además usaría currentProductBuildId obsoletos y
-  fallaría.
-  - Qué hace ahora el panel.
-    - Compara la lista de productos antes y después del fallo. Si cambió, algo se guardó.
-    - En ese caso vuelve a ejecutar openPanel(action) y monta de nuevo el drawer (:key), que ofrece solo lo que queda.
-    - Si no cambió nada, el drawer sigue como estaba, con la misma selección. Eso mantiene el comportamiento ya probado.
-  
-  - Sin flujo nuevo. No añadí diálogos ni pasos de UX.
-  - Qué pierde el usuario. Tras un fallo parcial se pierden sus selecciones dentro del drawer y debe volver a elegir lo pendiente. Es el
-  coste de no reenviar lo guardado.
-  
-  4. Refrescar ambas pestañas al guardar un Setting propio
-  
-  Lo conservo y lo dejé justificado en el comentario de save. El servidor coloca cada Setting por la placement de su revisión actual, que
-  puede haber cambiado desde que se abrió el picker de la pestaña. En ese caso la fila guardada pertenece a la otra pestaña. Si solo se
-  leyera la pestaña de origen, la fila desaparecería y la otra quedaría desactualizada. No es una cuestión de número de peticiones.
-  
-  Pruebas
-  
-  - Store de productos: A → B → A y escritura sobre otra plantilla sin cambiar la mostrada. Los tests existentes ahora muestran la
-  plantilla antes de escribir.
-  - Store de Settings: saving dura hasta el refresco y se limpia si el cambio se rechaza.
-  - Panel:
-    - busy sigue activo hasta que se releen Configurations y Secrets, y se ignora un confirm mientras tanto.
-    - busy se limpia aunque falle el refresco.
-    - Para Add, Change y Remove, un fallo con algo guardado vuelve a montar el drawer.
-    - Un fallo sin nada guardado no lo monta de nuevo.
-  
-  Revisión del diff
-  
-  - Cambios. Tres archivos de producción (templateProduct.ts, templateSetting.ts, TemplateProductTabPanel.vue) y sus specs.
-  - Duplicación. La guarda por plantilla existe en dos stores, con la misma idea pero formas distintas. No la extraje.
-  - Detalle de un test. Uno de los tests nuevos, el del fallo del refresco, llamaba al manejador a través del evento del drawer y Vue lo
-  reportaba como error sin manejar. Ahora lo invoca directamente.
-  
-  Pendiente para el bloque 13
-  
-  La lista de E2E de UI no cambia respecto a la que te di. Este bloque añade un comportamiento que deberías cubrir allí si quieres: un
-  fallo parcial en Add deja el drawer con las opciones restantes.
- 
-▸ Credits: turn 10.17 • session 961.20 | Time: 3m 52s
+Continuamos en la fase 5, bloque 13, del PBI AB#498940, PR #393.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 23%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+Los bloques de implementación del backend y frontend están terminados. Tenemos 37 pruebas API E2E exitosas y 1391 pruebas unitarias de frontend exitosas.
 
-›  ask a question or describe a task ↵
+OBJETIVO
+
+Actualizar las pruebas UI E2E al comportamiento actual y eliminar los elementos obsoletos que quedaron después de trasladar la lógica de herencia al servidor.
+
+RETROALIMENTACIÓN OBLIGATORIA
+
+Respeta todos los comentarios anteriores de Eli, Peter y Leo, especialmente:
+
+- Reutilizar helpers, fixtures y Page Objects existentes.
+- Evitar duplicación de pruebas.
+- No probar nuevamente en UI toda la lógica de negocio que ya está cubierta en backend.
+- Mantener consistencia con Tenant Management.
+- Preferir implementaciones sencillas.
+
+TAREAS
+
+1. Elimina expectRowNotice, ALSO_INHERITED_NOTICE y cualquier referencia obsoleta al aviso de coincidencias.
+
+2. Adapta los tres casos E2E de TemplateOwnSettings.test.ts y TemplateInheritedSettings.test.ts que actualmente preparan coincidencias mediante API y recibirían 409.
+
+3. Utiliza esos casos existentes, cuando corresponda, para verificar el comportamiento confirmado por Leo:
+
+- Un Setting propio que posteriormente pasa a ser requerido por una Product Version permanece únicamente como heredado.
+- Aparece una sola fila.
+- Conserva el origen Product Version.
+- No permite Edit ni Remove.
+- Al retirar la última versión que lo requiere, la asociación propia eliminada no reaparece.
+
+4. Adapta las pruebas existentes de Change Version al nuevo PATCH. Verifica si ya existe cobertura UI para una versión que se vuelve Deprecated mientras el drawer está abierto. Si no existe, añade un único caso que compruebe el mensaje del servidor y la conservación de la versión anterior.
+
+5. Comprueba que los flujos Add, Change y Remove actualicen correctamente Configurations y Secrets.
+
+6. El comportamiento de recuperación del drawer tras fallos parciales ya tiene cobertura unitaria. No agregues una prueba E2E adicional salvo que identifiques un riesgo de integración concreto que no esté cubierto.
+
+7. Conserva los tags @templates y @pbi-498940, los helpers reutilizados y las convenciones establecidas anteriormente.
+
+8. Busca referencias al código de herencia eliminado del frontend, incluyendo getProductVersionSettingsOfVersions y ProductVersionSettingsOfVersionsQueryTests. Elimina únicamente pruebas o código cuya razón de existir y ausencia de consumidores estén comprobadas. No elimines cobertura de contratos públicos que otros consumidores puedan utilizar.
+
+CALIDAD OBLIGATORIA
+
+Revisa el diff real antes de entregar.
+
+Comprueba que no existan:
+
+- Pruebas duplicadas.
+- Helpers locales que dupliquen helpers compartidos.
+- Selectores frágiles.
+- Esperas artificiales.
+- Aserciones que permitan falsos positivos.
+- Comentarios obsoletos.
+- Código sin consumidores.
+- Cambios fuera del alcance del PBI.
+
+RESTRICCIONES
+
+- No refactorizar nuevamente el frontend ni el backend.
+- No modificar Tenant Management.
+- No introducir decisiones nuevas sobre coincidencias históricas.
+- No trabajar en el desbordamiento visual.
+- No trabajar en AB#518931.
+- No ejecutar Playwright, commits ni push.
+
+Ejecuta pnpm check en e2e.
+
+ENTREGABLE
+
+Indica las pruebas modificadas, eliminadas y añadidas, justificando qué aporta cada cambio. Presenta los helpers reutilizados, los resultados de validación, el número esperado de pruebas UI E2E y los riesgos pendientes.
+
+Responde en español. Código y comentarios en inglés.
