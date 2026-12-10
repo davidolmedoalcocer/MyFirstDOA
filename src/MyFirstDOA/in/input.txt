@@ -1,130 +1,21 @@
-• Investigación del desbordamiento horizontal en Template Management
-  
-  Solo lectura: no modifiqué archivos, no ejecuté pruebas ni usé checkout o stash. No hay navegador en este entorno, así que todo lo del
-  DOM en ejecución es hipótesis hasta que David lo compruebe en Chrome.
-  
-  Resumen
-  
-  La columna Source que añadió este PBI es la causa más probable de que la tabla pase de caber a no caber. Lo que convierte esa falta de
-  espacio en un desbordamiento de toda la página es el contenedor de UIKit, que no deja que el contenido se encoja. Esa parte es hipótesis
-  hasta la prueba de DevTools del punto 2 de las instrucciones.
-  
-  Hechos comprobados
-  
-  Nuestro cambio frente a origin/develop
-  - El layout no cambió. TemplateDashboard.vue, TemplateInformation.vue, los CSS de adminUi/tenantUi y styles/ tienen diff vacío respecto a
-  origin/develop.
-  - Sí cambió el número de columnas:
-  
-  ┌────────────────┬─────────────────────┬──────────────┐
-  │ Pestaña        │ origin/develop      │ HEAD         │
-  ├────────────────┼─────────────────────┼──────────────┤
-  │ Configurations │ 2 (Key, Resolution) │ 3 (+ Source) │
-  ├────────────────┼─────────────────────┼──────────────┤
-  │ Secrets        │ 3                   │ 4 (+ Source) │
-  └────────────────┴─────────────────────┴──────────────┘
-  
-  - La celda Source (components/templateSettingSourceCell.ts) lleva el chip y, en las filas heredadas, un texto con producto y versión, por
-  ejemplo review-released-3qzx1t 1.0.0.
-  
-  Cómo es infios-table (uikit/dist/chunks/chunk.V2EOBIUC.js)
-  - Celdas td y th: white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: var(--table-min-width) (80 px;
-  --table-min-width-lg 240 px en pantallas grandes) y max-width: var(--table-max-width) (400 px).
-  - table { width: 100%; table-layout: auto }.
-  - El .table-scroll-wrapper tiene overflow-x: auto, es decir, la tabla puede desplazarse por dentro, pero solo si su contenedor tiene un
-  ancho acotado.
-  - white-space es una propiedad heredada, así que nuestros div y span del renderer también quedan en nowrap.
-  - Con nowrap, overflow-wrap: anywhere (el WRAP_ANYWHERE del bug AB#518333) no tiene efecto: no se puede partir el texto de ese span. Solo
-  parte flex-wrap entre el chip y el span.
-  
-  El contenedor (infios-container, chunk.VLA5HX6U.js)
-  - Con type="tile": display: flex; flex-direction: row !important.
-  - .container__content: display: flex; flex-direction: column; flex: 1; width: 100%, sin min-width: 0.
-  - TemplateDashboard.vue:2 usa infios-container type="tile" sidebar, y el detalle de la plantilla (TemplateInformation) va dentro. Tenant
-  Management usa la misma estructura (TenantDashboard.vue:2).
-  
-  Soluciones existentes (AB#518333, commits 475ce927 y 17527fd5)
-  - En ProductManagementDashboard.vue: la clase compartida .wrap-anywhere (min-width: 0; overflow-wrap: anywhere, en styles/text.css) y
-  rejillas minmax(0, 1fr). Son soluciones para texto en paneles flex y grid, no para tablas.
-  - Para anchos de columna hay un precedente: SettingRevisionView.vue:17-26 usa min-width/max-width en porcentaje (10%, 25%) en
-  infios-table-column.
-  
-  Documentación sobre resoluciones, zoom o responsive: no encontré ningún requisito. La búsqueda en docs/ y los README no devuelve nada
-  sobre zoom, viewport ni scroll horizontal.
-  
-  Hipótesis a validar
-  
-  1. El mecanismo. Un .container__content sin min-width: 0 toma como mínimo el ancho mínimo de lo que contiene. La tabla con nowrap tiene
-  un mínimo grande, así que el contenedor crece por encima del viewport en vez de dejar que la tabla se desplace por dentro. Lo respalda
-  que se desborden a la vez la tabla, el footer, el botón Add Configuration y el botón Delete, que no forman parte de la tabla: todos
-  comparten el mismo padre ensanchado. Si solo desbordara la tabla, su overflow-x: auto mostraría una barra propia.
-  2. Por qué Source la activa. En una fila heredada, la celda tiene el chip más un texto largo que no se puede partir. Eso aumenta el ancho
-  mínimo de la columna. Las observaciones concuerdan con esto, pero tienen una variable de confusión: al filtrar feature.flags.newUI
-  también cambian la clave y la resolución, que son más cortas.
-  3. Zoom al 150%. Reduce el ancho CSS del viewport (por ejemplo 1920 px pasa a 1280 px), así que el mínimo de la tabla deja de caber.
-  4. Preexistente o nuestro. Con 2 columnas la tabla ya podía desbordarse con claves y resoluciones muy largas; no lo he podido comprobar.
-  
-  Atribución (provisional)
-  
-  - Nuestro PBI: añadir la columna y su contenido es lo que sube el ancho mínimo.
-  - UIKit: el contenedor sin min-width: 0 y el nowrap de las celdas.
-  - Código preexistente: el dashboard no cambió.
-  
-  Propuesta mínima, por prioridad
-  
-  1. Dejar que el texto de Source se parta. En el contenedor del renderer (templateSettingSourceCell.ts) añadir white-space: normal, de
-  modo que el overflow-wrap: anywhere que ya tiene WRAP_ANYWHERE sí tenga efecto. Reduce el ancho mínimo de Source al del chip. Es un
-  cambio de una línea, en nuestro código, y reutiliza la convención de AB#518333. No sirve si el cuello son Key y Resolution (que no
-  cambié).
-  2. Limitar anchos con las propiedades de columna que ya usa SettingRevisionView (min-width/max-width en porcentaje). Descartada la vez
-  anterior en píxeles (max-width="320px"), porque dejó espacio vacío a la derecha. Si se usa, mejor en porcentaje y probarlo antes.
-  3. Corregir el contenedor. No es posible desde fuera: .container__content está en el shadow DOM de UIKit, y poner min-width: 0 en nuestro
-  hijo no cambia el mínimo que aporta al contenedor. Solo se arreglaría en UIKit.
-  
-  No recomiendo aplicar nada hasta que David confirme la causa.
-  
-  Instrucciones para David (Chrome DevTools, zoom 150%, desbordamiento visible)
-  
-  1. Medir y localizar la cadena. Selecciona la tabla Configurations visible en la pestaña Elements (infios-table; el $0 es el último
-  elemento seleccionado) y ejecuta en la consola:
-  
-    console.log('page', document.documentElement.scrollWidth, document.documentElement.clientWidth, window.innerWidth)
-    let el = $0; const rows = []
-    while (el) {
-      const cs = getComputedStyle(el)
-      rows.push({
-        node: el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ').join('.') : ''),
-        width: Math.round(el.getBoundingClientRect().width),
-        clientWidth: el.clientWidth, scrollWidth: el.scrollWidth,
-        display: cs.display, minWidth: cs.minWidth, overflowX: cs.overflowX
-      })
-      el = el.parentElement || el.getRootNode().host
-    }
-    console.table(rows)
-  
-    Hay que identificar el primer elemento de la lista, subiendo desde la tabla, cuyo width supera window.innerWidth. Si es
-  .container__content (o su infios-container), con display: flex y minWidth: auto, la hipótesis 1 es correcta.
-  
-  2. Probar la causa. En Elements, expande infios-container → #shadow-root → .container__content y añade min-width: 0 en el panel Styles.
-  Si la barra horizontal de la página desaparece y la tabla muestra su propio scroll, la causa queda confirmada.
-  
-  3. Probar la contribución de Source. Sin tocar nada más, selecciona el div flex de la celda Source (dentro del shadow DOM de
-  infios-table) y comprueba getComputedStyle($0).whiteSpace (esperado nowrap). Después ponle white-space: normal y mira si el
-  desbordamiento desaparece.
-  
-  4. Medir columnas. Con $0 en el <table> del shadow DOM de infios-table:
-  
-    console.log($0.offsetWidth, [...$0.querySelectorAll('th')].map(t => [t.textContent.trim(), t.offsetWidth]))
-  
-  5. Aislar nuestro aporte. Borra el th y los td de Source con la tecla Supr en Elements, y comprueba si el desbordamiento desaparece. Haz
-  lo mismo con una plantilla en el build de origin/develop, con una clave y una resolución largas, para saber si el problema ya existía con
-  2 columnas.
-  
-  Con los resultados de los pasos 1 a 3 se decide entre la propuesta 1 y las demás.
- 
-▸ Credits: turn 16.03 • session 556.45 | Time: 2m 4s
+console.log('Viewport:', window.innerWidth);
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 55%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+let el = $0;
+const rows = [];
 
-›  ask a question or describe a task ↵
+while (el) {
+  const cs = getComputedStyle(el);
+  rows.push({
+    element: el.tagName.toLowerCase(),
+    class: el.className,
+    width: Math.round(el.getBoundingClientRect().width),
+    clientWidth: el.clientWidth,
+    scrollWidth: el.scrollWidth,
+    display: cs.display,
+    minWidth: cs.minWidth,
+    overflowX: cs.overflowX
+  });
+  el = el.parentElement || el.getRootNode().host;
+}
+
+console.table(rows);
