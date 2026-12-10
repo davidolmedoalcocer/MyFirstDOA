@@ -1,1 +1,508 @@
-git -C /workspaces/dev-portal --no-pager diff HEAD -- sharedUIComponents/src/stores/templateProduct.ts sharedUIComponents/src/stores/templateSetting.ts sharedUIComponents/src/components/TemplateProductTabPanel.vue
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git -C /workspaces/dev-portal --no-pager diff HEAD -- sharedUIComponents/src/stores/templateProduct.ts sharedUIComponents/src/stores/templateSetting.ts sharedUIComponents/src/components/TemplateProductTabPanel.vue
+diff --git a/sharedUIComponents/src/components/TemplateProductTabPanel.vue b/sharedUIComponents/src/components/TemplateProductTabPanel.vue
+index 0e197a18..cb202da7 100644
+--- a/sharedUIComponents/src/components/TemplateProductTabPanel.vue
++++ b/sharedUIComponents/src/components/TemplateProductTabPanel.vue
+@@ -56,10 +56,11 @@ import { storeToRefs } from 'pinia'
+ import { CardList } from '@infios/uikit'
+ import ProductDrawer, { type TenantProduct } from './ProductDrawer.vue'
+ import { useSearch, useToast } from '../composables'
+-import { useTemplateProductStore } from '../stores'
++import { useTemplateProductStore, useTemplateSettingStore } from '../stores'
+ import { type TemplateProduct, type DeploymentRequestProductBuild, DeploymentRequestAction } from '../models'
+ import { addableProductsFromEligible, releasedVersionsToEligible, sortEligibleVersionsNewestFirst } from '../helpers'
+ import { getReleasedProductVersions } from '../services'
++import { utils } from '../util/utils'
+ 
+ const props = defineProps<{
+   templateId: string
+@@ -69,6 +70,7 @@ const cardListProductsRef = ref<CardList>()
+ const isDisabledOptions = ref<boolean>(true)
+ 
+ const templateProductStore = useTemplateProductStore()
++const templateSettingStore = useTemplateSettingStore()
+ const { templateProducts } = storeToRefs(templateProductStore)
+ const toast = useToast()
+ 
+@@ -154,11 +156,16 @@ const drawerConfirm = async (_products: DeploymentRequestProductBuild[], action:
+     showDrawer.value = false
+     cardListProductsRef.value?.clearSelection()
+     isDisabledOptions.value = true
+-  } catch {
+-    toast.error('Update failed')
++  } catch (err: unknown) {
++    // The service's reason when it gave one, such as a 422 for a version deprecated since the drawer opened.
++    toast.error(utils.odataErrorMessage(err, 'Update failed'))
+   } finally {
+     saving.value = false
+   }
++  // AB#498940: the template's Configurations and Secrets follow its products on the server, and those tabs fetch only
++  // on mount, so read them again, as the tenant Products tab does. Unlike a tenant's single staging request, each
++  // product here is its own request, so some may have been saved even when another failed: read them either way.
++  await templateSettingStore.refreshTemplateSettings(props.templateId)
+ }
+ 
+ const { query, results } = useSearch(templateProducts, {
+diff --git a/sharedUIComponents/src/stores/templateProduct.ts b/sharedUIComponents/src/stores/templateProduct.ts
+index eb93e15c..a2c39358 100644
+--- a/sharedUIComponents/src/stores/templateProduct.ts
++++ b/sharedUIComponents/src/stores/templateProduct.ts
+@@ -3,6 +3,7 @@ import {
+   createTemplateProductBuild,
+   deleteTemplateProductBuild,
+   getTemplateProducts,
++  updateTemplateProductBuild,
+ } from '../services'
+ import { defineStore } from 'pinia'
+ import { ref } from 'vue'
+@@ -11,105 +12,81 @@ export const useTemplateProductStore = defineStore('templateProduct', () => {
+   const templateProducts = ref<TemplateProduct[]>([])
+   const loading = ref(false)
+   const error = ref<string>()
++  /** The template `templateProducts` is for. The dashboard keeps one store across templates, so only reads and
++   *  refreshes of this template may write the rows, set `loading` or `error`. */
++  let shownTemplateId: string | undefined
+ 
+-  async function fetchTemplateProducts(templateId: string) {
++  async function load(templateId: string) {
+     loading.value = true
+     error.value = undefined
+ 
+     try {
+       const products = await getTemplateProducts(templateId)
++      if (templateId !== shownTemplateId) return
+       templateProducts.value = products.sort((a, b) =>
+         a.productName.localeCompare(b.productName),
+       )
+     } catch (err: any) {
++      if (templateId !== shownTemplateId) return
+       error.value = err.message
+       templateProducts.value = []
+     } finally {
+-      loading.value = false
++      if (templateId === shownTemplateId) loading.value = false
+     }
+   }
+ 
+-  async function addProducts(templateId: string, products: DeploymentRequestProductBuild[]) {
+-    loading.value = true
+-    error.value = undefined
+-    try {
+-      await Promise.all(
+-        products.map(p =>
+-          createTemplateProductBuild({
+-            templateId,
+-            productBuildId: p.targetProductBuildId!,
+-            useLatest: false,
+-          }),
+-        ),
+-      )
+-      await fetchTemplateProducts(templateId)
+-    } catch (err: any) {
+-      console.error('Failed to add products', err)
+-      error.value = err.message
+-      throw err
+-    } finally {
+-      loading.value = false
++  async function fetchTemplateProducts(templateId: string) {
++    if (templateId !== shownTemplateId) {
++      templateProducts.value = []
++      shownTemplateId = templateId
+     }
++    await load(templateId)
+   }
+ 
+-  async function removeProducts(templateId: string, products: TemplateProduct[]) {
++  /**
++   * Runs one write per product and waits for every one of them to finish, so the refresh below, and the result the
++   * caller reports, see everything that was saved (AB#498940: each product is its own request, so some can be saved
++   * while another is refused). The products are read again either way, as the server holds them, and then the first
++   * refusal is thrown as it came, so its message reaches the user. No transaction is attempted: what was saved stays.
++   * A template the user has left in the meantime is not refreshed: the rows on screen belong to the one shown now.
++   */
++  async function saveAll(templateId: string, writes: (() => Promise<unknown>)[], failure: string) {
++    shownTemplateId = templateId
+     loading.value = true
+     error.value = undefined
+-    try {
+-      await Promise.all(
+-        products.map(p => deleteTemplateProductBuild(p.templateProductBuildId)),
+-      )
+-    } catch (err: any) {
+-      console.error('Failed to remove products', err)
+-      error.value = err.message
+-      throw err
+-    } finally {
+-      const removeError = error.value
+-      await fetchTemplateProducts(templateId)
+-      if (removeError) {
+-        error.value = removeError
+-      }
+-      loading.value = false
+-    }
++    const results = await Promise.allSettled(writes.map(write => write()))
++    const refusal = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
++    if (templateId === shownTemplateId) await load(templateId)
++    if (!refusal) return
++    console.error(failure, refusal.reason)
++    if (templateId === shownTemplateId) error.value = refusal.reason?.message
++    throw refusal.reason
+   }
+ 
+-  async function changeVersions(
+-    templateId: string,
+-    products: (DeploymentRequestProductBuild & { productName?: string })[],
+-  ) {
+-    loading.value = true
+-    error.value = undefined
+-    try {
+-      await Promise.all(
+-        products.map(async (p) => {
+-          try {
+-            const existing = templateProducts.value.find(
+-              tp => tp.currentProductBuildId === p.currentProductBuildId,
+-            )
+-            if (existing?.templateProductBuildId) {
+-              await deleteTemplateProductBuild(existing.templateProductBuildId)
+-            }
+-            await createTemplateProductBuild({
+-              templateId,
+-              productBuildId: p.targetProductBuildId!,
+-              useLatest: false,
+-            })
+-          } catch (err: any) {
+-            const productLabel = p.productName || p.targetProductBuildId || 'unknown product'
+-            throw new Error(`Failed to change version for "${productLabel}": ${err.message}`)
+-          }
+-        }),
+-      )
+-      await fetchTemplateProducts(templateId)
+-    } catch (err: any) {
+-      await fetchTemplateProducts(templateId)
+-      console.error('Failed to change product versions', err)
+-      error.value = err.message
+-      throw err
+-    } finally {
+-      loading.value = false
+-    }
+-  }
++  const addProducts = (templateId: string, products: DeploymentRequestProductBuild[]) =>
++    saveAll(templateId, products.map(p => () => createTemplateProductBuild({
++      templateId,
++      productBuildId: p.targetProductBuildId!,
++      useLatest: false,
++    })), 'Failed to add products')
++
++  const removeProducts = (templateId: string, products: TemplateProduct[]) =>
++    saveAll(templateId, products.map(p => () => deleteTemplateProductBuild(p.templateProductBuildId)),
++      'Failed to remove products')
++
++  // AB#498940: each product's row is moved to the new Build in place, so a Build the service refuses (for example one
++  // deprecated since the drawer opened) leaves the template on the version it was on. A product the template doesn't
++  // have is an error, not an Add: Change Version never creates an association.
++  const changeVersions = (templateId: string, products: DeploymentRequestProductBuild[]) =>
++    saveAll(templateId, products.map(p => async () => {
++      const existing = p.currentProductBuildId
++        ? templateProducts.value.find(tp => tp.currentProductBuildId === p.currentProductBuildId)
++        : undefined
++      if (!existing?.templateProductBuildId) {
++        throw new Error('The template has no product on the build to change.')
++      }
++      await updateTemplateProductBuild(existing.templateProductBuildId, p.targetProductBuildId!)
++    }), 'Failed to change product versions')
+ 
+   return { templateProducts, loading, error, fetchTemplateProducts, addProducts, removeProducts, changeVersions }
+ })
+diff --git a/sharedUIComponents/src/stores/templateSetting.ts b/sharedUIComponents/src/stores/templateSetting.ts
+index 68c3bdd0..41076baf 100644
+--- a/sharedUIComponents/src/stores/templateSetting.ts
++++ b/sharedUIComponents/src/stores/templateSetting.ts
+@@ -1,200 +1,127 @@
+ import { defineStore } from 'pinia'
+-import { computed, ref, watch } from 'vue'
+-import { SettingManifestPlacement, type InheritedTemplateSetting, type TemplateSetting } from '../models'
++import { computed, ref, type Ref } from 'vue'
++import type { RequestConfig } from '../api'
++import type { TemplateConfigViewDto, TemplateSecretViewDto } from '../dto'
+ import {
+-  getTemplateSettings,
++  getTemplateConfigurations,
++  getTemplateSecrets,
+   createTemplateSetting,
+   updateTemplateSetting as patchTemplateSetting,
+   deleteTemplateSetting,
+-  getTemplateProducts,
+-  getProductVersionSettingsOfVersions,
+ } from '../services'
+ import { useToast } from '../composables'
+-import { hasPlacement } from '../util/settingVersion'
+-import { buildInheritedSettings, productVersionSignature, sourcesOfTemplateProducts } from '../helpers'
+-import { useTemplateProductStore } from './templateProduct'
+ 
+ /**
+- * Single source for a template's settings, replacing the separate templateConfig/templateSecret
+- * stores. The Configurations and Secrets tabs read the placement-filtered views below.
+- *
+- * Besides the template's own extras (`templateSettings`), it derives the Settings the template inherits from the
+- * Product Versions it is on (AB#498940). Those are read-only, are never written as `TemplateSetting` rows
+- * (AB#487065: a template stores extras only) and live in their own list, `inheritedSettings`.
++ * A template's Configurations and Secrets as the service works them out (AB#498940): its own Settings and the ones the
++ * Product Versions it is pinned on require, one row per Setting, split by the Setting's current revision. The tabs read
++ * them the way the tenant tabs read `getTenantConfigurations` and `getTenantSecrets`; nothing is derived here.
+  */
+ export const useTemplateSettingStore = defineStore('templateSetting', () => {
+-  const templateSettings = ref<TemplateSetting[]>([])
+-  const loading = ref(false)
+-  const error = ref<string>()
+   const toast = useToast()
+-  const productStore = useTemplateProductStore()
+-
+-  // Settings with no revision yet have no placement, so they appear in neither view.
+-  const configSettings = computed(() =>
+-    templateSettings.value.filter(ts => hasPlacement(ts.setting, SettingManifestPlacement.Config)))
+-  const secretSettings = computed(() =>
+-    templateSettings.value.filter(ts => hasPlacement(ts.setting, SettingManifestPlacement.Secret)))
++  const configurations = serviceRows(getTemplateConfigurations, 'configurations')
++  const secrets = serviceRows(getTemplateSecrets, 'secrets')
++  /** True while an add, edit or remove is being saved. */
++  const saving = ref(false)
+ 
+   // Template settings carry no value of their own (resolution lives on the SettingVersion and
+   // happens at deployment time), so there is no "empty value" state to warn about here.
+   const hasEmptyValues = computed(() => false)
+ 
+-  async function fetchTemplateSettings(templateId: string) {
+-    loading.value = true
+-    error.value = undefined
+-    try {
+-      templateSettings.value = await getTemplateSettings(templateId)
+-    } catch (err: any) {
+-      console.error('Failed to fetch template settings', err)
+-      error.value = err.message
+-      templateSettings.value = []
+-    } finally {
+-      loading.value = false
+-    }
+-  }
+-
+-  async function addTemplateSetting(templateId: string, settingId: string) {
+-    try {
+-      loading.value = true
+-      error.value = undefined
+-      await createTemplateSetting({ templateId, settingId })
+-      toast.success('Template updated')
+-      await fetchTemplateSettings(templateId)
+-    } catch (err: any) {
+-      console.error('Failed to add template setting', err)
+-      error.value = err.message
+-      toast.error('Update failed')
+-    } finally {
+-      loading.value = false
+-    }
+-  }
+-
+   /**
+-   * Points one of the template's own Settings at another catalog Setting. A failure leaves the template's list as it
+-   * was: the association is only re-read after the service accepted the change.
++   * Reads again the tabs that show the template, after a change to its own Settings or to its products. A tab that
++   * shows another template, or none yet, is left alone: the user moved on, and the tab reads its own template when
++   * it mounts, so a late answer for this one can't replace what is on screen.
+    */
+-  async function updateTemplateSetting(templateId: string, templateSettingId: string, settingId: string) {
+-    try {
+-      loading.value = true
+-      error.value = undefined
+-      await patchTemplateSetting(templateSettingId, settingId)
+-      toast.success('Template updated')
+-      await fetchTemplateSettings(templateId)
+-    } catch (err: any) {
+-      console.error('Failed to update template setting', err)
+-      error.value = err.message
+-      toast.error('Update failed')
+-    } finally {
+-      loading.value = false
+-    }
++  async function refreshTemplateSettings(templateId: string) {
++    await Promise.all([configurations, secrets]
++      .filter(tab => tab.shows(templateId))
++      .map(tab => tab.fetch(templateId)))
+   }
+ 
+-  async function removeTemplateSetting(templateId: string, templateSettingId: string) {
++  /**
++   * Saves a change to the template's own Settings, toasts the outcome and reads the tabs again once it was accepted.
++   * A refused change leaves the rows as they were.
++   * @returns Whether the service accepted the change.
++   */
++  async function save(templateId: string, change: () => Promise<unknown>, failure: string): Promise<boolean> {
++    saving.value = true
+     try {
+-      loading.value = true
+-      error.value = undefined
+-      await deleteTemplateSetting(templateSettingId)
++      await change()
+       toast.success('Template updated')
+-      await fetchTemplateSettings(templateId)
+     } catch (err: any) {
+-      console.error('Failed to remove template setting', err)
+-      error.value = err.message
++      console.error(failure, err)
+       toast.error('Update failed')
++      return false
+     } finally {
+-      loading.value = false
++      saving.value = false
+     }
++    await refreshTemplateSettings(templateId)
++    return true
+   }
+ 
+-  // --- Inherited from the template's Product Versions (AB#498940) ---
++  const addTemplateSetting = (templateId: string, settingId: string) =>
++    save(templateId, () => createTemplateSetting({ templateId, settingId }), 'Failed to add template setting')
+ 
+-  const inheritedSettings = ref<InheritedTemplateSetting[]>([])
+-  const inheritedLoading = ref(false)
+-  const inheritedError = ref<string>()
+-  /** The template the inherited rows are for; rows of any other template are not shown, whatever is still loading. */
+-  const inheritedTemplateId = ref<string>()
++  /** Points one of the template's own Settings at another catalog Setting; the catalog itself is untouched. */
++  const updateTemplateSetting = (templateId: string, templateSettingId: string, settingId: string) =>
++    save(templateId, () => patchTemplateSetting(templateSettingId, settingId), 'Failed to update template setting')
+ 
+-  // A response only counts if no later request started: switching template, or a change of versions, while a
+-  // request is pending must not let its late answer replace the newer rows.
+-  let latestInheritedRequest = 0
+-  let inFlight: { templateId: string; promise: Promise<void> } | undefined
+-  /** The versions the rows on screen were derived from; undefined while nothing has loaded. */
+-  let loadedSignature: string | undefined
++  const removeTemplateSetting = (templateId: string, templateSettingId: string) =>
++    save(templateId, () => deleteTemplateSetting(templateSettingId), 'Failed to remove template setting')
+ 
+-  const currentInheritedSettings = computed(() =>
+-    inheritedSettings.value.filter(row => row.templateId === inheritedTemplateId.value))
+-  const inheritedConfigSettings = computed(() =>
+-    currentInheritedSettings.value.filter(row => hasPlacement(row.setting, SettingManifestPlacement.Config)))
+-  const inheritedSecretSettings = computed(() =>
+-    currentInheritedSettings.value.filter(row => hasPlacement(row.setting, SettingManifestPlacement.Secret)))
++  return {
++    configurations: configurations.rows,
++    configurationsLoading: configurations.loading,
++    configurationsError: configurations.error,
++    fetchConfigurations: configurations.fetch,
++    secrets: secrets.rows,
++    secretsLoading: secrets.loading,
++    secretsError: secrets.error,
++    fetchSecrets: secrets.fetch,
++    saving,
++    hasEmptyValues,
++    refreshTemplateSettings,
++    addTemplateSetting,
++    updateTemplateSetting,
++    removeTemplateSetting,
++  }
++})
+ 
+-  async function loadInheritedSettings(templateId: string, request: number) {
++/**
++ * One tab's rows, read from the service. The dashboard keeps one store across templates, so a read for another
++ * template drops the rows shown, and only the latest read writes them: an answer for a template the user has left, or
++ * an older read of the same one, never replaces newer rows, nor ends their loading.
++ */
++function serviceRows<T>(read: (templateId: string, config?: RequestConfig) => Promise<T[]>, name: string) {
++  const rows = ref([]) as Ref<T[]>
++  const loading = ref(false)
++  const error = ref<string>()
++  let latest = 0
++  let shownTemplateId: string | undefined
++
++  async function fetch(templateId: string) {
++    const request = ++latest
++    if (templateId !== shownTemplateId) {
++      rows.value = []
++      shownTemplateId = templateId
++    }
++    loading.value = true
++    error.value = undefined
+     try {
+-      const products = await getTemplateProducts(templateId)
+-      if (request !== latestInheritedRequest) return
+-      const sources = sourcesOfTemplateProducts(products)
+-      const versionSettings = await getProductVersionSettingsOfVersions([...sources.keys()])
+-      if (request !== latestInheritedRequest) return
+-      inheritedSettings.value = buildInheritedSettings(templateId, versionSettings, sources)
+-      loadedSignature = productVersionSignature(products)
++      const result = await read(templateId, { params: { $orderby: 'key asc' } })
++      if (request === latest) rows.value = result
+     } catch (err: any) {
+-      if (request !== latestInheritedRequest) return
+-      console.error('Failed to fetch inherited template settings', err)
+-      inheritedError.value = err.message
+-      inheritedSettings.value = []
+-      loadedSignature = undefined
++      if (request !== latest) return
++      console.error(`Failed to fetch template ${name}`, err)
++      error.value = err.message
++      rows.value = []
+     } finally {
+-      if (request === latestInheritedRequest) inheritedLoading.value = false
++      if (request === latest) loading.value = false
+     }
+   }
+ 
+-  /**
+-   * Loads the Settings a template inherits from its Product Versions: the versions come from `GetTemplateProducts`
+-   * and what they require from `productVersionSettings`. Both tabs call it when they mount, so a call for a
+-   * template that is already loading shares that request unless `force` asks for a new one.
+-   * @param templateId - The template the tabs show.
+-   * @param options.force - Read again even when a request for this template is under way.
+-   */
+-  function fetchInheritedSettings(templateId: string, options: { force?: boolean } = {}): Promise<void> {
+-    inheritedTemplateId.value = templateId
+-    if (!options.force && inFlight?.templateId === templateId) return inFlight.promise
+-
+-    const request = ++latestInheritedRequest
+-    inheritedLoading.value = true
+-    inheritedError.value = undefined
+-    const promise = loadInheritedSettings(templateId, request)
+-    inFlight = { templateId, promise }
+-    void promise.finally(() => {
+-      if (inFlight?.promise === promise) inFlight = undefined
+-    })
+-    return promise
+-  }
+-
+-  // The inherited rows follow the template's versions: when a product is added, removed or moved to another version
+-  // the Configurations and Secrets are read again, so they show what the template's versions now require.
+-  watch(
+-    () => productVersionSignature(productStore.templateProducts),
+-    (signature) => {
+-      if (!inheritedTemplateId.value || signature === loadedSignature) return
+-      void fetchInheritedSettings(inheritedTemplateId.value, { force: true })
+-    },
+-  )
++  /** Whether the rows, or the read under way, are for this template. */
++  const shows = (templateId: string) => templateId === shownTemplateId
+ 
+-  return {
+-    inheritedSettings,
+-    inheritedConfigSettings,
+-    inheritedSecretSettings,
+-    inheritedLoading,
+-    inheritedError,
+-    fetchInheritedSettings,
+-    templateSettings,
+-    configSettings,
+-    secretSettings,
+-    loading,
+-    error,
+-    hasEmptyValues,
+-    fetchTemplateSettings,
+-    addTemplateSetting,
+-    updateTemplateSetting,
+-    removeTemplateSetting,
+-  }
+-})
++  return { rows, loading, error, fetch, shows }
++}
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
