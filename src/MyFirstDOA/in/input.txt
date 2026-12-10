@@ -1,69 +1,94 @@
-Continuamos en la fase 5, bloque 11, del PR #393, PBI AB#498940.
+• Resolví los seis puntos. Pasa la suite completa de backend (1940 pruebas, 17 omitidas que requieren PostgreSQL) y pnpm check en e2e. No
+  toqué frontend ni Tenant Management, ni ejecuté Playwright o commits.
+  
+  Aviso importante: con la nueva validación fallarán 3 casos UI E2E. Preparan una coincidencia por API, que ahora responde 409 (detalle al
+  final).
+  
+  1. Prueba redundante
+  
+  Tenías razón: Update_ThatKeepsTheBuild_ShouldRemoveNoOwnSettings seguía en el archivo. Mi recorte anterior solo quitó su comentario,
+  porque encontró el [Fact] de la propia prueba, y reporté mal el resultado.
+  
+  Ahora:
+  - La aserción que faltaba (GetSettingIdsForProductVersionAsync Never) está en
+  Update_ThatKeepsADeprecatedBuild_ShouldUpdateWithoutCheckingIt.
+  - La prueba redundante está eliminada. Lo comprobé con grep (0 apariciones) y el archivo tiene 20 pruebas.
+  
+  2. TemplateSettingService: no recrear coincidencias
+  - ValidateModel, que usan Create y ValidateUpdate, ahora rechaza un Setting que requiere una versión fijada en la plantilla. Devuelve
+  EntityAlreadyExistsException (409), la misma convención que el duplicado: "This setting is already required by a Product Version on the
+  template."
+  - Mecanismo: ITemplateProductBuildRepository.CreateQuery() da los builds fijados (SQL: un SELECT ProductBuildId … WHERE TemplateId,
+  verificado) y IProductVersionSettingRepository.GetSettingIdsByProductBuildAsync da sus requisitos en una consulta, sin repositorios
+  nuevos.
+  - Integridad: la validación ocurre antes de escribir, así que un rechazo conserva la asociación anterior.
+  - Pruebas:
+    - Nueva: Create_WhenAPinnedVersionRequiresTheSetting_….
+    - Adaptada sin duplicar: la prueba de rechazo de Update que ya existía pasa a una Theory con dos casos, duplicado y requerido por una
+  versión fijada, y comprueba que no se actualiza ni se recalcula nada.
+  
+  3. Operaciones de copia
+  - Mecanismo: un único método privado RequiredSettingIdsAsync en TemplateService, que reutiliza GetSettingIdsByProductBuildAsync sobre los
+  builds copiados.
+  - CreateFromTenant: no copia como propios los Settings que requieren las versiones copiadas.
+  - CreateFromTemplate: no propaga las asociaciones propias del origen que ya cubren sus versiones copiadas (caso de datos antiguos).
+  - No cambié las reglas de elegibilidad de versiones de las copias. Siguen sin pasar por el guard, como pediste.
+  - Pruebas: extendí las dos existentes (renombradas) con un Setting cubierto que no debe copiarse. No añadí suites nuevas.
+  
+  4. Contrato de lectura y pruebas obsoletas
+  - Comentarios: el comentario de TemplateConfigViewDto y el de la prueba de repositorio ya no dicen que se pueda crear una coincidencia
+  por API. Ahora: "solo puede venir de datos guardados antes de la regla, se muestran ambos datos y no se borra nada al leer".
+  - Datos históricos: la prueba de repositorio de una fila con ambos se mantiene, porque cubre la lectura segura de esos datos sin borrar
+  ni migrar.
+  - API E2E: la prueba que creaba la coincidencia por API (TemplateInheritedSettings) ahora comprueba el comportamiento confirmado por Leo:
+  el POST responde 409, no se guarda la fila y el Setting sigue solo heredado (templateSettingId nulo). Ya no puede preparar el estado
+  histórico por API, y esa lectura la cubre la prueba de repositorio.
+  
+  5. Orígenes duplicados
+  
+  No hace falta cambiar nada. Probé un Distinct, comprobé que no servía y lo revertí. La evidencia:
+  - ProductVersionSetting tiene índice único (ProductVersionId, SettingId) y TemplateProductBuild tiene (TemplateId, ProductBuildId). La
+  unión nunca produce dos filas idénticas, así que Distinct no tendría efecto.
+  - El mismo ProductVersionId solo puede repetirse si se fijaran dos builds distintos de una versión. Esas filas difieren en el tag
+  (Version), y hoy eso es imposible por API: solo se admite el release Build y se rechaza el build duplicado.
+  - Deduplicar por versión exigiría elegir uno de los dos tags, y eso sería una decisión funcional. No la tomé.
+  
+  Resumen de pruebas
+  
+  ┌─────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Cambio      │ Pruebas                                                                                                             │
+  ├─────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Eliminada   │ Update_ThatKeepsTheBuild_ShouldRemoveNoOwnSettings (su aserción pasa a la de Deprecated)                            │
+  ├─────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Nueva       │ TemplateSettingServiceTests.Create_WhenAPinnedVersionRequiresTheSetting_…                                           │
+  ├─────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Modificadas │ Update_WhenTheNewSettingIsRejected… (Theory de 2 casos), CreateFromTemplate_… y CreateFromTenant_… (con el Setting  │
+  │             │ cubierto), la prueba API de coincidencia de TemplateInheritedSettings (ahora espera 409)                            │
+  └─────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Contraste con Eli, Peter y Leo
+  - Leo: no puede crearse ni propagarse una coincidencia por ninguna vía de escritura (Create, Update y las dos copias). Los datos
+  históricos se leen sin borrar.
+  - Eli y Peter: todo reutiliza repositorios y convenciones existentes, con un método privado por servicio y sin abstracciones nuevas. Las
+  pruebas se modificaron en lugar de duplicarse, y Tenant Management no cambió.
+  
+  Riesgos pendientes
+  1. UI E2E que fallarán (preparan una coincidencia con api.addSettingToTemplate después de fijar la versión):
+    - TemplateOwnSettings.test.ts: "a {kind} the template holds and its version also requires shows both rows, the own one with a notice"
+  (2 casos, Configuration y Secret).
+    - TemplateInheritedSettings.test.ts: "a Setting the template holds as its own stays, without the notice, when the version that also
+  required it goes".
+  
+    Verifican el aviso que Leo eliminó, así que corresponde reescribirlos en el bloque de frontend. No los toqué por la restricción. Si los
+  vas a ejecutar antes, se pueden excluir con --grep-invert.
+  
+  2. Edición de filas antiguas. Una asociación propia antigua que coincide con una versión fijada ya no se puede guardar sin cambios con
+  Edit, porque devuelve 409. Sí se puede quitar o cambiar a otro Setting.
+  3. API E2E sin ejecutar. Necesitan tu corrida en Docker.
+ 
+▸ Credits: turn 57.86 • session 835.17 | Time: 4m 31s
 
-La revisión manual del diff encontró problemas que debemos resolver antes de integrar el frontend.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◕ 74%           /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-1. PRUEBA REDUNDANTE
-
-Update_ThatKeepsTheBuild_ShouldRemoveNoOwnSettings sigue presente en TemplateProductBuildServiceTests.cs, aunque anteriormente reportaste haberla eliminado.
-
-Consolida sus aserciones relevantes en Update_ThatKeepsADeprecatedBuild_ShouldUpdateWithoutCheckingIt y elimina la prueba redundante. Verifica el código real antes de reportar el resultado.
-
-2. CONSISTENCIA DE SETTINGS COINCIDENTES
-
-Leo confirmó que debe existir únicamente el Setting heredado cuando coincide con uno propio.
-
-Actualmente TemplateSettingService permite crear nuevamente esa coincidencia mediante API.
-
-Implementa la protección en Create y Update reutilizando ValidateModel, los repositorios existentes y GetSettingIdsByProductBuildAsync.
-
-Utiliza las convenciones existentes para rechazar asociaciones duplicadas. No introduzcas mecanismos nuevos innecesariamente.
-
-Una operación rechazada debe conservar la asociación anterior.
-
-3. OPERACIONES DE COPIA
-
-Revisa CreateFromTenant y CreateFromTemplate para evitar que generen o propaguen asociaciones coincidentes.
-
-Reutiliza los mecanismos existentes y excluye únicamente las asociaciones propias que ya están cubiertas por las versiones copiadas.
-
-No cambies las reglas de elegibilidad de versiones en las operaciones de copia sin evidencia explícita que lo justifique.
-
-4. CONTRATO DE LECTURA
-
-Revisa los DTO, comentarios y pruebas que actualmente documentan la creación de coincidencias mediante API como comportamiento permitido.
-
-Adapta las pruebas al comportamiento confirmado por Leo.
-
-Los datos históricos inconsistentes deben tratarse de manera segura, sin eliminar registros durante una consulta ni realizar migraciones no autorizadas.
-
-5. ORÍGENES DUPLICADOS
-
-Verifica si GetTemplateRequirements puede devolver varias veces el mismo ProductVersionId.
-
-Identifica la solución mínima compatible con EF y PostgreSQL. No agregues restricciones funcionales nuevas sobre asignaciones de productos sin respaldo documental.
-
-6. CALIDAD Y PRUEBAS
-
-Reutiliza las pruebas existentes. Modifica las que verifican comportamientos obsoletos en lugar de agregar suites paralelas.
-
-Comprueba que cada prueba aporte cobertura necesaria.
-
-Verifica la traducción SQL de cualquier consulta modificada.
-
-Ejecuta las pruebas unitarias de backend directamente afectadas y pnpm check en e2e.
-
-Antes de entregar, revisa el diff real y contrástalo con los comentarios originales de Eli, Peter y Leo.
-
-RESTRICCIONES
-
-- No modificar todavía el frontend.
-- No modificar Tenant Management.
-- No realizar migraciones ni limpieza masiva.
-- No trabajar en el desbordamiento visual.
-- No introducir abstracciones innecesarias.
-- No ejecutar Playwright E2E, commits ni push.
-- No tomar decisiones funcionales adicionales sin autorización.
-
-Entrega los cambios, mecanismos reutilizados, pruebas eliminadas o modificadas, resultados y riesgos pendientes.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
