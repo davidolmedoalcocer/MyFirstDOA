@@ -1,205 +1,30 @@
-• Investigación: comentario 4861884391 de Eli (TemplateSettingsTab.ts)
-  
-  Solo lectura. No modifiqué archivos ni ejecuté pruebas. Marco como evidencia lo que leí en el repositorio y el PR, y como propuesta lo
-  que es mío.
-  
-  1. Comentario original completo
-  
-  Anclado a e2e/ui/src/pages/TemplateSettingsTab.ts, línea 21, commit 7d7b5b8e3:
-  
-  │ @davidolmedoinfios Matching on row text is fragile here. The own row's notice contains "Product Version", so expectRowSource(key,
-  'Product Version') can pass on the own row. Can we assert on the Source infios-chip in the row instead, per the locator order in the UI
-  README?
-  │ 
-  │ Two related changes:
-  │ - Rather than adding waitForRowOf, make TenantSettingsTab.waitForRow protected and give it a predicate. Then expectRowNotice gets the
-  row and its index from the same read.
-  │ - Update the base class's docs for addButton and rowActionSlots, which still describe read-only tabs.
-  
-  2. Rutas y líneas (evidencia)
-  
-  e2e/ui/src/pages/TemplateSettingsTab.ts:
-  - SettingSource: línea 12. ALSO_INHERITED_NOTICE: 15. isSource: 21.
-  - waitForRowOf: 48 (privado).
-  - expectRowSource: 65. expectRowCount: 75. expectRowActionIconsOf: 89. expectRowNotice: 105. clickRowAction: 118.
-  
-  e2e/ui/src/pages/TenantSettingsTab.ts (clase base, de PBI 498936, no modificada por este PR):
-  - note 20, addButton 22, rowActionSlots 29, mainActionButtons 31.
-  - waitForRow 57 (privado), getRow 82, getRowActionIcons 93, open 116.
-  
-  Origen de los datos de la celda: sharedUIComponents/src/components/TemplateConfigTabPanel.vue:145 y TemplateSecretTabPanel.vue:145
-  (sourceCellRenderer).
-  
-  3. Código actual
-  
-  TemplateSettingsTab.ts, los métodos cuestionados:
-  
-  function isSource(rowText: string, source: SettingSource): boolean {
-    return source === 'Template'
-      ? rowText.includes('Template')
-      : rowText.includes('Product Version') && !rowText.includes('Template')
-  }
-  
-  private async waitForRowOf(key: string, source: SettingSource): Promise<number> {
-    let found = -1
-    await expect(async () => {
-      const rows = await this.table.getTableRows()
-      const texts = await Promise.all(rows.map((row) => row.textContent()))
-      found = texts.findIndex((text) => !!text?.includes(key) && isSource(text, source))
-      expect(found).toBeGreaterThanOrEqual(0)
-    }).toPass({ timeout: 5000 })
-    return found
-  }
-  
-  async expectRowSource(key: string, source: SettingSource): Promise<void> {
-    await expect(await this.getRow(key)).toContainText(source)
-  }
-  
-  async expectRowNotice(key: string, source: SettingSource, present: boolean): Promise<void> {
-    const index = await this.waitForRowOf(key, source)
-    const row = (await this.table.getTableRows())[index]
-    if (present) await expect(row).toContainText(ALSO_INHERITED_NOTICE)
-    else await expect(row).not.toContainText(ALSO_INHERITED_NOTICE)
-  }
-  
-  expectRowActionIconsOf (89) y clickRowAction (118) también llaman a waitForRowOf y luego usan el índice con hoverRow(index).
-  
-  TenantSettingsTab.ts, lo que Eli propone reutilizar:
-  
-  private async waitForRow(key: string): Promise<{ index: number; row: Locator }> {
-    let found: { index: number; row: Locator } | undefined
-    await expect(async () => {
-      const rows = await this.table.getTableRows()
-      for (let index = 0; index < rows.length; index++) {
-        const cells = await this.table.getTableCells(index)
-        const texts = await Promise.all(cells.map((cell) => cell.textContent()))
-        if (texts.some((text) => text?.includes(key))) {
-          found = { index, row: rows[index] }
-          return
-        }
-      }
-      throw new Error(`Row for key "${key}" not found`)
-    }).toPass({ timeout: 5000 })
-    if (!found) throw new Error(`Row for key "${key}" not found`)
-    return found
-  }
-  
-  async getRow(key: string): Promise<Locator> {
-    return (await this.waitForRow(key)).row
-  }
-  
-  Docs de los campos (líneas 21-31):
-  
-  /** The button that used to add a Setting by hand. Matched by its old label, so a test can assert it is gone. */
-  readonly addButton: ButtonComponent
-  /** The elements the table takes as row actions. The tab fills none, so a test asserts a count of 0. */
-  readonly rowActionSlots: Locator
-  /** The buttons in the table's toolbar (it also holds the search field and the note). The tab fills none. */
-  readonly mainActionButtons: Locator
-  
-  4. Cómo ocurre el falso positivo (evidencia)
-  
-  1. El panel arma las filas como [...ownConfigs, ...inheritedConfigs] (TemplateConfigTabPanel.vue, configs). Sin ordenar por columna, la
-  fila propia va antes que la heredada.
-  2. Con un Setting que la plantilla tiene como propio y su versión también requiere (clave K), hay dos filas con la misma clave. La celda
-  Source de la propia contiene el chip Template y el aviso Also required by a Product Version (alsoInheritedNoticeOf, span con
-  data-testid="also-inherited-notice", línea 152).
-  3. expectRowSource(K, 'Product Version') llama a getRow(K). waitForRow devuelve la primera fila cuyo texto contiene K, que es la propia,
-  y toContainText('Product Version') pasa por la subcadena del aviso.
-  4. El resultado es que la aserción pasa aunque la fila heredada no exista.
-  
-  Esto contrasta con waitForRowOf/isSource, que sí intenta distinguir (Product Version y no Template), pero solo funciona porque la fila
-  heredada nunca dice Template. Ese supuesto depende de los datos: el texto de una fila heredada incluye la clave, el valor y sourcesLabel
-  (producto y versión). Hoy los productos se llaman e2e-tpl-…, que no contiene Template con mayúscula.
-  
-  Estado real en las pruebas (evidencia): el falso positivo es latente. Revisé cada llamada de expectRowSource(…, 'Product Version') con
-  una clave coincidente:
-  - TemplateOwnSettings.test.ts:179 ocurre tras borrar la fila propia (176) y comprobar expectRowCount(…, 1) (178), así que solo queda la
-  heredada y el resultado es correcto.
-  - El resto usa claves sin fila propia coincidente.
-  
-  No encontré una prueba que hoy pase incorrectamente por esto.
-  
-  5. Pruebas que usan estos métodos
-  
-  - expectRowSource: TemplateInheritedSettings.test.ts (unas 30 llamadas, líneas 50-381) y TemplateOwnSettings.test.ts (51, 70, 80, 86,
-  130, 179).
-  - expectRowNotice (usa waitForRowOf): TemplateOwnSettings.test.ts:169,170, TemplateInheritedSettings.test.ts:374,382.
-  - expectRowActionIconsOf y clickRowAction (usan waitForRowOf): TemplateOwnSettings.test.ts:52,71,103,141,171,172,176,
-  TemplateInheritedSettings.test.ts:216,218,383.
-  - expectRowCount (solo texto, sin fuente): muchas, incluidas 168 y 373 con el valor 2.
-  - addButton.click(): TemplateOwnSettings.test.ts:47,133. rowActionSlots solo lo usa TenantSettingsReadOnly.test.ts:77,101.
-  - Las de la clase base (getRow, expectRowActionIcons) las usan las pruebas de tenant TenantSettingsReadOnly.test.ts.
-  
-  Las más expuestas a un cambio son las que combinan la misma clave con dos fuentes: TemplateOwnSettings.test.ts:157-181 y
-  TemplateInheritedSettings.test.ts:356-392.
-  
-  6. README de UI sobre la prioridad de locators (evidencia, e2e/ui/README.md, "Locators")
-  
-  En orden:
-  1. El tag de uikit más un atributo que el componente ya tiene para su propio fin (label, name, value), acotado dentro del elemento del
-  page object.
-  2. Un test ID (data-testid), solo cuando nada del paso 1 es único; si hace falta un atributo nuevo, usar data-testid y explicar por qué
-  en el PR.
-  3. Nunca clases CSS ni posición (nth()).
-  
-  También: "Always add the attribute when a uikit component sits inside another".
-  
-  Aplicado a nuestro caso (evidencia del código): el chip se pinta con h(InfiosChip, { size: 'compact', variant: …, readonly: true }, {
-  default: () => sourceTextOf(row) }). Sus atributos (size, variant, readonly) son de estilo, no los del paso 1 del README. No hay label,
-  name ni value que lo distingan. Lo único que lo diferencia es su texto.
-  
-  7. Propuesta conceptual (mía, sin implementar)
-  
-  - Chip en lugar de texto de fila. La fuente de una fila se lee del infios-chip de esa fila. En cada fila hay un solo infios-chip (el
-  aviso y la lista de versiones son span), así que row.locator('infios-chip') es único dentro de la fila. Se comprueba su texto con una
-  aserción web-first (toHaveText('Template' | 'Product Version')).
-  - Si ese locator no resulta suficientemente estable, el README (paso 2) permite añadir data-testid al chip en el renderer de ambos
-  paneles, explicándolo en el PR. Es un cambio de código de producción, a decidir con Eli.
-  - Predicado en la base. TenantSettingsTab.waitForRow pasa a protected con un predicado opcional. Sin predicado conserva el comportamiento
-  actual (clave en alguna celda). TemplateSettingsTab le pasa un predicado que exige la clave más el texto del chip de la fila. Devuelve {
-  index, row } de una sola lectura.
-  - Qué desaparece: waitForRowOf y la función isSource. expectRowSource, expectRowNotice, expectRowActionIconsOf y clickRowAction usan
-  waitForRow con predicado. expectRowNotice ya no vuelve a leer getTableRows(), porque obtiene fila e índice a la vez.
-  - Aviso. Se puede comprobar con el data-testid="also-inherited-notice" que el renderer ya pone (paso 2 del README) en lugar del texto
-  ALSO_INHERITED_NOTICE. Existe en ambos paneles (línea 152).
-  - Docs de la clase base:
-    - addButton: hoy dice que es "the button that used to add a Setting by hand... so a test can assert it is gone". En las pestañas de
-  plantilla es el botón Add activo (TemplateOwnSettings.test.ts:47,133 hace clic).
-    - rowActionSlots: hoy dice "The tab fills none, so a test asserts a count of 0". Las pestañas de plantilla usan rowActionsRenderer, no
-  elementos [slot="row-actions"], así que su conteo también es 0 aunque las filas propias sí tengan acciones. La aserción correcta es la de
-  los iconos.
-    - mainActionButtons, relacionado aunque Eli no lo menciona: dice que la barra de herramientas "also holds ... the note". Es cierto en
-  las pestañas de tenant, pero en las de plantilla la nota está en el footer desde el cambio de layout.
-  
-  8. Qué conservar y riesgos
-  
-  Conservar:
-  - El comportamiento por defecto de getRow y expectRowActionIcons para las pruebas de tenant (TenantSettingsReadOnly.test.ts): sin
-  predicado, mismo resultado.
-  - La precisión actual de waitForRowOf: distinguir la fila propia de la heredada con la misma clave (necesaria para
-  TemplateOwnSettings.test.ts:168-172 y TemplateInheritedSettings.test.ts:373-383).
-  - Que el índice devuelto sea el de getTableRows()/hoverRow(index), como hoy.
-  - Los reintentos con toPass({ timeout: 5000 }), porque la tabla se vuelve a pintar tras la carga.
-  - La firma pública de los métodos (expectRowSource(key, source), etc.), que usan unas 60 llamadas.
-  
-  Riesgos:
-  - No pude verificar con Chromium que Playwright alcanza el infios-chip dentro de la celda de la tabla (shadow DOM). Los locators CSS
-  atraviesan shadow roots abiertos, pero no está confirmado para este chip.
-  - Si el texto del chip tiene espacios o saltos, toHaveText los normaliza; una comparación exacta con textContent() no lo haría.
-  - Tocar la clase base (de Peter) afecta a las pruebas de tenant: hay que mantener el valor por defecto.
-  - La fila heredada tiene dos fuentes posibles con el mismo texto de chip si hay varias versiones del mismo Setting; hoy se muestra como
-  una sola fila con sources en un span, así que el chip no cambia.
-  - Añadir un data-testid al chip toca código de producción de los dos paneles y sus specs.
-  
-  Evidencia que falta
-  
-  - Confirmación en el navegador de que row.locator('infios-chip') es único y alcanzable en una fila.
-  - No sé si Eli prefiere el data-testid en el chip o solo el locator por tag.
- 
-▸ Credits: turn 6.61 • session 366.66 | Time: 1m 29s
+Continuamos en la fase 1 de investigación de los comentarios de Eli sobre el PR #393, correspondiente al PBI AB#498940 — Support Product Versions in Template Management.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 28%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+Ya terminamos los temas de helpers duplicados, pruebas redundantes, falso positivo de Source y reutilización de TenantSettingsTab. No repitas esas investigaciones.
 
-›  ask a question or describe a task ↵
+Ahora investiga exclusivamente el comentario 4861884420 de Eli sobre sharedUIComponents/src/stores/templateSetting.ts.
+
+Limita esta investigación a la simplificación del store. La decisión arquitectónica de resolver la herencia en frontend o backend se analizará posteriormente.
+
+Necesito comprender:
+
+1. El comentario original completo de Eli.
+2. Las rutas exactas, números de línea y código actual involucrado.
+3. Cómo se cargan los productos y sus versiones en productStore.templateProducts.
+4. Cómo funciona el watch del store templateSetting.
+5. Por qué nuestra implementación realiza una consulta adicional a GetTemplateProducts.
+6. Cómo funcionan los mecanismos actuales de request counter, in-flight deduplication, productVersionSignature y filtrado por templateId.
+7. Qué problema intenta resolver cada mecanismo y cuáles son realmente necesarios.
+8. Cómo propone Eli reutilizar productStore.templateProducts y simplificar la implementación.
+9. Cómo funcionaría el mecanismo latest-request-wins.
+10. Qué pruebas existentes cubren los cambios de versión, eliminación de productos, cambio de Template y respuestas asíncronas fuera de orden.
+11. Qué comportamientos podrían perderse al simplificar el store.
+12. Una propuesta conceptual de simplificación, sin implementar nada.
+
+Incluye un ejemplo cronológico de las peticiones al servidor antes y después de la simplificación propuesta.
+
+Distingue claramente entre evidencia, inferencias y propuestas. No atribuyas motivaciones a la implementación original si no encuentras evidencia.
+
+No modifiques archivos, no ejecutes pruebas, no realices commits, no investigues comentarios de Peter y no amplíes el alcance.
+
+Responde en español. Mantén el código y los identificadores en inglés.
