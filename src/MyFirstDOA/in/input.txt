@@ -1,21 +1,42 @@
-Revisé el diff del tercer bloque. La consolidación es adecuada, pero debemos corregir un detalle en ProductDataHelper.createProduct.
+• Ajusté createProduct para que solo añada customerId al payload. pnpm check en e2e pasa: tsc sin errores, 0 errores de ESLint (36 avisos
+  que ya existían), Prettier conforme y tag check de 454 pruebas. No toqué otros archivos, no ejecuté E2E, commits ni push.
+  
+  Diff
+  
+   export async function createProduct(
+     api: ApiClient,
+     cleanup: Cleanup,
+     options: { customerId?: string } = {},
+   ): Promise<TestProductRow> {
+     const payload = generateProductPayload()
+  -  const { id } = await (await api.entity('Products').create({ ...payload, ...options })).json()
+  +  const { customerId } = options
+  +  const { id } = await (
+  +    await api.entity('Products').create({ ...payload, ...(customerId ? { customerId } : {}) })
+  +  ).json()
+     cleanup.delete('Products', id)
+     return { id, productName: payload.productName, namespace: payload.namespace }
+  
+  Justificación
+  
+  - Payload sin customerId: ...(customerId ? { customerId } : {}) aporta un objeto vacío, así que el POST es exactamente payload. Es el
+  mismo patrón que usa ApiHelpers.createProduct (ApiHelpers.ts, línea del customerId ? { customerId } : {}), así que no introduce una
+  convención nueva.
+  - Payload con customerId: la única propiedad añadida es customerId. Cualquier otra clave que llegue en options queda fuera.
+  - Firma: sin cambios respecto a la versión anterior del bloque. Los 17 consumidores siguen compatibles.
+  - Destructuring: const { customerId } = options cumple prefer-destructuring de ESLint.
+  
+  Resultado de las comprobaciones
+  
+  - tsc --noEmit: sin errores.
+  - ESLint: 0 errores, 36 avisos (ya existían antes de este bloque).
+  - Prettier: conforme.
+  - Tag check: 454 pruebas, cada una con @pbi- y un tag de área.
+ 
+▸ Credits: turn 3.38 • session 467.18 | Time: 49s
 
-Actualmente se construye el payload mediante { ...payload, ...options }.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-haiku-5.5 · thinking · medium · ◑ 41%                                                           /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-Limita explícitamente las propiedades adicionales del payload a customerId, siguiendo las convenciones existentes del repositorio.
-
-Requisitos:
-
-- Cuando customerId no se proporciona, conservar exactamente el payload original.
-- Cuando se proporciona, incluir únicamente customerId como propiedad adicional.
-- Mantener la firma actual y la compatibilidad con todos sus consumidores.
-- No introducir nuevos helpers, tipos ni abstracciones.
-- No modificar ningún otro archivo.
-
-Ejecuta pnpm check en e2e y revisa el diff resultante.
-
-No ejecutes E2E, commits ni push.
-
-Entrega únicamente el diff del ajuste y el resultado de las comprobaciones.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
