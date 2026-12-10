@@ -1,28 +1,76 @@
-Reevalúa exclusivamente el hallazgo H1 de tu revisión de AB#498940.
+• H1 ya no es bloqueante. Lo reclasifico como riesgo preexistente que necesita una decisión funcional, y no como defecto de este PR. Mi
+  hallazgo original trató como requisito algo que ni el ticket ni la documentación establecen.
+  
+  No pude leer AB#510000 ni AB#522306 completos: no hay copia local de sus textos. Lo que usé de ellos es lo que citan el ADR-004 y
+  docs/design/pbi-498936-tenant-product-versions.md. Tampoco consulté el ticket, así que sus ACs y Business Rules los tomo de lo que me
+  indicas.
+  
+  1. Las copias ya se comportaban así en develop
+  
+  - TemplateService.cs en origin/develop. CreateFromTemplate y CreateFromTenant crean cada TemplateProductBuild con el ProductBuildId de
+  origen, sin ninguna validación de estado ni de Build de release. En CreateFromTenant el único filtro es de cliente: CustomerId == null.
+  - TemplateProductBuildService.Create en develop. No tenía chequeo de elegibilidad. Eso lo introduce este PR, solo para Add y Change.
+  - Tests originales (TemplateServiceTests.cs de develop):
+    - CreateFromTemplate_ShouldCopyProductsAndSettings
+    - CreateFromTenant_ShouldCopyGenericProductsAndDeployedSettingsAsTemplateSettings
+  
+    Ambos fijan que los productos se copian sin comprobar versión. Los Builds de sus fixtures tienen ProductVersion sin Status, así que la
+  elegibilidad nunca fue parte del contrato probado.
+  
+  - Qué cambia este PR en las copias. Solo añade RequiredSettingIdsAsync para no copiar Settings que ya exige la versión
+  (TemplateService.cs, líneas 119-121 y 174-179 de la rama). No añade validación de versiones.
+  
+  2. No existe un requisito explícito
+  
+  - Ticket. La descripción habla de añadir o actualizar productos en una plantilla. Los 14 ACs cubren Add Product, Change Version,
+  elegibilidad, herencia, Settings propios y eliminación de productos. Ninguno menciona Create From Tenant ni Create From Template.
+  - Business Rule de asociaciones previas. Dice que las versiones previamente asociadas se mantienen hasta que el usuario las cambie.
+  Aplica a una plantilla ya existente, no a una plantilla nueva creada por copia.
+  - Eli. Confirmó reutilizar el guard de #384 para el servidor. Eso se cumple en TemplateProductBuildService (LoadEligibleTargetAsync →
+  ProductVersionStagingRule.EnsureCanBeStaged). No extendió esa orden a las copias.
+  - Frase del ADR que apoyaba mi hallazgo. docs/adrs/adr-004-product-version-and-build-model.md:121 dice "Eligibility is enforced
+  server-side for new deployment-request Add/Update targets and template product versions". Es genérica y no menciona las copias. Mi
+  hallazgo original la leyó como obligación, y esa lectura era mía.
+  
+  3. El comportamiento esperado de una copia no está definido
+  
+  - ADR-004, línea 133: "Templates accept only Released versions." Define qué versiones puede tener una plantilla, pero no qué hace una
+  copia cuyo origen ya tiene otra cosa.
+  - ADR-004, línea 132: "Existing assignments carry over". Respalda dos lecturas contrarias. Se puede leer como que una copia hereda la
+  asignación, o como que protege solo la fila existente.
+  - ADR-004, línea 247 (pregunta abierta 1): "Templates referencing ineligible Builds. Should creating a request from such a template fail,
+  or skip and warn?". Trata de crear una solicitud desde una plantilla, no de copiar una plantilla. Y sigue sin responder.
+  - docs/design/pbi-498936-tenant-product-versions.md:90: asigna a AB#510000 "the template variant" de la regla de elegibilidad. Tampoco
+  define las copias.
+  - Búsqueda en el árbol de trabajo. No encontré ninguna otra mención documental de "From Tenant", "From Template" ni de AB#522306 con
+  reglas de elegibilidad.
+  
+  4. Clasificación
+  
+  No bloqueante. Es un riesgo preexistente que pide una aclaración funcional.
+  
+  - Fue un error mío tratarlo como regla del ticket y bloquear por ello.
+  - El riesgo real sigue ahí: una copia puede dejar una plantilla con una versión InDevelopment o Deprecated. Pero ese estado ya era
+  posible antes del PR y este PR no lo empeora. Ahora lo contiene mejor, porque Add y Change sí validan, y el servidor devuelve esas filas
+  con su estado.
+  - La pregunta que alguien tiene que contestar es qué debe hacer una copia con una versión no elegible: rechazar con 422, omitirla e
+  informar, o copiarla tal cual. Hasta que se responda no hay comportamiento correcto contra el que probar.
+  - Gate: registré el veredicto de rv-01ba333c1b como refutado, con la evidencia de reclasificación. Es el único modo que acepta el gate
+  para bajar un hallazgo.
+  
+  Qué conviene hacer con esto
+  
+  - Antes de actualizar el PR: documentar en el cuerpo del PR que las copias siguen sin validar versiones, como hasta ahora.
+  - Decisión funcional: plantear a Eli o a Peter la pregunta anterior. Si quieren cambiarlo, es trabajo aparte (AB#510000 o un PBI propio),
+  con su propia decisión de 422 u omitir.
+  - Comentario de la rama: al corregir los comentarios obsoletos que ya señalé (M2 de la revisión), conviene que digan que las copias no
+  pasan por la guarda. Así el texto es verdadero.
+  
+  Los demás hallazgos de la revisión (M1, M2 y los Low) no se han vuelto a evaluar. Siguen como estaban.
+ 
+▸ Credits: turn 8.92 • session 1034.98 | Time: 57s
 
-Ahora contamos con la descripción, Business Rules, Acceptance Criteria y comentarios originales de Eli y Leo.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-sonnet-5.5 · medium · ◑ 38%    /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-La descripción establece que Template Management solo permite Released Product Versions y hace referencia explícita a adding or updating Products within a Template.
-
-Las Business Rules establecen que únicamente las versiones Released están disponibles para selección y que las versiones previamente asociadas permanecen disponibles hasta que el usuario las cambie.
-
-Los 14 Acceptance Criteria cubren Add Product, Change Version, elegibilidad, herencia, Settings propios y eliminación de productos. Ninguno menciona Create From Tenant ni Create From Template.
-
-Eli confirmó incluir la validación del servidor reutilizando el guard del PR #384 y trasladar la herencia al backend.
-
-Revisa ADR-004 Decision 6, la documentación existente de las operaciones de copia, sus pruebas originales en develop y los requisitos de AB#510000 o AB#522306 si están disponibles localmente.
-
-Determina:
-
-1. Si las operaciones de copia ya tenían ese comportamiento antes de nuestro PR.
-2. Si existe un requisito explícito que obligue a modificar su comportamiento dentro de AB#498940.
-3. Si el comportamiento esperado de una copia con versiones no elegibles ya está definido documentalmente.
-4. Si H1 debe mantenerse como bloqueante, clasificarse como riesgo preexistente o requerir una aclaración funcional.
-
-No confundas una inconsistencia arquitectónica con un requisito explícito del PBI.
-
-Sustenta cada conclusión con archivos, líneas y referencias documentales.
-
-No modifiques código, no ejecutes pruebas y no reabras los demás hallazgos.
-
-Responde en español.
+›  ask a question or describe a task ↵
