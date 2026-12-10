@@ -1,1 +1,45 @@
---project=admin-ui "TemplateOwnSettings|TemplateInheritedSettings|TenantSettingsReadOnly" --workers=1
+Continuamos en la fase 5 del plan de correcciones del PR #393, PBI AB#498940.
+
+El sexto bloque está validado: 23/23 pruebas E2E exitosas, incluyendo las tres pruebas de TenantSettingsReadOnly del PBI AB#498936.
+
+Implementa exclusivamente las correcciones solicitadas por Eli relacionadas con la duplicación de sourceCellRenderer y WRAP_ANYWHERE en TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue, así como las clases de espaciado del footer.
+
+Antes de implementar:
+
+- Reutiliza las conclusiones de nuestra investigación anterior.
+- Revisa los renderers compartidos existentes y las convenciones de UIKit.
+- Verifica si existe una implementación equivalente que podamos reutilizar.
+- Evalúa la ubicación solicitada por Eli en templateSettingRows.ts y comprueba que no introduzca dependencias arquitectónicas incorrectas.
+- Identifica todos los consumidores y las pruebas afectadas.
+
+Requisitos:
+
+1. Eliminar la duplicación del renderer de Source.
+2. Reutilizar las clases existentes para el espaciado del footer, siguiendo la observación de Eli sobre infios-px-sm e infios-py-xs.
+3. Conservar la identificación visual y textual de Template y Product Version.
+4. Preservar el comportamiento de las filas con múltiples Product Versions.
+5. Mantener la compatibilidad con el selector E2E que acabamos de validar.
+6. No introducir abstracciones innecesarias ni duplicar estilos existentes.
+
+Durante las pruebas E2E observamos que la tabla de Configurations queda parcialmente fuera del área visible. Registra este hallazgo y comprueba si está relacionado directamente con los renderers o estilos que vas a modificar. No implementes una corrección adicional de layout sin autorización.
+
+Restricciones:
+
+- No modificar la altura de las filas.
+- No eliminar todavía el aviso Also required by a Product Version.
+- No implementar todavía la eliminación de Settings coincidentes.
+- No modificar el store ni el backend.
+- No alterar los bloques previamente validados.
+- No ejecutar commits ni push.
+
+Realiza una autorrevisión crítica del diff y ejecuta las pruebas unitarias directamente afectadas.
+
+Antes de entregar, verifica que no hayas introducido duplicación, dependencias incorrectas, cambios visuales involuntarios ni pérdida de cobertura.
+
+Entrega los archivos modificados, justificación técnica, evidencia de reutilización, resultados de validación y riesgos pendientes.
+
+No ejecutes E2E.
+
+Si encuentras una decisión arquitectónica o funcional no autorizada, detente y consulta.
+
+Responde en español. Código y comentarios en inglés.
