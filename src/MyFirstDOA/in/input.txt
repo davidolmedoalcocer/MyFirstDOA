@@ -1,98 +1,46 @@
-• Los helpers están consolidados en un único método de ApiHelpers, y pnpm check en e2e pasa (0 errores, 36 avisos que ya existían, Prettier
-  conforme, tag check de 454 pruebas). No he ejecutado los E2E. No hubo decisiones arquitectónicas ni funcionales que consultar.
-  
-  Archivos modificados
-  - e2e/ui/src/utils/ApiHelpers.ts
-  - e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
-  - e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
-  
-  Qué reutilicé y qué cambió
-  - Evidencia de reutilización:
-    - ApiHelpers.createSetting(key, version) ya creaba el Setting y registraba su borrado con cleanup. Las dos funciones duplicadas
-  llamaban a ese método con el mismo cuerpo, así que extendí ApiHelpers en lugar de crear algo paralelo.
-    - TestHelpers no tiene constructores de Settings.
-    - Los configVersion/secretVersion de e2e/api/data no se tocan, para respetar la separación entre infraestructura API y UI.
-  
-  - Método nuevo: ApiHelpers.createSettingOfKind(kind: 'Configuration' | 'Secret', label, suffix) devuelve { key, id }. Conserva los
-  patrones de clave e2e.cfg|sec.<label>.<suffix>.
-  - TemplateOwnSettings.test.ts: se elimina createSettingOf y las 11 llamadas pasan a api.createSettingOfKind(kind, ...). También se
-  eliminan el import SettingVersionBody, el import ApiHelpers y el tipo Kind, que quedaron sin uso.
-  - TemplateInheritedSettings.test.ts:
-    - Se elimina createPair. Era un envoltorio que desestructuraba y volvía a armar el mismo objeto, y sus 9 usos pasan a
-  createConfigurationAndSecret.
-    - createConfigurationAndSecret se queda: tiene 12 consumidores que desestructuran { configuration, secret }, y ahora son dos llamadas
-  al método compartido. Ya no reconstruye los cuerpos de los Settings.
-  
-  Autorrevisión del diff
-  1. Los datos creados cambian ligeramente. Los valores y las expresiones de vault de createConfigurationAndSecret ahora incluyen el label,
-  como hacía createSettingOf. Antes solo llevaban el sufijo. Ninguna prueba lee esos campos (comprobé que .value, .vaultKey y .vaultId no
-  se usaban fuera de la función), y los campos sobrantes del retorno desaparecen.
-  2. La cobertura y las aserciones no cambian. Solo se tocaron funciones de preparación de datos.
-  3. Una duplicación fuera de alcance. TenantSettingsReadOnly.test.ts (de Peter) sigue construyendo los mismos cuerpos en línea. No lo
-  toqué por ser de #384.
-  4. Nombre del método. createSettingOfKind es descriptivo pero algo largo. Es un nombre fácil de cambiar si prefieres otro.
-  5. Tipo del parámetro. 'Configuration' | 'Secret' está escrito en línea en ApiHelpers, y KINDS en TemplateOwnSettings repite los mismos
-  literales. Son compatibles, pero la unión está en dos sitios.
-  6. Sin imports ni código huérfano. pnpm check lo confirma: no hay referencias a createSettingOf ni createPair.
- 
-▸ Credits: turn 8.94 • session 452.81 | Time: 1m 8s
+Continuamos en la fase 5 del plan de correcciones del PR #393, correspondiente al PBI AB#498940.
 
-  Revisé el diff del segundo bloque. Antes de ejecutar las pruebas E2E, verifica exclusivamente estos dos puntos:                          
-                                                                                                                                           
-  1. Determina si existe un tipo compartido en el repositorio que represente exactamente 'Configuration' | 'Secret' y que pueda            
-  reutilizarse en ApiHelpers.createSettingOfKind. No confundirlo con manifestPlacement, cuyos valores son 'Config' y 'Secret'.             
-                                                                                                                                           
-  2. Compara la creación de Settings en TenantSettingsReadOnly.test.ts con ApiHelpers.createSettingOfKind. Determina si el nuevo helper    
-  puede reutilizarse sin modificar los datos, el comportamiento ni la cobertura de las pruebas de Peter.                                   
-                                                                                                                                           
-  Proporciona evidencia concreta mediante archivos, números de línea y fragmentos relevantes.                                              
-                                                                                                                                           
-  Si no existe un tipo equivalente, conservar la unión actual es una alternativa válida. No propongas crear otro tipo únicamente para      
-  evitar repetir dos literales.                                                                                                            
-                                                                                                                                           
-  No modifiques archivos, no ejecutes pruebas, no repitas investigaciones anteriores y no amplíes el alcance.                              
-                                                                                                                                           
-  Responde en español, de manera breve y concreta.                                                                                         
- 
-    ▸ 3 steps · ran 3 commands                                                                                                         0.1s
+Los dos bloques anteriores están validados mediante pnpm check y 24/24 pruebas E2E UI exitosas.
 
-• 1. Tipo compartido para 'Configuration' | 'Secret'
-  
-  No hay un tipo compartido que coincida exactamente. Encontré dos candidatos, ninguno reutilizable:
-  
-  - e2e/ui/src/pages/TemplateSettingDrawer.ts:11: export type TemplateSettingKind = 'Configuration' | 'Secret'. Es el candidato exacto,
-  pero está en un page object que describe el drawer. Importarlo desde ApiHelpers acoplaría la infraestructura de datos con un page object,
-  lo que la separación de capas de ADR-005 no permite.
-  - e2e/shared/client/types.ts:43 y sharedUIComponents/src/models/clusterGroup.ts:2: EnvironmentType = 'Configuration' | 'Test' |
-  'Production'. Comparte un literal, pero es otro concepto.
-  
-  manifestPlacement es 'Config' | 'Secret' (e2e/shared/client/types.ts:119), así que no sirve.
-  
-  Conservar la unión en línea en ApiHelpers.ts:221 es la opción correcta. La duplicación en TemplateOwnSettings.test.ts:8 (KINDS) es de dos
-  literales y no justifica otro tipo.
-  
-  2. Comparación con TenantSettingsReadOnly.test.ts
-  
-  Peter no usa createSettingOfKind y su setup difiere en tres puntos:
-  
-  - Claves: e2e.cfg.${suffix} y e2e.sec.${suffix} (líneas 23-24 y 118-119). No llevan label. Mi helper genera e2e.cfg.<label>.<suffix>.
-  - Expresiones: e2e-value-${suffix} y e2e-vault-key-${suffix} (líneas 23-24 y 123-129). No llevan label. Mi helper las genera con label.
-  - Forma de llamada: usa api.createSetting directamente y reutiliza los ids y valores en el resto de la prueba (por ejemplo
-  configuration.value en la línea 71 y secret.vaultKey en la línea 94). Mi helper devuelve solo { key, id }, sin valor ni expresión.
-  
-  Por tanto, el helper no puede reutilizarse sin modificar los datos. Si se usara, el valor y las claves cambiarían. Como la prueba compara
-  el valor y los vault keys que devuelve el helper (líneas 71 y 94-95), habría que añadir esos campos al retorno. Eso sería una ampliación
-  del helper para un caso que hoy no lo necesita.
-  
-  Recomendación: no migrar TenantSettingsReadOnly.test.ts. Se queda con su creación en línea, que es de #384 y no es parte de este PBI. Si
-  se quisiera unificar en el futuro, habría que decidir primero si el label va en las claves de todas las pruebas.
-  
-  No modifiqué archivos ni ejecuté pruebas.
- 
-▸ Credits: turn 2.82 • session 455.63 | Time: 18s
+Trabaja exclusivamente en las siguientes correcciones de infraestructura de pruebas API:
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-haiku-5.5 · thinking · medium · ◑ 40%                                                           /workspaces/dev-portal ·
-(pbi/498940_support-product-versions-in-template-management)
+- Consolidar el helper local addOwn de TemplateOwnSettings.test.ts en TemplateDataHelper.
+- Reutilizar ProductDataHelper.createProduct para la creación de productos asociados a un Customer, evitando la construcción duplicada del payload.
 
-›  ask a question or describe a task ↵
+Utiliza las conclusiones de nuestras investigaciones anteriores.
+
+Antes de implementar:
+
+1. Comprueba si ya existen métodos equivalentes, tipos compartidos y convenciones aplicables.
+2. Revisa todos los consumidores de los métodos que serán modificados.
+3. Verifica que las firmas existentes puedan conservarse sin introducir cambios innecesarios.
+4. Comprueba el mecanismo de cleanup y el aislamiento de los datos.
+5. Preserva las respuestas, identificadores y datos que necesitan las aserciones actuales.
+
+Criterios obligatorios de calidad:
+
+- Reutilizar antes de crear.
+- Evitar abstracciones y wrappers innecesarios.
+- Mantener compatibilidad con los consumidores existentes.
+- No duplicar tipos compartidos.
+- Utilizar nombres descriptivos.
+- No introducir conversiones de tipos injustificadas.
+- Mantener la separación entre infraestructura API y UI.
+- Revisar críticamente el diff completo antes de entregar.
+
+Restricciones:
+
+- No eliminar pruebas funcionales.
+- No modificar todavía changeBuild, removeBuild ni pinnedBuilds, porque su necesidad depende de las decisiones arquitectónicas pendientes de Eli.
+- No modificar código de producción.
+- No modificar las correcciones de los bloques anteriores.
+- No trabajar en otros PBI.
+- No ejecutar commits ni push.
+
+Ejecuta pnpm check en e2e. No ejecutes todavía las pruebas E2E; las ejecutaré desde Docker.
+
+Si una decisión requiere ampliar el alcance o modificar el comportamiento funcional, detente y consulta.
+
+Entrega los archivos modificados, evidencia de reutilización, justificación técnica, resultados de comprobaciones estáticas y hallazgos de tu autorrevisión.
+
+Responde en español. Todo el código y los comentarios deben estar en inglés.
