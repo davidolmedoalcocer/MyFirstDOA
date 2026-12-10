@@ -1,1 +1,43 @@
---project=admin-ui "TemplateOwnSettings|TemplateInheritedSettings|TenantSettingsReadOnly" --workers=1
+La validación E2E del sexto bloque falló: 19 pruebas fallidas y 4 exitosas.
+
+Evidencia obtenida del reporte de Playwright:
+
+- La Configuration se crea correctamente.
+- La fila existe en la tabla.
+- El chip Source muestra Template.
+- expectRowSource falla dentro de waitForRow, en TenantSettingsTab.ts:84, después de 5000 ms.
+- Pick Locator identifica el texto del chip mediante locator('.chip__label > slot').
+- El ARIA snapshot muestra text: Template.
+
+Investiga la causa raíz del fallo del nuevo predicado rowShowsSource.
+
+Antes de modificar código:
+
+1. Revisa el trace existente en e2e/playwright-report y la implementación real de infios-chip.
+2. Verifica cómo getTableRows y getTableCells representan las filas y sus celdas.
+3. Determina por qué el selector infios-chip con filter({ hasText }) no encuentra la fila.
+4. Revisa los mecanismos existentes de @infios/uikit.test para localizar componentes y textos dentro de las celdas.
+5. Sustenta la solución con evidencia del DOM y del código existente.
+
+Implementa únicamente la corrección mínima una vez identificada la causa raíz.
+
+Restricciones:
+
+- No utilizar clases CSS internas del UIKit.
+- No aumentar el timeout.
+- No regresar a buscar Source mediante texto parcial de toda la fila.
+- No debilitar las aserciones.
+- No introducir mecanismos alternativos que oculten errores.
+- No modificar código de producción.
+- Conservar la reutilización de TenantSettingsTab.
+- No modificar otros bloques.
+
+Ejecuta pnpm check y realiza una autorrevisión crítica del diff.
+
+Reporta la causa raíz, la evidencia que la demuestra, la solución aplicada y los riesgos pendientes.
+
+Si no puedes demostrar la causa raíz, no modifiques el código.
+
+No ejecutes E2E, commits ni push.
+
+Responde en español. Código y comentarios en inglés.
