@@ -1,1 +1,1 @@
-ui/tests/tenantUi/AddProducts.test.ts --workers=1
+git -C /workspaces/dev-portal status --short && git -C /workspaces/dev-portal --no-pager diff HEAD --stat && git -C /workspaces/dev-portal diff HEAD --check
