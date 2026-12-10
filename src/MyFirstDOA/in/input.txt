@@ -1,125 +1,35 @@
-• Quité el parámetro templateId sin uso de GivenSettings y ajusté sus 5 llamadas. Las 26 pruebas de TemplateProductBuildServiceTests pasan.
-  No toqué ningún otro archivo y no ejecuté E2E ni commits.
-  
-  Hallazgos clasificados
-  
-  Bloqueantes en este bloque: ninguno. El riesgo bloqueante vigente sigue siendo el del bloque 9: mientras el frontend haga Change Version
-  con DELETE y luego POST, un destino rechazado le hace perder el producto al usuario.
-  
-  Necesario (precisión de una prueba): Create_WhenRemovingAnOwnSettingFails_ShouldNotCommitAndNotRecompute afirma más de lo que demuestra.
-  Con un solo Setting coincidente, el borrado falla antes de llegar a Recompute, así que Recompute Never se cumple por construcción. Con
-  dos coincidencias, un mock sí vería la primera llamada a Recompute, porque lo que lo difiere es AfterCommitQueue, no el servicio (punto
-  3).
-  - Solución mínima: quitar las dos líneas de Recompute Never y el "AndNotRecompute" del nombre. La garantía de no emitir ante rollback ya
-  la prueba AfterCommitQueueSqliteTests.
-  
-  Mejoras opcionales con beneficio demostrado:
-  1. Duplicación en las pruebas API (punto 4).
-  2. Duplicación en las pruebas unitarias (punto 4).
-  3. Variable redundante en Update: var target se asigna a newTarget justo después. Bastaría newTarget = await
-  LoadEligibleTargetAsync(...). Hoy lo usa el resto del bloque y funciona; solo ahorra una línea.
-  4. Prueba real de rollback con PostgreSQL (punto 5).
-  
-  2. Mismo DbContext y misma transacción (evidencia)
-  - Program.cs:21: AddDbContext<DevPortalDbContext> registra el contexto con la vida útil por defecto, que es por alcance (scoped).
-  - RegisterToDIAttribute.cs:12: [RegisterToDI] usa ServiceLifetime.Scoped por defecto.
-  - TemplateProductBuildRepository, ProductBuildRepository, ProductVersionSettingRepository y TemplateSettingRepository reciben
-  DevPortalDbContext context en el constructor. TemplateProductBuildService y ReferenceStatusService también son [RegisterToDI], así que en
-  una petición todos usan la misma instancia.
-  - BaseRepository.cs:120-123: BeginTransactionAsync es context.Database.BeginTransactionAsync. CreateAsync, UpdateAsync y DeleteAsync
-  terminan en context.SaveChangesAsync (líneas 48-100). Todos los SaveChanges de esos repositorios quedan dentro de la transacción de ese
-  contexto.
-  - AfterCommitQueue también recibe el mismo DevPortalDbContext y se asocia a él (AfterCommitQueue.cs, constructor).
-  
-  Conclusión: sí participan en la misma transacción. Las pruebas con mocks no lo demuestran, solo este cableado.
-  
-  3. Recompute frente a commit y rollback (evidencia)
-  - ReferenceStatusService.cs:17: Recompute solo encola la acción en AfterCommitQueue.
-  - AfterCommitQueue.Enqueue: con una transacción abierta guarda la acción marcada con el id de esa transacción. OnCommitted(id) ejecuta
-  solo las que llevan ese id y vacía el resto. OnAbandoned(id) las descarta.
-  - Caso pedido (la primera asociación se elimina bien y la segunda falla): la primera Recompute queda en cola marcada con la transacción.
-  La excepción sale del await using, la transacción se descarta sin commit ni evento y la cola nunca ejecuta esa acción. Si más adelante
-  hay otro commit en el mismo alcance, descarta lo que no lleve su id. Lo prueba
-  AfterCommitQueueSqliteTests.Enqueue_UnderATransactionDisposedByAnException_NeverRunsEvenOnTheNextCommit (línea 106), que tiene
-  exactamente esa forma.
-  - El orden del código (borrar, encolar, commit al final) es el correcto: el recálculo corre sobre datos confirmados.
-  
-  4. Duplicación entre pruebas
-  
-  Bloque 10 (7 unitarias, 6 API) frente al bloque 9:
-  
-  ┌───────────────────────┬────────────────────────────────────┬────────────────────────────────────────────────────────────────────┐
-  │ Prueba nueva          │ Se solapa con                      │ Evaluación                                                         │
-  ├───────────────────────┼────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ API "a refused change │ API del bloque 9 "changing the     │ La parte nueva es la fila propia intacta. El rechazo ocurre antes  │
-  │ keeps the own … and   │ version to a Deprecated one is     │ de cualquier lógica de Settings, así que repetirlo por             │
-  │ the pinned version"   │ refused (PATCH/PUT)", que ya       │ Configuration y Secret no aporta. Mejor una sola ejecución, o      │
-  │ (×2 tipos)            │ comprueba que la fila no cambia    │ añadir la aserción de la fila propia a la del bloque 9.            │
-  ├───────────────────────┼────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ API "changing to a    │ Unitaria Update_ToAnotherVersion_… │ La coincidencia se decide por SettingId y no por tipo. La API      │
-  │ version that requires │                                    │ aporta la traducción real de la consulta a PostgreSQL. Con un solo │
-  │ a … removes the own   │                                    │ tipo basta.                                                        │
-  │ association" (×2)     │                                    │                                                                    │
-  ├───────────────────────┼────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ API "pinning …        │ Unitaria                           │ Igual: la API cubre la consulta real, el catálogo y HasReferences. │
-  │ removes the own       │ Create_ShouldRemoveOnlyTheOwnSetti │ Lo valioso, sin duplicar.                                          │
-  │ association and keeps │ ngsTheVersionRequires…             │                                                                    │
-  │ the rest" (×2)        │                                    │                                                                    │
-  ├───────────────────────┼────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ Unitaria              │ Theory del bloque 9                │ Mismo camino. Se cubre añadiendo dos Verify a la Theory.           │
-  │ Create_WhenTheTargetI │ Create_WhenTheVersionIsNotReleased │                                                                    │
-  │ sRefused_ShouldOpenNo │ …                                  │                                                                    │
-  │ TransactionAndRemoveN │                                    │                                                                    │
-  │ othing                │                                    │                                                                    │
-  ├───────────────────────┼────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ Unitaria              │ Update_ThatKeepsADeprecatedBuild_… │ Mismo camino. Basta una línea Verify ahí.                          │
-  │ Update_ThatKeepsTheBu │ (bloque 9)                         │                                                                    │
-  │ ild_ShouldRemoveNoOwn │                                    │                                                                    │
-  │ Settings              │                                    │                                                                    │
-  └───────────────────────┴────────────────────────────────────┴────────────────────────────────────────────────────────────────────┘
-  
-  Reducción recomendada sin perder cobertura: de 6 pruebas API a 3 (una por escenario) y dos unitarias menos. Es una decisión de criterio,
-  en línea con lo que pidió Eli sobre pruebas redundantes.
-  
-  5. Rollback real
-  - Con la infraestructura existente solo es posible en PostgreSQL. El proveedor InMemory de RepositoryTestBase no implementa
-  transacciones. AfterCommitQueueSqliteTests usa SQLite con tablas en bruto, porque el modelo EF no se crea ahí.
-  - El mecanismo que sí lo permite es PostgresFactAttribute y la base de datos temporal por prueba de ProductVersionRowLockPostgresTests
-  (variable DEVPORTAL_TEST_POSTGRES). Con eso se podría construir el servicio real con repositorios reales sobre PostgreSQL, forzar el
-  fallo de la segunda eliminación con un repositorio derivado que lance en DeleteAsync (es virtual), y comprobar que la fila nueva y la
-  primera propia siguen donde estaban.
-  - Coste: una prueba, que quedaría omitida por defecto, como las 15 omitidas actuales.
-  - Valoración: no es necesaria para cerrar el bloque, porque el cableado del punto 2 y await using ya lo garantizan. Es la única forma de
-  demostrar el rollback real, por lo que la recomiendo si el equipo quiere ese respaldo.
-  - Una prueba API no puede forzar el fallo del segundo borrado de forma determinista.
-  
-  6. Revisión del código nuevo
-  - Sin comentarios obsoletos en el servicio. Los <remarks> de Create y Update describen lo que hacen.
-  - Nombres coherentes. GivenBuild/GivenRow/GivenSettings frente a Moved/Own mezclan estilo, pero es cosmético y no lo toco.
-  - Dependencias: tres repositorios y un servicio nuevos en el constructor, todos usados. No hay abstracciones nuevas.
-  - No encontré lógica incorrecta. El borrado va entre la escritura y el commit, la validación del destino va antes de abrir la transacción
-  y un Update sin cambio de build no entra a la transacción.
-  
-  7. Garantizar la regla en TemplateSettingService y en las copias
-  
-  Se puede hacer con lo que ya existe, sin repositorio nuevo:
-  - TemplateSettingService: ValidateModel es el único punto de entrada de Create (línea 18) y de ValidateUpdate. Faltan las versiones
-  fijadas de la plantilla: ITemplateProductBuildRepository.CreateQuery().Where(tpv => tpv.TemplateId == …) (precedente en
-  TemplateService.CreateFromTemplate) y luego IProductVersionSettingRepository.GetSettingIdsByProductBuildAsync(buildIds). Una consulta con
-  ProductBuild directa no sirve: ProductBuild no tiene navegación hacia TemplateProductBuild. Habría que inyectar esos dos repositorios al
-  servicio. La decisión pendiente es el código del rechazo (409 como el duplicado, o 422).
-  - CreateFromTenant (TemplateService.cs:156-172) copia todos los Settings del tenant como propios. Con
-  GetSettingIdsByProductBuildAsync(copiedBuildIds) se obtienen los requeridos por los builds copiados y se excluyen antes del bucle.
-  - CreateFromTemplate copia las filas del origen tal cual: queda consistente solo si el origen ya lo estaba, y los datos antiguos con
-  coincidencias se propagan.
-  - Ninguna de las dos copias pasa por TemplateProductBuildService: no heredan el guard de versiones ni la eliminación de coincidencias.
-  Eso queda como decisión de alcance.
-  
-  No implementé nada de este punto.
- 
-▸ Credits: turn 16.30 • session 694.17 | Time: 1m 51s
+Implementa los siguientes ajustes derivados de la revisión del bloque 10 del PR #393, PBI AB#498940.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◕ 69%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+1. Corrige el nombre de Create_WhenRemovingAnOwnSettingFails_ShouldNotCommitAndNotRecompute y elimina la aserción Recompute Never que no demuestra el comportamiento general ante rollback.
 
-›  ask a question or describe a task ↵
+2. Consolida Create_WhenTheTargetIsRefused_ShouldOpenNoTransactionAndRemoveNothing dentro de la Theory existente del bloque 9, conservando sus aserciones relevantes.
+
+3. Consolida Update_ThatKeepsTheBuild_ShouldRemoveNoOwnSettings dentro de la prueba existente Update_ThatKeepsADeprecatedBuild_ShouldUpdateWithoutCheckingIt.
+
+4. Reduce las seis pruebas API de coincidencias a tres escenarios, sin perder cobertura:
+   - Add Product elimina exclusivamente las asociaciones coincidentes y conserva el catálogo.
+   - Change Version elimina las asociaciones coincidentes.
+   - Una actualización rechazada conserva tanto la asociación propia como la versión anterior.
+
+Para el primer escenario, evalúa utilizar una Configuration y un Secret dentro de una misma prueba, reutilizando los helpers existentes, para conservar cobertura de ambos tipos sin repetir todo el escenario.
+
+Para el escenario rechazado, verifica si puede integrarse en una prueba existente del bloque 9 de manera más sencilla, sin introducir acoplamiento innecesario.
+
+5. Simplifica la variable redundante target/newTarget en Update, siempre que no perjudique la legibilidad ni el análisis de nulabilidad.
+
+RESTRICCIONES
+
+- No modificar el comportamiento funcional.
+- No agregar pruebas nuevas de rollback en PostgreSQL en este paso.
+- No modificar Tenant Management.
+- No modificar todavía TemplateSettingService ni las operaciones de copia.
+- No introducir helpers o abstracciones innecesarias.
+- No ejecutar E2E, commits ni push.
+
+Ejecuta las pruebas unitarias directamente afectadas y pnpm check en e2e.
+
+Realiza una autorrevisión final considerando específicamente la retroalimentación de Eli sobre duplicación, simplicidad, reutilización y mantenimiento de pruebas.
+
+Entrega el diff, la cantidad anterior y nueva de pruebas, la cobertura conservada y los resultados de validación.
+
+Responde en español. Código y comentarios en inglés.
