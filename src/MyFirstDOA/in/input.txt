@@ -1,1 +1,1 @@
---project=admin-ui --grep "a Configuration can be created for the template" --workers=1
+--project=admin-ui "TemplateOwnSettings|TemplateInheritedSettings|TenantSettingsReadOnly" --workers=1
