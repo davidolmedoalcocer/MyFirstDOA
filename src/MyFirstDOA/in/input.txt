@@ -1,25 +1,63 @@
-La ejecución API E2E del bloque 10 terminó con 35 pruebas exitosas y una fallida.
+• Corregí la aserción que fallaba. Ahora compara los tres campos de la asociación con la convención del archivo, y las cifras cuadran con
+  36. pnpm check en e2e pasa. No ejecuté E2E, commits ni push, ni modifiqué código de producción.
+  
+  1. Cómo comparan las pruebas existentes
+  
+  - ownRows devuelve filas de la colección, no respuestas POST. ownRows llama a values() (EntitySet.ts:80-86), que devuelve body.value[].
+  Esas filas no traen @odata.context.
+  - addSettingToTemplate devuelve la respuesta del POST, que sí trae @odata.context además de los campos (TemplateDataHelper.ts, .json()
+  sobre create).
+  - Convención en el archivo: las pruebas que comparan una asociación con ownRows lo hacen con un objeto literal de tres campos. Lo
+  muestran las líneas 80 y 128 de TemplateOwnSettings.test.ts: toEqual([{ id: row.id, templateId, settingId: after.id }]). Ninguna prueba
+  del repositorio compara directamente un POST con una colección.
+  
+  2. Corrección aplicada
+  
+  e2e/api/tests/TemplateOwnSettings.test.ts:
+  
+  -      expect(await ownRows(api, templateId)).toEqual([keptRow])
+  -      expect(await ownRows(api, otherTemplateId)).toEqual([otherTemplateRow])
+  +      expect(await ownRows(api, templateId)).toEqual([{ id: keptRow.id, templateId, settingId: unrelated.id }])
+  +      expect(await ownRows(api, otherTemplateId)).toEqual([
+  +        { id: otherTemplateRow.id, templateId: otherTemplateId, settingId: coincidingConfig.id },
+  +      ])
+  - Cantidad de filas e identificadores: intactos. toEqual sigue exigiendo exactamente una fila con ese id, y templateId/settingId son las
+  mismas referencias que antes.
+  - No hice ningún helper nuevo.
+  
+  3. Resto de aserciones del bloque 10
+  
+  - otherTemplateRow: tenía el mismo problema y ya está corregido.
+  - Pruebas de Change Version y de rechazo: no comparan objetos POST. El rechazo usa expect(… count("templateId eq …")).toBe(1) y
+  pinnedBuilds con objectContaining, que es seguro con cualquier campo extra.
+  - TemplateInheritedSettings: compara own.id, no el objeto.
+  - Nada más en el bloque usa toEqual sobre una respuesta POST.
+  
+  4. Cantidad de pruebas: 37 esperadas, 36 ejecutadas
+  
+  El --list estático (sin ejecutar nada) cuenta hoy 35 pruebas API de plantillas: TemplateOwnSettings 14, TemplateProductVersions 10 y
+  TemplateInheritedSettings 11. Eso significa que el bloque 10 es un cambio neto de +1 respecto al bloque 9, que ya estaba validado con 35:
+  
+  - En el bloque 9, TemplateOwnSettings tenía una sola prueba de coincidencia: "pinning a version that requires a Setting the template
+  already holds…".
+  - En el bloque 10 esa prueba pasó a dos: la de Add Product (una prueba con Configuration y Secret) y la de Change Version. Neto: +1.
+  - La prueba de rechazo no es nueva en el conteo: se extendió la prueba de TemplateProductVersions que ya existía en el bloque 9 (PATCH y
+  PUT).
+  
+  Las cuentas dan 35 + 1 = 36, que es lo que se ejecutó. Mi expectativa de 37 estaba mal: asumí +2 (las dos pruebas nuevas) sin restar la
+  de coincidencia del bloque 9 que sustituyen. No se perdió ninguna prueba, es la misma que se transformó. Si el 37 venía de un recuento
+  del equipo, conviene cotejarlo con ese recuento, pero desde el código el número correcto es 36.
+  
+  5. Autorrevisión
+  
+  - Duplicación: ninguna. La corrección usa la convención ya presente y no añade helpers.
+  - Debilitamiento: ninguno. Las dos aserciones siguen fijando la fila exacta por id, templateId y settingId, y el número de filas.
+  - Riesgo residual: las pruebas API no se han ejecutado tras este cambio, así que la confirmación sigue siendo tu corrida en Docker.
+ 
+▸ Credits: turn 5.67 • session 708.99 | Time: 1m 12s
 
-El fallo está en TemplateOwnSettings.test.ts:198:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-haiku-5.5 · thinking · medium · ◕ 63%                                                           /workspaces/dev-portal ·
+(pbi/498940_support-product-versions-in-template-management)
 
-expect(await ownRows(api, templateId)).toEqual([keptRow])
-
-El diff de Playwright muestra que id, settingId y templateId coinciden. La única diferencia es que keptRow contiene @odata.context, mientras que el elemento devuelto por ownRows no lo contiene.
-
-Realiza exclusivamente lo siguiente:
-
-1. Comprueba cómo las pruebas existentes comparan entidades devueltas por POST y GET de colecciones OData.
-2. Reutiliza la convención existente para comparar los campos relevantes de la asociación.
-3. Conserva la comprobación exacta de la cantidad de filas y de sus identificadores.
-4. Revisa las demás aserciones nuevas del bloque 10 para evitar el mismo error, particularmente la comparación con otherTemplateRow.
-5. Aclara la cantidad de pruebas: esperábamos 37, pero se ejecutaron 36. Comprueba si corresponde a la sustitución de una prueba preexistente por dos nuevas.
-
-No modifiques código de producción ni debilites las aserciones.
-
-No crees helpers nuevos si existe una solución sencilla siguiendo las convenciones del repositorio.
-
-Ejecuta pnpm check en e2e y realiza una autorrevisión del diff.
-
-No ejecutes E2E, commits ni push.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
