@@ -1,70 +1,406 @@
-• Los dos comentarios (Eli 4861884383 y Peter 4861971111) están aplicados. Solo se tocaron archivos de e2e/ui, y no hay cambios en código
-  de producción ni en los otros grupos de helpers. tsc --noEmit, ESLint (0 errores) y Prettier pasan sobre los archivos tocados. No ejecuté
-  la suite E2E ni pnpm check completo, y la verificación del control positivo y del orden descendente con estados mixtos queda para tu
-  corrida de Docker.
-  
-  Archivos modificados
-  
-  - e2e/ui/src/utils/ApiHelpers.ts
-  - e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
-  - e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
-  - e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
-  
-  Cambios
-  
-  ApiHelpers.ts
-  - Método único createProductWithVersions(product, versions). Sustituye a createReleasedProductWithVersions y a la función local del test.
-    - product acepta el objeto de TestHelpers.generateProductNames o un string, igual que createProduct.
-    - Cada versión es { version, status?, settingIds? }. status por defecto es Released y settingIds por defecto es vacío.
-    - Las versiones se crean de mayor a menor (ADR-004 Decisión 4).
-    - Los Settings se asignan antes de añadir el Build y liberar.
-    - Cada versión recibe un Build con su nombre. Eso conserva el comportamiento del helper que usaba registerProductBuild, incluso en las
-  versiones InDevelopment y Removed.
-    - Released y Deprecated se liberan. Deprecated se depreca después. Removed solo es posible en una versión no liberada.
-    - Devuelve { releaseBuildIds, versionIds }. releaseBuildIds solo se rellena para Released y Deprecated, como antes, y versionIds para
-  todas.
-    - El borrado del producto sigue registrado con cleanup a través de createProduct.
-  
-  - createReleasedProductRequiring(product, settingIds) se conserva. Tiene 14 consumidores, así que no queda sin uso. Ahora delega en el
-  método nuevo y acepta el objeto de nombres.
-  - Eliminado: createReleasedProductWithVersions. Su único consumidor directo se migró.
-  
-  Pruebas
-  - TemplateProductVersions.test.ts:
-    - Se borra la función local createProductWithVersions con VersionSpec y los imports que quedaron sin uso.
-    - Las cuatro pruebas usan api.createProductWithVersions y TestHelpers.generateProductNames.
-  
-  - TemplateInheritedSettings.test.ts:
-    - Los 12 nombres escritos a mano pasan a generateProductNames.
-    - La prueba de cambio de versión usa { releaseBuildIds } del método nuevo.
-    - La prueba de dos productos con el mismo Setting compara contra productName.
-    - La de quitar un producto usa alphaProduct.productName.
-  
-  - TemplateOwnSettings.test.ts: los dos productos pasan a generateProductNames.
-  
-  Control positivo de "no lista un producto sin versión Released"
-  
-  generateProductNames genera un sufijo distinto por llamada, así que ya no sirve buscar por un sufijo compartido. Los dos productos usan
-  la misma etiqueta ('Mixed'), de modo que sus nombres comparten el prefijo e2e-mixed-. La búsqueda usa ese prefijo: productName.slice(0,
-  productName.lastIndexOf('-') + 1). El producto elegible sigue sirviendo de control de que el listado ya cargó.
-  
-  Riesgos pendientes
-  
-  - Orden descendente con estados mixtos. Antes las pruebas creaban las versiones en orden ascendente, y ahora todas se crean descendente.
-  Revisé la validación del servicio y la única regla de creación es la de duplicados, así que no esperaba problemas. No lo he podido ver
-  ejecutarse.
-  - Búsqueda por prefijo. Funciona porque el buscador del drawer filtra por productName (ProductDrawer.vue:226-231). Depende de que
-  generateProductNames ponga el sufijo después del último guion, como ahora.
-  - Visualización del producto. El nombre de pantalla pasa de ser el mismo productName a displayName (E2E <Label> <suffix>). Las pruebas
-  siguen buscando por productName, como las de tenant.
-  - Etiquetas de producto. Las etiquetas (Inh, Ro, Alpha, etc.) son nuevas. No chocan entre pruebas porque cada nombre lleva su propio
-  sufijo.
-  
-  No encontré ninguna decisión no contemplada que obligara a detenerme.
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git --no-pager diff
+diff --git a/e2e/ui/src/utils/ApiHelpers.ts b/e2e/ui/src/utils/ApiHelpers.ts
+index e8766e56..009b9db1 100644
+--- a/e2e/ui/src/utils/ApiHelpers.ts
++++ b/e2e/ui/src/utils/ApiHelpers.ts
+@@ -20,6 +20,7 @@ import type {
+   ITemplateProduct,
+   ITemplateProductBuild,
+   ITenant,
++  ProductVersionStatus,
+   RegisterProductBuildResult,
+   SettingVersionBody,
+ } from '../../../shared/client'
+@@ -605,49 +606,64 @@ export class ApiHelpers {
+   }
  
-▸ Credits: turn 18.01 • session 437.08 | Time: 2m 17s
-
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 41%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
-
-›  ask a question or describe a task ↵
+   /**
+-   * Creates a global product with several Released versions, each requiring the Settings given for it. The Settings
+-   * are assigned while a version is still In Development, because the release lock refuses new ones afterwards. The
+-   * product's delete is registered with `cleanup`; deleting it removes its versions, their Builds and what a
+-   * template pinned on them.
++   * Creates a global product with several versions, each taken to its status and requiring the Settings given for it.
++   * The Settings are assigned while a version is still In Development, because the release lock refuses new ones
++   * afterwards. Every version gets one Build named after it, which is the release Build of a Released or Deprecated
++   * version. The product's delete is registered with `cleanup`; deleting it removes its versions, their Builds and what
++   * a template pinned on them.
+    *
+    * The versions are created from the highest down. A new version copies the requirements of the nearest version
+    * below it (ADR-004 Decision 4), so this way each version has exactly the Settings given for it and none of the
+    * others.
+-   * @param productName - The product's name. Give each test its own.
+-   * @param versions - The versions to create, each with the Settings it requires (from {@link createSetting}).
+-   * @returns The id of each version's release Build, by version, which a template pins.
+-   * @throws {Error} If the product, a version, a requirement or a release is rejected.
+-   */
+-  async createReleasedProductWithVersions(
+-    productName: string,
+-    versions: { version: string; settingIds: string[] }[],
+-  ): Promise<Map<string, string>> {
+-    const productId = await this.createProduct(productName)
++   * @param product - The product's names, from `TestHelpers.generateProductNames`, or one name used as its Name,
++   *   Namespace and Display Name. Give each test its own.
++   * @param versions - The versions to create. `status` defaults to `Released` and `settingIds` (from
++   *   {@link createSetting}) to none. A `Deprecated` version is released first, and `Removed` is only possible on a
++   *   version that was never released.
++   * @returns The id of each version's release Build, by version, for the Released and Deprecated ones, which a
++   *   template pins; and the id of every version, by version.
++   * @throws {Error} If the product, a version, a requirement or a lifecycle action is rejected.
++   */
++  async createProductWithVersions(
++    product: Pick<IProduct, 'displayName' | 'productName' | 'namespace'> | string,
++    versions: { version: string; status?: ProductVersionStatus; settingIds?: string[] }[],
++  ): Promise<{ releaseBuildIds: Map<string, string>; versionIds: Map<string, string> }> {
++    const productId = await this.createProduct(product)
+     const byVersionDescending = [...versions].sort((a, b) =>
+       b.version.localeCompare(a.version, undefined, { numeric: true }),
+     )
+     const releaseBuildIds = new Map<string, string>()
+-    for (const { version, settingIds } of byVersionDescending) {
++    const versionIds = new Map<string, string>()
++    for (const { version, status = 'Released', settingIds = [] } of byVersionDescending) {
+       const versionId = await this.addProductVersion(productId, version)
++      versionIds.set(version, versionId)
+       for (const settingId of settingIds) await this.assignSettingToProductVersion(versionId, settingId)
+       const buildId = await this.addProductBuild(versionId, version)
+-      await this.releaseProductVersion(versionId, buildId)
+-      releaseBuildIds.set(version, buildId)
++      if (status === 'Released' || status === 'Deprecated') {
++        await this.releaseProductVersion(versionId, buildId)
++        releaseBuildIds.set(version, buildId)
++      }
++      if (status === 'Deprecated') await this.deprecateProductVersion(versionId)
++      if (status === 'Removed') await this.removeProductVersion(versionId)
+     }
+-    return releaseBuildIds
++    return { releaseBuildIds, versionIds }
+   }
+ 
+   /**
+    * Creates a global product whose Released version 1.0.0 requires the given Settings, as
+-   * {@link createReleasedProductWithVersions} does for one version.
+-   * @param productName - The product's name. Give each test its own.
++   * {@link createProductWithVersions} does for one version.
++   * @param product - The product's names, from `TestHelpers.generateProductNames`, or one name used as its Name,
++   *   Namespace and Display Name. Give each test its own.
+    * @param settingIds - The Settings the version requires, from {@link createSetting}.
+    * @returns The id of the version's release Build, which a template pins.
+    * @throws {Error} If the product, a requirement or the release is rejected.
+    */
+-  async createReleasedProductRequiring(productName: string, settingIds: string[]): Promise<string> {
+-    const builds = await this.createReleasedProductWithVersions(productName, [{ version: '1.0.0', settingIds }])
+-    return builds.get('1.0.0') as string
++  async createReleasedProductRequiring(
++    product: Pick<IProduct, 'displayName' | 'productName' | 'namespace'> | string,
++    settingIds: string[],
++  ): Promise<string> {
++    const { releaseBuildIds } = await this.createProductWithVersions(product, [{ version: '1.0.0', settingIds }])
++    return releaseBuildIds.get('1.0.0') as string
+   }
+ 
+   /**
+diff --git a/e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts b/e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+index 11a0686e..afe71123 100644
+--- a/e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
++++ b/e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
+ import { expect } from '@playwright/test'
+ import { test } from '../../src/fixtures/UiFixture'
+ import { TemplateDashboardPage } from '../../src/pages'
++import { TestHelpers } from '../../src/utils'
+ import type { ApiHelpers } from '../../src/utils'
+ 
+ /** A Configuration with a literal value and a Secret read from a vault, each with a key of its own. */
+@@ -37,7 +38,8 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       const suffix = randomUUID().slice(0, 8)
+       const templateName = `e2e-template-${suffix}`
+       const { configuration, secret } = await createConfigurationAndSecret(api, suffix, 'inh')
+-      const buildId = await api.createReleasedProductRequiring(`e2e-tpl-inh-${suffix}`, [configuration.id, secret.id])
++      const product = TestHelpers.generateProductNames('Inh')
++      const buildId = await api.createReleasedProductRequiring(product, [configuration.id, secret.id])
+       const templateId = await api.createTemplate(templateName)
+       await api.addProductBuildToTemplate(templateId, buildId)
+       const dashboard = new TemplateDashboardPage(page)
+@@ -64,7 +66,8 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       const templateName = `e2e-template-${suffix}`
+       const inherited = await createConfigurationAndSecret(api, suffix, 'inh')
+       const own = await createConfigurationAndSecret(api, suffix, 'own')
+-      const buildId = await api.createReleasedProductRequiring(`e2e-tpl-ro-${suffix}`, [
++      const product = TestHelpers.generateProductNames('Ro')
++      const buildId = await api.createReleasedProductRequiring(product, [
+         inherited.configuration.id,
+         inherited.secret.id,
+       ])
+@@ -100,8 +103,10 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       const suffix = randomUUID().slice(0, 8)
+       const templateName = `e2e-template-${suffix}`
+       const { configuration } = await createConfigurationAndSecret(api, suffix, 'shared')
+-      const firstBuildId = await api.createReleasedProductRequiring(`e2e-tpl-first-${suffix}`, [configuration.id])
+-      const secondBuildId = await api.createReleasedProductRequiring(`e2e-tpl-second-${suffix}`, [configuration.id])
++      const firstProduct = TestHelpers.generateProductNames('First')
++      const secondProduct = TestHelpers.generateProductNames('Second')
++      const firstBuildId = await api.createReleasedProductRequiring(firstProduct, [configuration.id])
++      const secondBuildId = await api.createReleasedProductRequiring(secondProduct, [configuration.id])
+       const templateId = await api.createTemplate(templateName)
+       await api.addProductBuildToTemplate(templateId, firstBuildId)
+       await api.addProductBuildToTemplate(templateId, secondBuildId)
+@@ -114,8 +119,8 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       await configurationsTab.expectRowSource(configuration.key, 'Product Version')
+       await configurationsTab.expectRowCount(configuration.key, 1)
+       // The one row says both versions it comes from.
+-      await expect(await configurationsTab.getRow(configuration.key)).toContainText(`e2e-tpl-first-${suffix}`)
+-      await expect(await configurationsTab.getRow(configuration.key)).toContainText(`e2e-tpl-second-${suffix}`)
++      await expect(await configurationsTab.getRow(configuration.key)).toContainText(firstProduct.productName)
++      await expect(await configurationsTab.getRow(configuration.key)).toContainText(secondProduct.productName)
+     },
+   )
+ 
+@@ -138,10 +143,11 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+     { tag: '@pbi-498940' },
+     async ({ page, api }) => {
+       const suffix = randomUUID().slice(0, 8)
+-      const productName = `e2e-tpl-add-${suffix}`
++      const product = TestHelpers.generateProductNames('Add')
++      const { productName } = product
+       const templateName = `e2e-template-${suffix}`
+       const { configuration, secret } = await createConfigurationAndSecret(api, suffix, 'add')
+-      await api.createReleasedProductRequiring(productName, [configuration.id, secret.id])
++      await api.createReleasedProductRequiring(product, [configuration.id, secret.id])
+       await api.createTemplate(templateName)
+       const dashboard = new TemplateDashboardPage(page)
+       const { productTab, configurationsTab, secretsTab } = dashboard
+@@ -179,17 +185,18 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       { tag: '@pbi-498940' },
+       async ({ page, api }) => {
+         const suffix = randomUUID().slice(0, 8)
+-        const productName = `e2e-tpl-change-${suffix}`
++        const product = TestHelpers.generateProductNames('Change')
++        const { productName } = product
+         const templateName = `e2e-template-${suffix}`
+         const old = await createPair(api, suffix, 'old')
+         const next = await createPair(api, suffix, 'new')
+         const shared = await createPair(api, suffix, 'shared')
+-        const builds = await api.createReleasedProductWithVersions(productName, [
++        const { releaseBuildIds } = await api.createProductWithVersions(product, [
+           { version: '1.0.0', settingIds: [old.configuration.id, old.secret.id, shared.configuration.id] },
+           { version: '2.0.0', settingIds: [next.configuration.id, next.secret.id, shared.configuration.id] },
+         ])
+         const templateId = await api.createTemplate(templateName)
+-        await api.addProductBuildToTemplate(templateId, builds.get('1.0.0') as string)
++        await api.addProductBuildToTemplate(templateId, releaseBuildIds.get('1.0.0') as string)
+         const dashboard = new TemplateDashboardPage(page)
+         const { configurationsTab, secretsTab } = dashboard
+ 
+@@ -237,12 +244,14 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+         const alpha = await createPair(api, suffix, 'alpha')
+         const beta = await createPair(api, suffix, 'beta')
+         const shared = await createPair(api, suffix, 'shared')
+-        const alphaBuildId = await api.createReleasedProductRequiring(`e2e-tpl-alpha-${suffix}`, [
++        const alphaProduct = TestHelpers.generateProductNames('Alpha')
++        const betaProduct = TestHelpers.generateProductNames('Beta')
++        const alphaBuildId = await api.createReleasedProductRequiring(alphaProduct, [
+           alpha.configuration.id,
+           alpha.secret.id,
+           shared.configuration.id,
+         ])
+-        const betaBuildId = await api.createReleasedProductRequiring(`e2e-tpl-beta-${suffix}`, [
++        const betaBuildId = await api.createReleasedProductRequiring(betaProduct, [
+           beta.configuration.id,
+           shared.configuration.id,
+         ])
+@@ -258,7 +267,7 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+         await secretsTab.open()
+         await secretsTab.expectRowSource(alpha.secret.key, 'Product Version')
+ 
+-        await dashboard.removeProduct(`e2e-tpl-alpha-${suffix}`)
++        await dashboard.removeProduct(alphaProduct.productName)
+ 
+         // Alpha's own Settings are gone, and the one beta's version also requires stays, once.
+         await configurationsTab.open()
+@@ -284,11 +293,12 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       { tag: '@pbi-498940' },
+       async ({ page, api }) => {
+         const suffix = randomUUID().slice(0, 8)
+-        const productName = `e2e-tpl-last-${suffix}`
++        const product = TestHelpers.generateProductNames('Last')
++        const { productName } = product
+         const templateName = `e2e-template-${suffix}`
+         const inherited = await createPair(api, suffix, 'inh')
+         const own = await createPair(api, suffix, 'own')
+-        const buildId = await api.createReleasedProductRequiring(productName, [
++        const buildId = await api.createReleasedProductRequiring(product, [
+           inherited.configuration.id,
+           inherited.secret.id,
+         ])
+@@ -328,10 +338,11 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       { tag: '@pbi-498940' },
+       async ({ page, api }) => {
+         const suffix = randomUUID().slice(0, 8)
+-        const productName = `e2e-tpl-only-${suffix}`
++        const product = TestHelpers.generateProductNames('Only')
++        const { productName } = product
+         const templateName = `e2e-template-${suffix}`
+         const inherited = await createPair(api, suffix, 'inh')
+-        const buildId = await api.createReleasedProductRequiring(productName, [
++        const buildId = await api.createReleasedProductRequiring(product, [
+           inherited.configuration.id,
+           inherited.secret.id,
+         ])
+@@ -358,10 +369,11 @@ test.describe('Template inherited settings', { tag: '@product-versions' }, () =>
+       { tag: '@pbi-498940' },
+       async ({ page, api }) => {
+         const suffix = randomUUID().slice(0, 8)
+-        const productName = `e2e-tpl-coinc-${suffix}`
++        const product = TestHelpers.generateProductNames('Coinc')
++        const { productName } = product
+         const templateName = `e2e-template-${suffix}`
+         const coinciding = await createPair(api, suffix, 'both')
+-        const buildId = await api.createReleasedProductRequiring(productName, [coinciding.configuration.id])
++        const buildId = await api.createReleasedProductRequiring(product, [coinciding.configuration.id])
+         const templateId = await api.createTemplate(templateName)
+         await api.addProductBuildToTemplate(templateId, buildId)
+         await api.addSettingToTemplate(templateId, coinciding.configuration.id)
+diff --git a/e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts b/e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
+index 3828508c..4c245dc4 100644
+--- a/e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
++++ b/e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
+@@ -117,7 +117,8 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+         const own = await createSettingOf(api, kind, 'own', suffix)
+         const other = await createSettingOf(api, kind, 'other', suffix)
+         const free = await createSettingOf(api, kind, 'free', suffix)
+-        const buildId = await api.createReleasedProductRequiring(`e2e-tpl-picker-${suffix}`, [inherited.id])
++        const product = TestHelpers.generateProductNames('Picker')
++        const buildId = await api.createReleasedProductRequiring(product, [inherited.id])
+         const templateId = await api.createTemplate(templateName)
+         await api.addProductBuildToTemplate(templateId, buildId)
+         await api.addSettingToTemplate(templateId, own.id)
+@@ -155,7 +156,8 @@ test.describe('Template own settings', { tag: '@settings' }, () => {
+         const suffix = randomUUID().slice(0, 8)
+         const templateName = `e2e-template-${suffix}`
+         const setting = await createSettingOf(api, kind, 'both', suffix)
+-        const buildId = await api.createReleasedProductRequiring(`e2e-tpl-both-${suffix}`, [setting.id])
++        const product = TestHelpers.generateProductNames('Both')
++        const buildId = await api.createReleasedProductRequiring(product, [setting.id])
+         const templateId = await api.createTemplate(templateName)
+         await api.addProductBuildToTemplate(templateId, buildId)
+         await api.addSettingToTemplate(templateId, setting.id)
+diff --git a/e2e/ui/tests/adminUi/TemplateProductVersions.test.ts b/e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
+index 8830e2b7..23b2dcad 100644
+--- a/e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
++++ b/e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
+@@ -3,39 +3,6 @@ import { expect } from '@playwright/test'
+ import { test } from '../../src/fixtures/UiFixture'
+ import { TemplateDashboardPage } from '../../src/pages'
+ import { TestHelpers } from '../../src/utils'
+-import type { ApiHelpers } from '../../src/utils'
+-import type { ProductVersionStatus } from '../../../shared/client'
+-
+-/** A version a test gives its product: the Build tag it registers, and the status it takes the version to. */
+-interface VersionSpec {
+-  version: string
+-  status: ProductVersionStatus
+-}
+-
+-/**
+- * Creates a global product (no customer, like the ones Template Management offers) with one Build per version, each
+- * version taken to its status. The product's delete is registered with `cleanup`; deleting it removes its versions and
+- * Builds, and a template's pinned Builds with them.
+- * @param api - The `api` fixture.
+- * @param productName - The product's name, also its namespace. Give each test its own.
+- * @param versions - The versions to create, with their status.
+- * @returns By version, the id of its release Build (Released and Deprecated versions) and the id of the version.
+- */
+-async function createProductWithVersions(api: ApiHelpers, productName: string, versions: VersionSpec[]) {
+-  const releaseBuildIds = new Map<string, string>()
+-  const versionIds = new Map<string, string>()
+-  for (const { version, status } of versions) {
+-    const registered = await api.registerProductBuild(productName, productName, version)
+-    versionIds.set(version, registered.productVersionId)
+-    if (status === 'Released' || status === 'Deprecated') {
+-      await api.releaseProductVersion(registered.productVersionId, registered.productBuildId)
+-      releaseBuildIds.set(version, registered.productBuildId)
+-    }
+-    if (status === 'Deprecated') await api.deprecateProductVersion(registered.productVersionId)
+-    if (status === 'Removed') await api.removeProductVersion(registered.productVersionId)
+-  }
+-  return { releaseBuildIds, versionIds }
+-}
+ 
+ /** Reads the id a test registered for a version, failing with the version's name when there is none. */
+ function idOf(ids: Map<string, string>, version: string): string {
+@@ -53,9 +20,10 @@ test.describe('Template product versions', { tag: '@product-versions' }, () => {
+     { tag: '@pbi-498940' },
+     async ({ page, api }) => {
+       const suffix = randomUUID().slice(0, 8)
+-      const productName = `e2e-tpl-add-${suffix}`
++      const product = TestHelpers.generateProductNames('Add')
++      const { productName } = product
+       const templateName = `e2e-template-${suffix}`
+-      const { releaseBuildIds } = await createProductWithVersions(api, productName, [
++      const { releaseBuildIds } = await api.createProductWithVersions(product, [
+         { version: '1.0.0', status: 'Released' },
+         { version: '1.1.0', status: 'InDevelopment' },
+         { version: '1.2.0', status: 'Deprecated' },
+@@ -99,16 +67,19 @@ test.describe('Template product versions', { tag: '@product-versions' }, () => {
+     { tag: '@pbi-498940' },
+     async ({ page, api }) => {
+       const suffix = randomUUID().slice(0, 8)
+-      const productName = `e2e-tpl-none-${suffix}`
++      // Both products share a label, so one search term narrows the catalog to them; each has a suffix of its own.
++      const product = TestHelpers.generateProductNames('Mixed')
++      const { productName } = product
+       // A control: the same search shows it, so the list is known to have loaded before the absence is checked.
+-      const eligibleProductName = `e2e-tpl-eligible-${suffix}`
++      const eligibleProduct = TestHelpers.generateProductNames('Mixed')
++      const eligibleProductName = eligibleProduct.productName
+       const templateName = `e2e-template-${suffix}`
+-      await createProductWithVersions(api, productName, [
++      await api.createProductWithVersions(product, [
+         { version: '1.0.0', status: 'InDevelopment' },
+         { version: '1.1.0', status: 'Deprecated' },
+         { version: '1.2.0', status: 'Removed' },
+       ])
+-      await createProductWithVersions(api, eligibleProductName, [{ version: '1.0.0', status: 'Released' }])
++      await api.createProductWithVersions(eligibleProduct, [{ version: '1.0.0', status: 'Released' }])
+       await api.createTemplate(templateName)
+       const dashboard = new TemplateDashboardPage(page)
+       const { productTab } = dashboard
+@@ -117,8 +88,9 @@ test.describe('Template product versions', { tag: '@product-versions' }, () => {
+       await dashboard.openTemplate(templateName)
+       await productTab.selectAction('Add New Products')
+       await expect(productPanel.productDrawer.locator).toBeVisible()
+-      // Both names contain the suffix, so the search narrows the shared product catalog to these two products.
+-      await productPanel.searchProducts(suffix)
++      // The text before the random suffix is the same for both names, so the search narrows the shared product
++      // catalog to these two products.
++      await productPanel.searchProducts(productName.slice(0, productName.lastIndexOf('-') + 1))
+ 
+       // The list has loaded once the eligible product shows, so the other one is really absent: it has no version
+       // the template could take.
+@@ -132,9 +104,10 @@ test.describe('Template product versions', { tag: '@product-versions' }, () => {
+     { tag: '@pbi-498940' },
+     async ({ page, api }) => {
+       const suffix = randomUUID().slice(0, 8)
+-      const productName = `e2e-tpl-change-${suffix}`
++      const product = TestHelpers.generateProductNames('Change')
++      const { productName } = product
+       const templateName = `e2e-template-${suffix}`
+-      const { releaseBuildIds } = await createProductWithVersions(api, productName, [
++      const { releaseBuildIds } = await api.createProductWithVersions(product, [
+         { version: '0.8.0', status: 'Removed' },
+         { version: '0.9.0', status: 'Deprecated' },
+         { version: '1.0.0', status: 'Released' },
+@@ -183,9 +156,10 @@ test.describe('Template product versions', { tag: '@product-versions' }, () => {
+     { tag: '@pbi-498940' },
+     async ({ page, api }) => {
+       const suffix = randomUUID().slice(0, 8)
+-      const productName = `e2e-tpl-deprecated-${suffix}`
++      const product = TestHelpers.generateProductNames('Deprecated')
++      const { productName } = product
+       const templateName = `e2e-template-${suffix}`
+-      const { releaseBuildIds, versionIds } = await createProductWithVersions(api, productName, [
++      const { releaseBuildIds, versionIds } = await api.createProductWithVersions(product, [
+         { version: '1.0.0', status: 'Released' },
+         { version: '2.0.0', status: 'Released' },
+       ])
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
