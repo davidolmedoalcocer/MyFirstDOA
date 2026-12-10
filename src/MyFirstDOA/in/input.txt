@@ -1,52 +1,98 @@
-Continuamos en la fase 5, bloque 9, del PR #393, PBI AB#498940.
+• La validación de destinos nuevos y el Change Version atómico están implementados en TemplateProductBuildService. Las pruebas unitarias
+  afectadas pasan y pnpm check en e2e también. No ejecuté E2E.
+  
+  Riesgo bloqueante: el frontend todavía hace Change Version como DELETE seguido de POST (stores/templateProduct.ts:89-96). Con la
+  validación nueva en POST, si el destino se rechaza, la UI borra la fila anterior y luego el servidor rechaza la nueva, así que el
+  producto desaparece de la plantilla. Antes no pasaba porque el POST no validaba nada. Hasta que el store use PATCH (el bloque de
+  frontend), el requisito "una actualización rechazada no pierde la asociación anterior" solo se cumple por API. Recomiendo que no se
+  mergee este bloque sin ese cambio: es un servicio de una línea más el cambio en changeVersions. No lo hice porque el frontend estaba
+  fuera de alcance.
+  
+  Archivos modificados
+  - devPortalService/src/Domain.Services/TemplateProductBuildService.cs
+  - devPortalService/src/Domain.Services/ProductVersionStagingRule.cs (solo un comentario que menciona a su nuevo consumidor)
+  - devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs
+  - e2e/api/tests/TemplateProductVersions.test.ts
+  
+  Qué hace ahora el servicio
+  - Validación de un destino nuevo (método privado LoadEligibleTargetAsync), en este orden:
+    1. Carga el build con su versión y producto mediante IProductBuildRepository.GetByIdAsync. Si no existe, 422.
+    2. Llama a ProductVersionStagingRule.EnsureCanBeStaged, que rechaza Deprecated y Removed con el mismo mensaje que en tenant.
+    3. Aplica las dos reglas propias de plantillas de ADR-004 Decisión 6: la versión debe ser Released (rechaza InDevelopment) y el build
+  debe ser su release Build.
+  
+  - Create: conserva las comprobaciones que ya tenía (la plantilla existe y no hay duplicado, 409) y después valida el destino.
+  - Update (override nuevo, que usan tanto PATCH como PUT a través de PatchService.Update y PutService.Update):
+    - Rechaza un id incoherente (EntityIdMismatchException, el mismo que usa la clase base) y una fila inexistente (404).
+    - Rechaza mover la fila a otra plantilla (422), siguiendo el precedente de campos inmutables de
+  ProductVersionService.ValidateImmutableFields.
+    - Si el build no cambia, guarda sin validar. Así una asociación existente con una versión Deprecated se conserva (BR6, "existing
+  assignments carry over").
+    - Si el build cambia: valida el destino; exige el mismo producto (regla de tenant DeploymentRequestProductBuildService.cs:226); y
+  rechaza con 409 si la plantilla ya tiene ese build (misma regla que en Create, respaldada por el índice único TemplateId,
+  ProductBuildId).
+    - Solo escribe al final, con un único UpdateAsync. Si algo falla antes, la fila no cambia. No hizo falta añadir una transacción porque
+  es una sola sentencia.
+  
+  Mecanismos reutilizados
+  - ProductVersionStagingRule.EnsureCanBeStaged, sin cambiar su comportamiento. Tenant no se toca.
+  - ProductBuildRepository.GetByIdAsync, que ya carga versión y producto.
+  - BaseModelService.GetEntityBeforeUpdate, las excepciones del dominio y su traducción a 404/409/422 en los controladores base.
+  - La estructura de las pruebas del PR #384: un Theory por estado y las comprobaciones de que no se escribe nada al rechazar.
+  
+  Reglas cubiertas
+  
+  ┌─────────────────────────────────┬──────────────────────────────────────────────┬────────────────────────────────────────────────┐
+  │ Regla                           │ Unitaria                                     │ API                                            │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ BR3 / AC02: InDevelopment no se │ Create_WhenTheVersionIsNotReleased…          │ "pinning a template on a version that is not   │
+  │ acepta                          │ (InDevelopment) y                            │ Released is refused" (POST)                    │
+  │                                 │ Update_ToAVersionThatIsNotReleased…          │                                                │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ BR4 / AC03: Deprecated no se    │ Los mismos Theory (Deprecated)               │ "changing the version to a Deprecated one is   │
+  │ acepta                          │                                              │ refused (PATCH)" y "(PUT)"                     │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Removed no se acepta            │ Los mismos Theory (Removed)                  │ — (la API ya prueba la ruta compartida con     │
+  │                                 │                                              │ Deprecated)                                    │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ ADR-004: solo el release Build  │ Create_WhenTheBuildIsNotTheReleaseBuild…     │ —                                              │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ BR5 / AC04: cambiar solo a otra │ Update_ToTheReleaseBuildOfAnotherReleasedVer │ "changing the version pins the release Build…" │
+  │ Released                        │ sion…                                        │ (ahora con PATCH; el id de la fila se          │
+  │                                 │                                              │ conserva)                                      │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Un rechazo conserva la          │ Update_ToAVersionThatIsNotReleased… (no hay  │ Las pruebas PATCH y PUT comprueban que la fila │
+  │ asociación                      │ UpdateAsync)                                 │ sigue en la versión anterior                   │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ BR6: una asociación existente   │ Update_ThatKeepsADeprecatedBuild…            │ "a version that is Deprecated after…" (guarda  │
+  │ que pasa a Deprecated sigue     │                                              │ la fila sin cambios)                           │
+  │ válida                          │                                              │                                                │
+  ├─────────────────────────────────┼──────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Misma plantilla, mismo          │ Update_ThatMovesTheRowToAnotherTemplate…,    │ —                                              │
+  │ producto, sin duplicados        │ …AnotherProduct…, …AlreadyHas…               │                                                │
+  └─────────────────────────────────┴──────────────────────────────────────────────┴────────────────────────────────────────────────┘
+  
+  Las unitarias cubren toda la lógica. Las API solo cubren lo que solo se ve de extremo a extremo: que POST, PATCH y PUT llegan a la
+  validación, el 422 con su mensaje, y que la fila queda intacta.
+  
+  Resultados
+  - dotnet test --filter TemplateProductBuild: 22 pasan (servicio y controlador).
+  - Pruebas de DeploymentRequestProductBuildService, DeploymentRequestService y TemplateService (que comparten la regla o el área): 136
+  pasan.
+  - pnpm check en e2e: 0 errores, 36 avisos que ya existían, Prettier conforme y 453 pruebas con tag (3 nuevas).
+  
+  Otros riesgos pendientes
+  - Mensaje con vocabulario de tenant. Para Deprecated y Removed el usuario de plantillas verá "… can't be staged", que viene de reutilizar
+  la regla tal como pidió Eli. Los mensajes de InDevelopment y del build no liberado son propios de plantillas.
+  - Pruebas API sin ejecutar. El stack de desarrollo tiene el backend sin reconstruir. Necesitan tu corrida en Docker.
+  - Copias que siguen sin validar. CreateFromTenant y CreateFromTemplate crean filas por repositorio y no pasan por esta validación. Era
+  fuera de alcance.
+  - Una plantilla puede tener dos filas del mismo producto creándolas por POST. Create no lo comprueba, ni antes ni ahora. No añadí la
+  regla porque nadie la ha pedido.
+ 
+▸ Credits: turn 40.99 • session 642.83 | Time: 4m 45s
 
-Revisamos tu propuesta arquitectónica. Autorizamos exclusivamente la implementación de la validación de versiones en backend y el soporte de Change Version mediante una actualización atómica de la asociación existente.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◑ 58%           /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-DECISIONES Y RESTRICCIONES
-
-- Reutiliza ProductVersionStagingRule.EnsureCanBeStaged del PR #384, como solicitó Eli.
-- Cumple también las restricciones específicas de Templates establecidas en ADR-004 y las reglas de negocio: solamente Released y su Release Build como destinos nuevos.
-- No modifiques el comportamiento de Tenant Management.
-- Las asociaciones existentes con versiones Deprecated deben conservarse conforme a las reglas existentes.
-- No permitas que una actualización rechazada provoque la pérdida de la asociación anterior.
-
-IMPLEMENTACIÓN
-
-1. Revisa los patrones existentes de Create, Update, PATCH, PUT, validación y manejo de errores antes de escribir código.
-2. Reutiliza los repositorios, reglas y mecanismos existentes.
-3. Implementa la validación de destinos nuevos en TemplateProductBuildService.
-4. Implementa el soporte de actualización de la asociación existente, garantizando su integridad.
-5. Verifica que la actualización no permita cambiar indebidamente el TemplateId, asociar otro producto o generar duplicados. Sustenta las restricciones con las reglas existentes.
-6. Comprueba que las validaciones aplican correctamente a las operaciones PATCH y PUT.
-7. Revisa el impacto sobre otros consumidores del servicio y los mecanismos existentes de transacciones.
-
-PRUEBAS
-
-- Reutiliza los patrones de pruebas del PR #384.
-- Cubre los destinos válidos e inválidos según las reglas de Templates.
-- Comprueba que una actualización rechazada conserva la asociación anterior.
-- Comprueba que una asociación existente no se invalida únicamente porque su versión pasó a Deprecated.
-- Evita duplicar cobertura entre las pruebas unitarias y API.
-- Ejecuta las pruebas unitarias de backend directamente afectadas y pnpm check en e2e si modificas pruebas API.
-
-FUERA DE ALCANCE DE ESTE BLOQUE
-
-- Settings coincidentes.
-- Consultas de Settings heredados.
-- Cambios en el frontend.
-- CreateFromTenant y CreateFromTemplate.
-- Migraciones o limpieza de datos existentes.
-- Desbordamiento visual.
-- PBI AB#518931.
-
-No ejecutes E2E, commits, push, checkout ni stash.
-
-No introduzcas abstracciones innecesarias ni decisiones funcionales sin autorización.
-
-Si encuentras una contradicción real entre las instrucciones, ADR y reglas de negocio, presenta la evidencia antes de implementar esa parte.
-
-Realiza una autorrevisión crítica del diff.
-
-Entrega los archivos modificados, mecanismos reutilizados, reglas cubiertas, pruebas ejecutadas, resultados y riesgos pendientes.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
