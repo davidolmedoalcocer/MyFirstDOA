@@ -1,34 +1,251 @@
-Continuamos con la revisión del PR #393, correspondiente al PBI AB#498940 — Support Product Versions in Template Management.
+• Investigación de los cinco comentarios de Peter (PR #393)
+  
+  Solo lectura: no modifiqué archivos, no ejecuté pruebas ni hice commits. Marco cada afirmación como evidencia (lo leí en el repositorio o
+  en el PR), inferencia (lo deduzco del código sin haberlo ejecutado) o propuesta (es mía y no está decidida).
+  
+  Resumen para decidir
+  
+  ┌─────┬───────────────────┬─────────────────────┬───────────────┬─────────────────────────────────────────────────────────────────┐
+  │ #   │ Comentario        │ Tipo                │ Quién decide  │ Hallazgo nuevo de esta investigación                            │
+  ├─────┼───────────────────┼─────────────────────┼───────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 1   │ Validación de     │ Decisión de         │ Eli           │ Con la regla de tenant, Change Versions puede borrar el         │
+  │     │ versiones en      │ alcance, con un     │               │ producto de la plantilla, e InDevelopment sigue pasando.        │
+  │     │ servidor          │ hueco real          │               │                                                                 │
+  ├─────┼───────────────────┼─────────────────────┼───────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 2   │ Herencia en       │ Decisión            │ Eli           │ El tenant lee filas guardadas, no deriva. Esta decisión         │
+  │     │ frontend o        │ arquitectónica      │               │ determina el trabajo del store y de las pruebas API.            │
+  │     │ backend           │                     │               │                                                                 │
+  ├─────┼───────────────────┼─────────────────────┼───────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 3   │ Qué significa     │ Ambigüedad          │ Leo           │ La UI quitó Edit en #487067, pero el PATCH del servidor siempre │
+  │     │ Edit              │ funcional           │               │ existió. El recálculo de referencias corrige un fallo previo.   │
+  ├─────┼───────────────────┼─────────────────────┼───────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 4   │ Setting propio y  │ Ambigüedad          │ Leo, a través │ CreateFromTenant crea la coincidencia en todos los Settings     │
+  │     │ heredado a la vez │ funcional           │ de David      │ heredados.                                                      │
+  ├─────┼───────────────────┼─────────────────────┼───────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 5   │ generateProductNa │ Mejora técnica de   │ Ninguna       │ Una prueba depende de un sufijo compartido entre dos productos. │
+  │     │ mes               │ convención          │ decisión      │                                                                 │
+  │     │                   │                     │ pendiente     │                                                                 │
+  └─────┴───────────────────┴─────────────────────┴───────────────┴─────────────────────────────────────────────────────────────────┘
+  
+  Peter no señala ningún error de código. Lo más cercano a un defecto es el hueco del punto 1 (una llamada directa a la API puede fijar una
+  versión no Released), que es conocido y está asignado a AB#510000. Las dos decisiones de Leo (puntos 3 y 4) son las que Peter quiere
+  resueltas antes del merge.
+  
+  1. Validación en servidor (4861971046)
+  
+  Comentario original
+  │ Server guard (decision for @ekramme-infios): for tenants, 498936 added ProductVersionStagingRule.EnsureCanBeStaged (9514ab87). Staging
+  a Deprecated or Removed version returns 422, even though the broader eligibility rules went to AB#510000. TemplateProductBuildService
+  doesn't call it, so a direct API call can still pin a Deprecated or Removed Build to a template, and there's no template counterpart to
+  the tenant test "confirming a version that was deprecated meanwhile shows the server message and stages nothing".
+  │ 
+  │ You're following the scope split in my 20 November comment on AB#510000, so this isn't a mistake. But the two screens now behave
+  differently on the server. Eli, should templates get the same guard in this PR (one call in TemplateProductBuildService Create/Update, or
+  a stricter Released-only check), or do we leave all of it to 510000?
+  
+  Contexto funcional. Las BR2 a BR5 exigen que solo se puedan elegir versiones Released. Hoy eso lo garantiza solo la UI.
+  
+  Evidencia
+  - La regla está en Domain.Services/ProductVersionStagingRule.cs:21-30. Rechaza con 422 las versiones Deprecated y Removed, y deja pasar
+  InDevelopment. Para tenants es correcto, porque Configuration y Test aceptan versiones InDevelopment.
+  - La regla la llaman DeploymentRequestProductBuildService.cs:206 y DeploymentRequestService.cs:293, no un "TenantProductBuildService".
+  - TemplateProductBuildService.Create (líneas 14-31) solo comprueba que la plantilla exista y que el Build no esté repetido. No tiene
+  override de Update, aunque el controlador permite PATCH y PUT (TemplateProductBuildsController.cs:9-10).
+  - templateProduct.ts implementa changeVersions como DELETE de la fila antigua y luego POST de la nueva (líneas 89-96).
+  - TemplateProductTabPanel.vue:157-158 muestra el toast genérico "Update failed" ante cualquier error, sin el mensaje del servidor.
+  - No puedo leer el comentario de Peter del 20 de noviembre en AB#510000: el acceso a ADO está bloqueado en esta sesión. Cuento solo con
+  lo que dice Peter y con las referencias en el código (productVersionService.ts:55, ProductVersionService.cs:26).
+  
+  Diferencias con la implementación de Peter
+  - En tenants, el servidor rechaza Deprecated y Removed. En plantillas, el servidor no rechaza nada.
+  - En tenants, la UI muestra el mensaje del servidor. En plantillas, muestra un mensaje genérico.
+  
+  Evaluación
+  - No es un error de este PR: el código sigue el reparto de alcance acordado y lo documenta en comentarios.
+  - Inferencia: reutilizar EnsureCanBeStaged tal cual no basta para plantillas, porque dejaría pasar InDevelopment, que la BR3 prohíbe.
+  Haría falta una comprobación estricta de "solo Released", que es la variante que Peter menciona.
+  - Inferencia, riesgo nuevo: si el 422 se añade solo en Create, un Change Versions hacia una versión que pasó a Deprecated mientras tanto
+  borraría la fila antigua antes del POST rechazado. La plantilla perdería el producto. Habría que cambiar el orden en changeVersions, o
+  usar PATCH, o validar antes de borrar.
+  
+  Propuesta mínima, si Eli decide hacerlo en este PR
+  - Una comprobación estricta de Released en Create, y también en Update si se mantiene PATCH. Hay que cargar ProductBuild.ProductVersion.
+  - Validar antes del DELETE en changeVersions.
+  - Mostrar el mensaje del servidor en el toast.
+  - Añadir la prueba equivalente a "deprecated meanwhile".
+  
+  Impacto y riesgos. Toca el backend, el store y la UI, y añade pruebas. Se solapa con AB#510000: si 510000 trae una función de
+  elegibilidad para plantillas, este trabajo podría duplicarse.
+  
+  Decisión pendiente: Eli decide entre hacerlo en este PR o dejarlo en AB#510000. Si se deja, conviene registrar en AB#510000 el riesgo del
+  DELETE antes del POST.
+  
+  2. Herencia en frontend o backend (4861971073)
+  
+  Comentario original
+  │ Where inherited settings are worked out (decision for @ekramme-infios, likely a follow-up): for tenants, the Configurations and Secrets
+  tabs read server functions (Tenants(id)/GetTenantConfigurations / GetTenantSecrets). Here the store loads GetTemplateProducts, then
+  ProductVersionSettings for those versions. It then merges, deduplicates and splits the rows by placement in TypeScript
+  (buildInheritedSettings).
+  │ 
+  │ It works, but the "a template's settings come from its Product Versions" rule then lives only in the UI: an API caller can't get a
+  template's effective settings, and the logic is separate from the tenant one. On 384, Eli asked us to move the equivalent Add-drawer
+  logic to the server. I'd suggest Templates(id)/GetTemplateConfigurations and GetTemplateSecrets to match the tenant ones, probably as a
+  follow-up rather than in this PR. Eli, which do you prefer?
+  
+  Evidencia
+  - GetTenantConfigurations y GetTenantSecrets están en TenantRepository.cs:32 y :81. Leen filas guardadas (TenantSettings unidas con los
+  cambios en staging), no derivan nada de las versiones en el momento de la consulta.
+  - Esas filas las guarda el servicio de población al hacer staging (diseño pbi-498936-tenant-product-versions.md:30,45,
+  DeploymentRequestSettingPopulationService).
+  - En plantillas, AB#487065 establece que los Settings heredados se derivan y no se guardan.
+  - Las dos funciones de tenant exponen IQueryable mediante una función OData (TenantsController.cs:60-74).
+  
+  Diferencias
+  - Comparten la forma de la API (una función OData por pestaña).
+  - Difieren en el mecanismo: el tenant tiene filas materializadas, mientras que una función de plantilla tendría que derivar con una
+  consulta (TemplateProductBuild → ProductBuild → ProductVersion → ProductVersionSettings, más TemplateSettings). "Igual que en tenant" se
+  refiere a la interfaz, no a la implementación.
+  
+  Evaluación (inferencia)
+  - Es una mejora arquitectónica legítima: la regla quedaría en el servidor y un cliente de la API podría obtener los Settings efectivos de
+  una plantilla. Hoy no hay ningún consumidor de la API que los necesite.
+  - Esta decisión condiciona tres hilos que ya investigamos:
+    - La simplificación del store que pidió Eli quedaría sin objeto: el store solo leería la función.
+    - Las pruebas API que copian la consulta del frontend pasarían a probar código real del servidor.
+    - buildInheritedSettings se movería al servidor.
+  
+  Propuesta mínima. Mantener la implementación actual en este PR y abrir un PBI de seguimiento para GetTemplateConfigurations y
+  GetTemplateSecrets, como sugiere Peter. Si Eli quiere hacerlo ahora, hay que decidirlo antes de aplicar las correcciones del store y de
+  las pruebas API, para no hacer ese trabajo dos veces.
+  
+  Decisión pendiente: Eli, que tiene que decidir pronto por las dependencias con el store y las pruebas API.
+  
+  3. Qué significa Edit (4861971090)
+  
+  Comentario original
+  │ What "edit" means (decision for Leo): the AC says template-specific settings "continue to support create, edit, and remove", but before
+  this PR there was no edit; the old comment said only Add and Remove were supported, since a setting's values live on its revisions. This
+  adds Edit as "point this template's row at a different catalog Setting" (this override, the PATCH and the pencil icon).
+  │ 
+  │ That's a reasonable reading, but it's new behaviour rather than something that continues. I think Leo should confirm that this is what
+  he means by edit, before it ships.
+  
+  Evidencia nueva (la compatibilidad con ADR-003 ya quedó analizada antes y no la repito)
+  - La UI dejó de ofrecer Edit con a7fe9b02 ("#487067 replace template config/secret authoring with catalog pickers", 2026-09-21). Ese
+  cambio dejó el comentario "Only Add/Remove are supported".
+  - El servidor siempre permitió PATCH y PUT de TemplateSettings (TemplateSettingsController.cs en 7f60a485, líneas 11-12, con
+  ValidateUpdate desde 14c03399).
+  - Inferencia: el servicio base no tenía override de Update. Un PATCH por la API cambiaba la asociación sin recalcular las referencias, a
+  diferencia de Create y Delete. El override de este PR corrige un fallo latente que existía antes, con independencia de si la UI ofrece
+  Edit.
+  
+  Evaluación. Es una ambigüedad funcional, no un error. Peter tiene razón en que no "continúa" nada visible: la UI no tenía Edit en la
+  base.
+  
+  Alternativas
+  - Mantener Edit como cambio de asociación.
+  - Quitar Edit de la UI y ajustar AC11 y AC12 con el PO.
+  - Que Edit lleve a editar la definición en el catálogo. Eso es global según ADR-003 y afecta a todos los consumidores del Setting.
+  
+  Propuesta mínima, si Leo rechaza la lectura actual. Quitar el icono del lápiz, el modo Edit de los drawers, updateTemplateSetting en el
+  store y el servicio, y sus pruebas. Conservar el override Update del servidor, porque corrige el recálculo de referencias de un PATCH por
+  la API.
+  
+  Decisión pendiente: Leo, antes del merge.
+  
+  4. Setting propio y heredado a la vez (4861971101)
+  
+  Comentario original
+  │ The same setting owned and inherited (decision for Leo): when one of the template's Product Versions also requires a setting the
+  template already holds, both rows show, the template's with this notice. The code comments say what should happen here is "not decided
+  yet".
+  │ 
+  │ It needs a decision from Leo before this merges, so we don't ship a temporary behaviour by accident. Options: keep both rows with the
+  notice (as now), block adding a setting a version already gives (the Add picker already excludes those, but a version added later can
+  create the overlap), or drop the template's own row when a version takes over. David, could you raise it with him?
+  
+  Evidencia nueva (el origen del aviso y su impacto en las pruebas ya se investigaron)
+  - TemplateService.CreateFromTenant (líneas 156-172) copia todos los TenantSettings desplegados como TemplateSetting propios, y también
+  copia los productos (líneas 137-151).
+  - Inferencia: una plantilla creada desde un tenant tendrá coincidencia en todos los Settings que sus versiones heredan. No es un caso
+  raro, es la situación normal de esas plantillas.
+  - Ninguna Business Rule trata la coincidencia. La regla más cercana dice que los Settings propios se gestionan "de forma independiente".
+  - En la investigación del PBI no encontré ningún consumidor de despliegue de TemplateSetting (CreateFromTemplate solo copia de plantilla
+  a plantilla). Hoy la coincidencia solo tiene efecto visual.
+  
+  Consecuencias de cada alternativa (inferencia)
+  
+  ┌─────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Opción                              │ Consecuencia                                                                               │
+  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ a) Mantener las dos filas con aviso │ No se pierde nada. Las plantillas creadas desde tenant muestran filas duplicadas en        │
+  │ (lo actual)                         │ bloque. Eli pide trazabilidad del aviso o eliminarlo.                                      │
+  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ b) Bloquear el alta                 │ El selector ya lo hace. Haría falta validarlo en el servidor. No resuelve el caso de una   │
+  │                                     │ versión añadida después ni el de CreateFromTenant.                                         │
+  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ c) Borrar la fila propia cuando una │ Borra datos del usuario automáticamente. Si la versión se quita después, el Setting        │
+  │ versión la cubre                    │ desaparece de la plantilla. Choca con "gestionados de forma independiente". Afecta en      │
+  │                                     │ bloque a las plantillas creadas desde tenant.                                              │
+  ├─────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ d) Propuesta mía: ocultar la fila   │ Es reversible y evita duplicados en pantalla. Tiene el riesgo de ocultar algo que el       │
+  │ propia mientras una versión la      │ usuario añadió, y Peter no la planteó.                                                     │
+  │ cubre, sin borrarla                 │                                                                                            │
+  └─────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Decisión pendiente: Leo, a través de David, antes del merge. Conviene pedirla junto con la del comentario de Eli sobre el aviso y llevar
+  el dato de CreateFromTenant, porque cambia mucho el peso de las opciones c y d. La respuesta determina si se mantienen
+  alsoInheritedNoticeOf, expectRowNotice y la lógica de selección por fuente de TemplateSettingsTab.
+  
+  5. TestHelpers.generateProductNames (4861971111)
+  
+  Comentario original
+  │ Test product names: on #384, Eli asked us to move the new UI tests to TestHelpers.generateProductNames (from #378), and our product
+  helper now takes that name object (3727b4d6). The new template UI tests build names by hand (e2e-tpl-inh-${suffix} and similar), and this
+  helper and createReleasedProductWithVersions take a plain string.
+  │ 
+  │ Could they take the generateProductNames object instead, so the template tests follow the same convention? createProduct already
+  accepts it, so the change is small.
+  
+  Evidencia
+  - TestHelpers.generateProductNames(label) (e2e/ui/src/utils/TestHelpers.ts:109-116) devuelve { displayName, productName:
+  e2e-<label>-<suffix>, namespace }, con su propio sufijo aleatorio en cada llamada.
+  - createProduct y createProductVersion ya aceptan ese objeto (ApiHelpers.ts:233, :412, adaptados en 3727b4d6). El helper aparece 41 veces
+  en la suite.
+  - Nombres construidos a mano: 5 en TemplateProductVersions, 14 en TemplateInheritedSettings y 2 en TemplateOwnSettings (UI).
+  - TemplateProductVersions.test.ts:121 hace searchProducts(suffix) y depende de que dos productos compartan el sufijo de la prueba.
+  
+  Evaluación. Mejora técnica de convención, de esfuerzo bajo.
+  
+  Inferencia, riesgo: con generateProductNames, cada producto lleva su propio sufijo. La prueba "does not list a product that has no
+  Released version" (la del control positivo de rv-b65e355e0a) tendría que buscar cada producto por separado o buscar por otro texto. No
+  verifiqué si el buscador del drawer filtra por productName o por displayName.
+  
+  Propuesta mínima
+  - Que createReleasedProductWithVersions y createReleasedProductRequiring acepten el objeto, como createProduct.
+  - Sustituir los 21 nombres a mano.
+  - Rehacer la búsqueda de la línea 121.
+  
+  Dependencia. Se solapa con la consolidación de helpers que pidió Eli (unificar createProductWithVersions con
+  createReleasedProductWithVersions). Conviene hacer ambas cosas en un solo cambio.
+  
+  Orden sugerido para resolver las dependencias
+  
+  Esto es una propuesta mía:
+  1. Eli decide los puntos 1 y 2. Determinan el alcance del backend, la simplificación del store y qué pruebas API se mantienen.
+  2. Leo decide los puntos 3 y 4, en una sola conversación que incluya el aviso de Eli y el dato de CreateFromTenant.
+  3. Después, las correcciones técnicas en un solo bloque: helpers con generateProductNames, TemplateSettingsTab, el área @templates y el
+  renombrado a *.wrapper.ts.
+  
+  Evidencia que falta
+  
+  - El texto del comentario de Peter del 20 de noviembre en AB#510000 (sin acceso a ADO en esta sesión).
+  - Si el buscador del drawer de productos filtra por productName o por displayName.
+ 
+▸ Credits: turn 19.46 • session 419.06 | Time: 2m 27s
 
-La fase de investigación de los comentarios de Eli está completa. Ahora comenzamos la fase 2: investigación de los comentarios de Peter.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◑ 36%           /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Investiga conjuntamente sus cinco comentarios:
-
-1. 4861971046: validación de versiones en el servidor, ProductVersionStagingRule.EnsureCanBeStaged, diferencias entre TenantProductBuildService y TemplateProductBuildService, y alcance acordado en AB#510000.
-
-2. 4861971073: resolución de Settings heredados en frontend frente a backend. Compara nuestra implementación con GetTenantConfigurations y GetTenantSecrets. Considera los hallazgos de la investigación anterior del store sin repetirla.
-
-3. 4861971090: interpretación funcional de Edit para Settings propios del Template. Revisa el comportamiento anterior, los criterios de aceptación, TemplateSettingService y ADR-003.
-
-4. 4861971101: comportamiento cuando un Setting es propio y heredado simultáneamente. Revisa las reglas de negocio, los antecedentes disponibles y las consecuencias de las alternativas planteadas por Peter. Reutiliza la investigación anterior sobre el aviso.
-
-5. 4861971111: reutilización de TestHelpers.generateProductNames y la convención de creación de productos utilizada en el PR #384.
-
-Para cada comentario proporciona:
-
-- Comentario original completo.
-- Contexto funcional: qué problema de negocio estamos resolviendo.
-- Evidencia del código y documentación, con rutas y números de línea.
-- Diferencias entre nuestra implementación y la de Peter.
-- Evaluación técnica de la observación.
-- Propuesta mínima de solución.
-- Impacto y riesgos.
-- Decisión pendiente, si corresponde, identificando quién debe tomarla.
-
-Distingue errores reales, mejoras técnicas, decisiones arquitectónicas y ambigüedades funcionales.
-
-No repitas investigaciones anteriores. No reproduzcas archivos completos. Prioriza información relevante para tomar decisiones.
-
-No modifiques archivos, no ejecutes pruebas, no realices commits y no tomes decisiones de implementación.
-
-Responde en español, manteniendo el código y los identificadores en inglés.
+›  ask a question or describe a task ↵
