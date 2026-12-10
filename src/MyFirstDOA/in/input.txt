@@ -1,46 +1,50 @@
-Continuamos en la fase 5 del plan de correcciones del PR #393, correspondiente al PBI AB#498940.
+• Las dos consolidaciones están hechas y pnpm check en e2e pasa: tsc limpio, 0 errores de ESLint (36 avisos que ya existían), Prettier
+  conforme y 454 pruebas con su tag. No ejecuté los E2E ni commits, no toqué código de producción y no hubo decisiones de alcance que
+  consultar.
+  
+  Archivos modificados
+  - e2e/shared/client/types.ts
+  - e2e/api/data/templates/TemplateDataHelper.ts
+  - e2e/api/data/products/ProductDataHelper.ts
+  - e2e/api/tests/TemplateOwnSettings.test.ts
+  - e2e/api/tests/TemplateInheritedSettings.test.ts
+  - e2e/api/tests/TemplateProductVersions.test.ts
+  
+  Cambios y evidencia de reutilización
+  
+  addOwn pasa a TemplateDataHelper.addSettingToTemplate(api, templateId, settingId)
+  - No existía un helper equivalente en e2e/api/data/. El nombre coincide con ApiHelpers.addSettingToTemplate del lado UI, como pidió Eli.
+  No se importa de UI.
+  - Devuelve la fila creada (id, templateId, settingId). Las pruebas de edición y borrado la usan.
+  - No registra borrado, como addBuildToTemplate: la fila se elimina con la plantilla o el Setting.
+  - Se exporta por data/index.ts, que ya re-exportaba el módulo.
+  - Los tres POST a mano de TemplateInheritedSettings.test.ts (los dos de las líneas 314-315 y el de la 338) ahora usan el helper, como
+  indicó Eli. No toqué changeBuild, removeBuild ni pinnedBuilds.
+  - El tipo OwnRow local desaparece. Lo sustituye ITemplateSetting, que añadí a shared/client/types.ts junto a ITemplateProductBuild,
+  siguiendo ese patrón. No había un tipo equivalente.
+  - ownRows se queda en la prueba porque es una lectura que solo ese archivo usa.
+  
+  Producto de cliente con createProduct
+  - createProduct(api, cleanup, options = {}) acepta ahora { customerId? }, como propuso Eli. Sin opciones, el payload es el mismo.
+  - Los 17 consumidores existentes pasan dos argumentos y siguen válidos.
+  - La prueba "a Released version of a customer product is not in the Released query" usa createProduct(api, cleanup, { customerId }) y
+  toma productName y namespace de su retorno. Se elimina el payload manual y el cleanup.delete repetido. El registro de limpieza queda en
+  createProduct.
+  - La aserción registered.productId === productId no cambia: sigue comprobando que el build entró en el producto del cliente.
+  
+  Autorrevisión
+  1. { ...payload, ...options } pasa cualquier clave de options al POST. Hoy solo existe customerId, así que no hay riesgo. Si en el futuro
+  se añaden otras opciones, habría que filtrarlas.
+  2. Las pruebas siguen sin tipo para el Setting creado en addSettingToTemplate. Devuelve ITemplateSetting; no hay conversión de tipos.
+  3. TemplateProductVersions.test.ts ya no importa generateProductPayload. No quedan imports huérfanos (lo confirma ESLint).
+  4. Las tres sustituciones de TemplateInheritedSettings.test.ts están dentro del describe cuyo destino depende de Eli. Si ese describe se
+  elimina, ese cambio se pierde sin daño.
+  5. ownRows y definitionOf siguen definidas en TemplateOwnSettings.test.ts. Solo las usa ese archivo, así que no son duplicación.
+  6. Los datos de las pruebas siguen aislados. El helper nuevo no crea nada propio, y createProduct mantiene el borrado con cleanup.
+ 
+▸ Credits: turn 8.16 • session 463.79 | Time: 1m 0s
 
-Los dos bloques anteriores están validados mediante pnpm check y 24/24 pruebas E2E UI exitosas.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 45%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Trabaja exclusivamente en las siguientes correcciones de infraestructura de pruebas API:
-
-- Consolidar el helper local addOwn de TemplateOwnSettings.test.ts en TemplateDataHelper.
-- Reutilizar ProductDataHelper.createProduct para la creación de productos asociados a un Customer, evitando la construcción duplicada del payload.
-
-Utiliza las conclusiones de nuestras investigaciones anteriores.
-
-Antes de implementar:
-
-1. Comprueba si ya existen métodos equivalentes, tipos compartidos y convenciones aplicables.
-2. Revisa todos los consumidores de los métodos que serán modificados.
-3. Verifica que las firmas existentes puedan conservarse sin introducir cambios innecesarios.
-4. Comprueba el mecanismo de cleanup y el aislamiento de los datos.
-5. Preserva las respuestas, identificadores y datos que necesitan las aserciones actuales.
-
-Criterios obligatorios de calidad:
-
-- Reutilizar antes de crear.
-- Evitar abstracciones y wrappers innecesarios.
-- Mantener compatibilidad con los consumidores existentes.
-- No duplicar tipos compartidos.
-- Utilizar nombres descriptivos.
-- No introducir conversiones de tipos injustificadas.
-- Mantener la separación entre infraestructura API y UI.
-- Revisar críticamente el diff completo antes de entregar.
-
-Restricciones:
-
-- No eliminar pruebas funcionales.
-- No modificar todavía changeBuild, removeBuild ni pinnedBuilds, porque su necesidad depende de las decisiones arquitectónicas pendientes de Eli.
-- No modificar código de producción.
-- No modificar las correcciones de los bloques anteriores.
-- No trabajar en otros PBI.
-- No ejecutar commits ni push.
-
-Ejecuta pnpm check en e2e. No ejecutes todavía las pruebas E2E; las ejecutaré desde Docker.
-
-Si una decisión requiere ampliar el alcance o modificar el comportamiento funcional, detente y consulta.
-
-Entrega los archivos modificados, evidencia de reutilización, justificación técnica, resultados de comprobaciones estáticas y hallazgos de tu autorrevisión.
-
-Responde en español. Todo el código y los comentarios deben estar en inglés.
+›  ask a question or describe a task ↵
