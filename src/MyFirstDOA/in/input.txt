@@ -1,70 +1,272 @@
-Continuamos en la fase 6 de 7 del PBI AB#498940, PR #393.
+• Matriz de trazabilidad AB#498940 (PR #393)
+  
+  La matriz marca los 14 ACs como Covered, cada uno con al menos una prueba automatizada que comprueba el comportamiento. No hay ningún AC
+  en Partially Covered ni Not Covered, pero hay limitaciones, que indico por AC. Los títulos de las pruebas E2E salen de playwright test
+  --list y los de unitarias y backend de sus archivos. Las aserciones las leí en los E2E de API (TemplateProductVersions,
+  TemplateInheritedSettings, TemplateOwnSettings), en el E2E de UI TemplateInheritedSettings y en los tests de servicio de backend. En el
+  resto verifiqué el título y el código que ejercita. No ejecuté nada en esta tarea.
+  
+  Evidencia de ejecución
+  
+  La cobertura automatizada que describo existe en el código. La ejecución exitosa es distinta:
+  
+  ┌──────────────────────────────────────┬───────────────────────────────────────────────┬───────────────────────────────────────────┐
+  │ Suite                                │ Resultado                                     │ Quién lo obtuvo                           │
+  ├──────────────────────────────────────┼───────────────────────────────────────────────┼───────────────────────────────────────────┤
+  │ Backend                              │ 1937 pasan, 0 fallan, 17 omitidas (necesitan  │ Yo, en esta sesión                        │
+  │                                      │ Postgres)                                     │                                           │
+  ├──────────────────────────────────────┼───────────────────────────────────────────────┼───────────────────────────────────────────┤
+  │ Frontend (unitarias)                 │ 1398 pasan                                    │ Yo, en esta sesión, tras las últimas      │
+  │                                      │                                               │ correcciones                              │
+  ├──────────────────────────────────────┼───────────────────────────────────────────────┼───────────────────────────────────────────┤
+  │ API E2E                              │ 37 pasan                                      │ Tú. No las ejecuté                        │
+  ├──────────────────────────────────────┼───────────────────────────────────────────────┼───────────────────────────────────────────┤
+  │ UI E2E                               │ 25 pasan                                      │ Tú. No las ejecuté                        │
+  ├──────────────────────────────────────┼───────────────────────────────────────────────┼───────────────────────────────────────────┤
+  │ Tenant (TenantSettingsReadOnly,      │ 3 + 14 pasan                                  │ Tú. No las ejecuté                        │
+  │ AddProducts)                         │                                               │                                           │
+  └──────────────────────────────────────┴───────────────────────────────────────────────┴───────────────────────────────────────────┘
+  
+  Los 62 tests E2E del PBI (37 API y 25 UI) coinciden con tus cifras.
+  
+  Archivos responsables (referencias para toda la matriz)
+  
+  - Elegibilidad en la UI: services/productVersionService.ts → getReleasedProductVersions; helpers/templateProductVersions.ts →
+  releasedVersionsToEligible; components/TemplateProductTabPanel.vue → openPanel.
+  - Elegibilidad en el servidor: TemplateProductBuildService.LoadEligibleTargetAsync (llamado desde Create y Update), que usa
+  ProductVersionStagingRule.EnsureCanBeStaged.
+  - Lectura de Settings: TemplateRepository.GetTemplateConfigurations y GetTemplateSecrets; TemplatesController (mismos nombres); en
+  frontend templateService.getTemplateConfigurations y getTemplateSecrets, stores/templateSetting.ts → fetchConfigurations, fetchSecrets,
+  refreshTemplateSettings.
+  - Settings propios: TemplateSettingService.Create/Update/Delete; store addTemplateSetting, updateTemplateSetting, removeTemplateSetting;
+  drawers TemplateConfigDrawer.vue y TemplateSecretDrawer.vue.
+  - Solo lectura: paneles TemplateConfigTabPanel.vue y TemplateSecretTabPanel.vue (rowActionsRenderer, openDrawer);
+  templateSettingSourceCell.ts → renderSourceCell.
+  - Cambio y retirada de versión: TemplateProductBuildService.Update y Delete; store changeVersions y removeProducts.
+  
+  AC01 a AC04: elegibilidad
+  
+  AC01. Al añadir un Product a una Template, solo las Product Versions Released están disponibles para selección.
+  - Implementación: getReleasedProductVersions, openPanel (rama Add), LoadEligibleTargetAsync.
+  - UI E2E: Add New Products offers only the Released version of a product and pins its release Build (con versiones Released, In
+  Development, Deprecated y Removed, la lista es exactamente 1.0.0).
+  - API E2E:
+    - the Released query returns only the Released version of a product with a version in every status
+    - a product with no Released version has no row in the Released query
+    - pinning a template on a version that is not Released is refused (422)
+  
+  - Integration: ReleasedProductVersionsQueryTests.StatusAndCustomerFilter_ReturnsOnlyReleasedVersionsOfGlobalProducts.
+  - Unit backend: TemplateProductBuildServiceTests.Create_WhenTheVersionIsNotReleased_ShouldThrowUnprocessableEntityAndCreateNothing
+  (Theory: Deprecated, Removed, InDevelopment) y Create_WhenTheBuildIsNotTheReleaseBuild_ShouldThrowUnprocessableEntity.
+  - Unit frontend: productVersionService › asks only for Released versions of global products, with the product and the release Build; Add
+  Product › offers the Released versions of a product, newest first, each pinning its release Build.
+  - Estado: Covered.
+  - Limitación: la validación en servidor la añade Eli, no el ticket. CreateFromTemplate y CreateFromTenant no pasan por ella (riesgo
+  preexistente H1, ver más abajo).
+  
+  AC02. Las versiones In Development no se muestran como opciones seleccionables.
+  - Implementación: el mismo filtro status eq 'Released'.
+  - UI E2E: Add New Products offers only the Released version of a product and pins its release Build (1.1.0 InDevelopment ausente), Change
+  Versions offers only the Released versions, and the new version persists after reloading (3.0.0 InDevelopment ausente) y Add New Products
+  does not list a product that has no Released version.
+  - API E2E: el test de AC01 con una versión en cada estado.
+  - Estado: Covered. Sin limitaciones.
+  
+  AC03. Las versiones Deprecated no se muestran como opciones seleccionables.
+  - UI E2E: los mismos tests, con 1.2.0 y 0.9.0 Deprecated ausentes. Además a version that became Deprecated stays on the template as its
+  current version and is not offered.
+  - API E2E: a version that is Deprecated after a template is pinned on it stays on the template and is no longer offered.
+  - Estado: Covered.
+  - Limitación: una versión que se vuelve Deprecated estando ya asociada se sigue mostrando como versión actual. Es la regla adicional
+  confirmada y está probada. Solo deja de ser un destino.
+  
+  AC04. Al cambiar la Product Version de un Product, solo las Released están disponibles.
+  - Implementación: openPanel (rama Update), TemplateProductBuildService.Update, changeVersions por PATCH.
+  - UI E2E: Change Versions offers only the Released versions, and the new version persists after reloading (ofrece 2.0.0 y 1.0.0).
+  - API E2E:
+    - changing the version pins the release Build of the other Released version, and it persists
+    - changing the version to a Deprecated one is refused (PATCH) and the template keeps its version and its own Setting
+    - La variante (PUT) del mismo test.
+  
+  - Unit backend: Update_ToAVersionThatIsNotReleased_ShouldThrowUnprocessableEntityAndKeepTheRow (Theory de 3 estados) y
+  Update_ToTheReleaseBuildOfAnotherReleasedVersion_ShouldUpdateTheRowInPlace.
+  - Unit frontend: Change Version › offers each Released version, newest first, pinning its release Build, templateProduct store › patches
+  each product's row to its new Build, and never deletes or creates one.
+  - Estado: Covered.
+  
+  Regla adicional de la versión previamente asociada.
+  - API E2E: a version that is Deprecated after a template is pinned on it stays on the template and is no longer offered (guarda la fila
+  sin cambiar la Build y no se rechaza).
+  - Unit backend: Update_ThatKeepsADeprecatedBuild_ShouldUpdateWithoutCheckingIt.
+  - Unit frontend: Change Version › keeps a version that is no longer selectable as the current one, with its status.
+  
+  Mensaje del servidor (Eli, guard del PR #384).
+  - API E2E: el test PATCH/PUT de AC04 comprueba "{product} 4.1.0 is Deprecated and can't be staged.".
+  - UI E2E: confirming a version that was deprecated meanwhile shows the server message and keeps the previous version.
+  - Unit frontend: shows the service's reason when it gives one, and keeps the drawer open.
+  
+  AC05 y AC06: carga de Configurations y Secrets
+  
+  AC05 y AC06. Al seleccionar una Product Version se cargan sus Configurations y Secrets en las áreas de la Template.
+  - Implementación: GetTemplateConfigurations y GetTemplateSecrets en repositorio y controlador; fetchConfigurations, fetchSecrets; los dos
+  paneles.
+  - UI E2E:
+    - the Configurations and Secrets of the template's version are loaded into their own tabs, marked as Product Version
+    - adding a product to the template loads its version's Configurations without reloading the page (el test comprueba también el Secret)
+  
+  - API E2E:
+    - the Settings of a template's version are split by their placement into Configurations and Secrets
+    - only the Settings of the versions the template is on come back
+    - API client actions › templates.getConfigurations and templates.getSecrets › list the template's own Settings and the ones its
+  versions require, by tab
+  
+  - Integration:
+    - TemplateRepositoryTests.GetTemplateConfigurationsAndSecrets_ShouldReturnOwnAndInheritedSettingsByTheirCurrentRevision
+    - GetTemplateConfigurations_ShouldLeaveOutWhatOnlyOtherTemplatesHoldOrRequire
+    - TemplateSettingsPagingTests.ReturnsMoreRowsThanTheGlobalPageSize_OnTheAdminRouteOnly
+  
+  - Unit frontend:
+    - templateSetting store › fetchConfigurations › reads the template's Configurations from the service, ordered by key, and keeps them as
+  listed
+    - fetchSecrets › reads the template's Secrets from the service, ordered by key, apart from the Configurations
+    - TemplateConfigTabPanel › reads the template's Configurations on mount
+    - TemplateSecretTabPanel › reads the template's Secrets on mount
+  
+  - Estado: Covered.
+  - Limitación: interpreto "seleccionada" como asociada a la plantilla tras confirmar. No hay vista previa de los Settings antes de
+  confirmar y el ticket no la pide.
+  
+  AC07 a AC10: solo lectura de lo heredado
+  
+  AC07 y AC08. Las Configurations y Secrets heredados se muestran como solo lectura.
+  - Implementación: renderSourceCell, rowActionsRenderer (sin acciones si no hay templateSettingId), la nota del pie del panel.
+  - UI E2E: inherited rows are read-only, while the template's own rows keep their Edit and Remove actions (la nota es visible, la fila
+  dice Product Version y no tiene iconos de acción, mientras que la propia tiene ['pencil', 'trash-can']).
+  - Unit:
+    - inherited rows › offer no row action (en los dos paneles)
+    - shows the note that inherited Configurations can't be edited here (y la variante de Secrets)
+    - templateSettingSourceCell › says Product Version on an inherited row and lists every version it comes from
+    - templateSettingRows › sourceTextsOf › says Product Version for a Setting only the pinned versions require
+  
+  - Estado: Covered.
+  
+  AC09 y AC10. No se pueden editar ni eliminar los heredados.
+  - UI E2E: el test de AC07/08 (sin acciones).
+  - Unit frontend: inherited rows › never open the %s drawer, so nothing is updated or removed (Edit y Remove, ambos paneles).
+  - Servidor:
+    - TemplateSettingServiceTests.Create_WhenAPinnedVersionRequiresTheSetting_ShouldThrowEntityAlreadyExistsAndCreateNothing
+    - Update_WhenTheNewSettingIsRejected_ShouldRecomputeNothingAndKeepTheAssociation (Theory que incluye el caso de versión fijada)
+    - API E2E a Setting the template's versions require can't be added as its own, and stays inherited only (409)
+    - API E2E pinning a template on versions that require Settings stores none of them as TemplateSetting rows
+  
+  - Estado: Covered.
+  - Limitación: una fila heredada no es una fila de TemplateSettings, así que no existe un endpoint que la edite o borre y ningún test
+  intenta esa operación. La prohibición se prueba por construcción (no se almacena), por la ausencia de acciones en la UI y por el 409 al
+  intentar añadirla como propia.
+  
+  AC11 y AC12: Settings propios
+  
+  AC11 (Configurations) y AC12 (Secrets). Se pueden crear, editar y eliminar los propios.
+  - Implementación: TemplateSettingService.Create/Update/Delete, store, drawers con modo Edit.
+  - UI E2E (existe la versión de Configuration y la de Secret):
+    - a Configuration can be created for the template / a Secret can be created for the template
+    - a Configuration can be edited: the drawer shows the current Setting, saves another, and it persists after reloading / variante Secret
+    - a Configuration can be removed from the template / a Secret can be removed from the template
+    - the Configuration pickers leave out what the template's versions give it and its other own Configurations / …Secret pickers…
+  
+  - API E2E (Edit, para Configuration y Secret):
+    - editing a template's own Configuration points it at another Setting, keeps the row and persists
+    - …changes no Setting definition
+    - …to a Setting the template already has is refused and keeps the original
+    - …to a Setting that does not exist is refused and keeps the original
+    - …moves the reference from the old Setting to the new one
+    - …keeps the old Setting referenced when another consumer still needs it
+  
+    Cada uno con la variante Secret.
+  
+  - Unit backend: TemplateSettingServiceTests (Create_WithValidModel_ShouldAssignIdAndPersist, Update_WithValidModel_ShouldPersist,
+  Update_ShouldNeverChangeASettingDefinition, Delete_WithExistingId_ShouldDelete,
+  Update_WhenTheSettingChanges_ShouldRecomputeReferencesOfBothTheOldAndTheNewSetting).
+  - Unit frontend (paneles the template's own rows):
+    - offer Edit and Remove
+    - add a Setting and close the drawer on confirm in Add mode
+    - update the association and close the drawer on confirm in Edit mode
+    - remove the association and close the drawer on confirm in Remove mode
+    - keep the drawer open when %s is refused, and the rows as they were
+  
+  - Estado: Covered.
+  - Limitación: no hay API E2E de create ni de delete de propios, solo de edit. Create y delete los cubren la UI E2E y las unitarias, y no
+  pedí duplicarlos.
+  
+  Decisión de Leo (Edit modifica la asociación). La cubren editing … changes no Setting definition (API) y
+  Update_ShouldNeverChangeASettingDefinition (backend).
+  
+  AC13 y AC14: cambios de versión
+  
+  AC13. Al cambiar la versión, lo heredado se actualiza.
+  - Implementación: TemplateProductBuildService.Update; changeVersions y refreshTemplateSettings; el panel drawerConfirm relee las dos
+  pestañas.
+  - UI E2E: changing a Product Version updates the Configurations and Secrets without reloading, and the change persists.
+  - API E2E:
+    - changing a version drops the Settings only the old version required and adds the new version's
+    - changing a version keeps a Setting another product's version still requires, and drops the one nothing does
+  
+  - Integration: TemplateRepositoryTests.GetTemplateConfigurations_ShouldListASettingSeveralVersionsRequireOnceWithEveryVersion.
+  - Unit frontend:
+    - templateSetting store › refreshTemplateSettings › reads again both tabs that show the template, as after a change to its products
+    - TemplateProductTabPanel › refreshing the template's Configurations and Secrets › reads both tabs again after %s
+    - reads them again after a failure too, since another product of the same change may have been saved
+  
+  - Estado: Covered.
+  
+  AC14. Al retirar una versión se eliminan sus Settings y se conservan los de otras versiones.
+  - Implementación: TemplateProductBuildService.Delete. Los Settings heredados no se almacenan, así que desaparecen al cambiar la consulta.
+  - UI E2E:
+    - removing a Product Version retires only the Settings no other version requires, and it persists
+    - removing the last product leaves no inherited Settings and keeps the template's own
+    - removing the only product with no own Settings leaves the Configurations and Secrets empty
+  
+  - API E2E:
+    - removing a product retires only the Settings no remaining version requires
+    - removing the last products leaves the template with no inherited Settings
+    - a version change and a removal leave the template's own Settings and their rows untouched
+  
+  - Unit frontend: templateProduct store › removeProducts › refreshes the product list after successful removal.
+  - Estado: Covered.
+  
+  Reglas adicionales confirmadas
+  
+  - Leo, prevalece el heredado y se elimina la asociación propia.
+    - API E2E: pinning a version removes the own associations it requires, a Configuration and a Secret, and keeps the rest y changing to a
+  version that requires the own associations removes them.
+    - Backend: Create_ShouldRemoveOnlyTheOwnSettingsTheVersionRequiresAndCommitOnce,
+  Update_ToAnotherVersion_ShouldRemoveTheOwnSettingsTheNewVersionRequiresInTheSameTransaction y
+  Create_WhenRemovingAnOwnSettingFails_ShouldNotCommit.
+    - UI E2E: a Configuration the template holds shows once, as read-only from the Product Version, when its version requires it (y la de
+  Secret) y a Setting the template held before its version required it does not come back when that version goes.
+  
+  - Eli, herencia en el servidor. Cubierto por AC05, AC06, AC13 y AC14, más pinning a template on versions that require Settings stores
+  none of them as TemplateSetting rows.
+  - Presentación de coincidencias históricas con dos chips. Probada en unitarias (templateSettingRows › sourceTextsOf › says both for a
+  Setting stored on the template before its version required it, so neither association is hidden, templateSettingSourceCell › shows both
+  chips and the versions on a row the template holds and a version also requires, with no notice, y
+  TemplateRepositoryTests.GetTemplateConfigurations_ShouldShowAnOwnSettingAVersionAlsoRequiresAsOneRowWithBoth). Sigue sin aprobación
+  explícita. No hay UI E2E que genere ese estado, porque el flujo actual lo evita al eliminar la asociación propia.
+  
+  Riesgos y límites
+  
+  - H1, riesgo preexistente no bloqueante. Los ACs no cubren Create From Template ni Create From Tenant, y esas copias siguen sin validar
+  la elegibilidad de las versiones. Los tests existentes de copia (TemplateServiceTests) solo prueban qué se copia y los Settings
+  requeridos. No añadí cobertura de elegibilidad para copias, tal como pediste.
+  - Evidencia E2E no verificada por mí. El 25/25 de UI y el 37/37 de API son tuyos. Mis cambios más recientes de frontend (:key/:value de
+  la lista, recuperación del drawer) solo los validan las unitarias, no un navegador. Los tests E2E de UI que tocan esa lista son
+  TemplateProductVersions y TemplateInheritedSettings.
+  - Gate prxref. Siguen abiertos rv-fa130e4935 (M1) y rv-ceee9292bf (M2) sin veredicto. Hay que cerrarlos con la evidencia de las
+  correcciones antes de listar hallazgos en el PR.
+ 
+▸ Credits: turn 14.65 • session 1082.57 | Time: 2m 14s
 
-La validación del backend ha terminado con 1937 pruebas exitosas, 0 fallidas y 17 omitidas. El frontend tiene 1398 pruebas exitosas, API E2E 37, UI E2E 25 y regresiones de Tenant 17.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 50%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-OBJETIVO
-
-Construir la matriz definitiva de trazabilidad de los 14 Acceptance Criteria originales.
-
-ACCEPTANCE CRITERIA ORIGINALES
-
-AC01. When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
-
-AC02. Product Versions with status In Development are not displayed as selectable options.
-
-AC03. Product Versions with status Deprecated are not displayed as selectable options.
-
-AC04. When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
-
-AC05. When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
-
-AC06. When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
-
-AC07. Configurations inherited from a Product Version are displayed as read-only.
-
-AC08. Secrets inherited from a Product Version are displayed as read-only.
-
-AC09. Users cannot edit or remove Configurations inherited from a Product Version.
-
-AC10. Users cannot edit or remove Secrets inherited from a Product Version.
-
-AC11. Users can continue to create, edit, and remove Template-specific Configurations.
-
-AC12. Users can continue to create, edit, and remove Template-specific Secrets.
-
-AC13. When a Product Version selection changes, the inherited Configurations and Secrets displayed in the Template are updated to reflect the newly selected Product Version.
-
-AC14. When a Product Version is removed, remove the Configurations and Secrets associated with it, keeping the Configurations and Secrets used by other Product Versions.
-
-REGLAS ADICIONALES CONFIRMADAS
-
-- Una versión previamente asociada permanece disponible hasta que el usuario la cambie.
-- Eli confirmó reutilizar la validación del servidor del PR #384.
-- Eli confirmó trasladar la lógica de Settings heredados al servidor dentro de este PR.
-- Leo confirmó que Edit modifica la asociación propia, no la definición global.
-- Leo confirmó que ante una coincidencia prevalece el Setting heredado y se elimina la asociación propia.
-
-ENTREGABLE
-
-Para cada AC, presenta:
-
-- Identificador y requisito original.
-- Archivo y método responsable de la implementación.
-- Nombre exacto de las pruebas existentes que lo validan.
-- Tipo de evidencia: Unit, Integration, API E2E o UI E2E.
-- Estado: Covered, Partially Covered o Not Covered.
-- Limitaciones, si existen.
-
-Una misma prueba puede cubrir varios criterios. No sugieras duplicarla únicamente para obtener una correspondencia individual.
-
-Distingue entre cobertura automatizada existente y evidencia de ejecución exitosa.
-
-No inventes nombres de pruebas ni declares cobertura sin verificar las aserciones reales.
-
-Conserva H1 como riesgo preexistente no bloqueante, según la reevaluación del reviewer.
-
-No modifiques archivos, no ejecutes pruebas, no hagas commit ni push.
-
-No realices refactorizaciones ni amplíes el alcance del PBI.
-
-Responde en español y conserva los requisitos originales y nombres de pruebas en inglés.
+›  ask a question or describe a task ↵
