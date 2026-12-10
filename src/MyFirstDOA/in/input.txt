@@ -1,117 +1,39 @@
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ cat /workspaces/dev-portal/sharedUIComponents/src/stores/templateProduct.ts
-import type { TemplateProduct, DeploymentRequestProductBuild } from '../models'
-import {
-  createTemplateProductBuild,
-  deleteTemplateProductBuild,
-  getTemplateProducts,
-  updateTemplateProductBuild,
-} from '../services'
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
+Revisamos manualmente templateProduct.ts del bloque 12, PBI AB#498940, PR #393.
 
-export const useTemplateProductStore = defineStore('templateProduct', () => {
-  const templateProducts = ref<TemplateProduct[]>([])
-  const loading = ref(false)
-  const error = ref<string>()
+Corrige exclusivamente los siguientes hallazgos:
 
-  async function fetchTemplateProducts(templateId: string) {
-    loading.value = true
-    error.value = undefined
+1. Change Version conserva un POST como alternativa cuando no encuentra templateProductBuildId. Verifica sus consumidores y las reglas existentes. Change Version debe actualizar una asociación existente, no crear silenciosamente otra. Si no existe una justificación explícita para ese fallback, elimínalo y utiliza el mecanismo de error existente.
 
-    try {
-      const products = await getTemplateProducts(templateId)
-      templateProducts.value = products.sort((a, b) =>
-        a.productName.localeCompare(b.productName),
-      )
-    } catch (err: any) {
-      error.value = err.message
-      templateProducts.value = []
-    } finally {
-      loading.value = false
-    }
-  }
+2. Add, Change y Remove utilizan Promise.all. Cuando una operación falla, las demás pueden seguir ejecutándose mientras se refrescan los productos y Settings.
 
-  async function addProducts(templateId: string, products: DeploymentRequestProductBuild[]) {
-    loading.value = true
-    error.value = undefined
-    try {
-      await Promise.all(
-        products.map(p =>
-          createTemplateProductBuild({
-            templateId,
-            productBuildId: p.targetProductBuildId!,
-            useLatest: false,
-          }),
-        ),
-      )
-      await fetchTemplateProducts(templateId)
-    } catch (err: any) {
-      console.error('Failed to add products', err)
-      error.value = err.message
-      throw err
-    } finally {
-      loading.value = false
-    }
-  }
+Revisa cómo se manejan operaciones múltiples en otras partes del repositorio. Reutiliza el patrón existente si resuelve este problema. En caso contrario, considera Promise.allSettled como solución mínima.
 
-  async function removeProducts(templateId: string, products: TemplateProduct[]) {
-    loading.value = true
-    error.value = undefined
-    try {
-      await Promise.all(
-        products.map(p => deleteTemplateProductBuild(p.templateProductBuildId)),
-      )
-    } catch (err: any) {
-      console.error('Failed to remove products', err)
-      error.value = err.message
-      throw err
-    } finally {
-      const removeError = error.value
-      await fetchTemplateProducts(templateId)
-      if (removeError) {
-        error.value = removeError
-      }
-      loading.value = false
-    }
-  }
+Garantiza que todas las escrituras iniciadas hayan terminado antes de refrescar los datos y comunicar el resultado.
 
-  async function changeVersions(
-    templateId: string,
-    products: (DeploymentRequestProductBuild & { productName?: string })[],
-  ) {
-    loading.value = true
-    error.value = undefined
-    try {
-      // AB#498940: each product's row is moved to the new Build in place, so a Build the service refuses (for example
-      // one deprecated since the drawer opened) leaves the template on the version it was on. The service's error is
-      // passed on as it is, so the panel can show its message.
-      await Promise.all(
-        products.map(async (p) => {
-          const existing = templateProducts.value.find(
-            tp => tp.currentProductBuildId === p.currentProductBuildId,
-          )
-          if (existing?.templateProductBuildId) {
-            await updateTemplateProductBuild(existing.templateProductBuildId, p.targetProductBuildId!)
-          } else {
-            await createTemplateProductBuild({
-              templateId,
-              productBuildId: p.targetProductBuildId!,
-              useLatest: false,
-            })
-          }
-        }),
-      )
-      await fetchTemplateProducts(templateId)
-    } catch (err: any) {
-      await fetchTemplateProducts(templateId)
-      console.error('Failed to change product versions', err)
-      error.value = err.message
-      throw err
-    } finally {
-      loading.value = false
-    }
-  }
+3. Add Products no refresca la lista cuando ocurre un fallo parcial. Garantiza que Add, Change y Remove reflejen el estado realmente persistido en el servidor, incluso ante fallos parciales.
 
-  return { templateProducts, loading, error, fetchTemplateProducts, addProducts, removeProducts, changeVersions }
-})
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
+4. Conserva el mensaje original del servidor. Revisa también que el mensaje utilizado en las pruebas de versiones Deprecated coincida con ProductVersionStagingRule del PR #384.
+
+5. Verifica que no queden parámetros ni tipos innecesarios, como productName opcional en changeVersions, si ya no tienen consumidores que los requieran.
+
+6. Comprueba que una operación iniciada sobre un Template no pueda sobrescribir los datos de otro Template seleccionado posteriormente.
+
+PRUEBAS
+
+Adapta las pruebas existentes del store y del panel. Cubre los fallos parciales y el rechazo de Change Version sin duplicar pruebas del backend.
+
+RESTRICCIONES
+
+- Prioriza reutilización, simplicidad y consistencia.
+- No introduzcas abstracciones innecesarias.
+- No modifiques el backend ni Tenant Management.
+- No modifiques todavía las pruebas UI E2E.
+- No implementes transacciones globales para operaciones múltiples.
+- No trabajes en el desbordamiento visual.
+- No ejecutes Playwright, commits ni push.
+
+Ejecuta las pruebas unitarias directamente afectadas.
+
+Realiza una autorrevisión del diff real antes de reportar los resultados. Contrasta los cambios con la retroalimentación de Eli y Peter.
+
+Responde en español. Código y comentarios en inglés.
