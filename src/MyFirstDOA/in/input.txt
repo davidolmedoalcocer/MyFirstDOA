@@ -1,86 +1,48 @@
-• Informe: traslado de pruebas (rv-61bdc33e36)
-  
-  Las seis pruebas están trasladadas. La suite API E2E no se ha ejecutado. No marco el hallazgo como resuelto hasta su verificación
-  independiente. Tampoco hice commit ni push.
-  
-  Archivos modificados
-  
-  ┌────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────┐
-  │ Archivo                                            │ Cambio                                                                       │
-  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
-  │ Clusters.test.ts                                   │ Recibe las 3 pruebas de rechazo de POST. Se añadieron los imports            │
-  │                                                    │ odataString, ClusterErrors, UNKNOWN_ID, errorMessage y expectODataError.     │
-  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
-  │ ClusterGroups.test.ts                              │ Recibe la prueba 409 de POST. Se añadieron ClusterErrors y expectODataError. │
-  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
-  │ ClusterDeletes.test.ts                             │ Recibe la prueba DELETE 404 y el import UNKNOWN_ID.                          │
-  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
-  │ ClusterGroupDeletes.test.ts                        │ Recibe la prueba DELETE 404 y el import UNKNOWN_ID.                          │
-  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
-  │ ClusterErrors.test.ts y ClusterGroupErrors.test.ts │ Eliminados, ya sin pruebas.                                                  │
-  └────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────┘
-  
-  Los archivos de Deletes solo suman líneas. El diff de cada uno es de +10 líneas y 0 líneas eliminadas, y sus pruebas existentes no
-  cambiaron.
-  
-  Pruebas trasladadas
-  
-  ┌────────────────────────────────────────────────────────┬─────────────────────────────┬─────────────┐
-  │ Prueba                                                 │ Destino                     │ Tag         │
-  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
-  │ POST cluster con group inexistente: 422 y no se guarda │ Clusters.test.ts            │ @pbi-416158 │
-  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
-  │ POST cluster con nombre duplicado: 409 y queda uno     │ Clusters.test.ts            │ @pbi-416158 │
-  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
-  │ POST cluster con repoPath vacío: 400 y no se guarda    │ Clusters.test.ts            │ @pbi-416158 │
-  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
-  │ POST group con nombre duplicado: 409 y queda uno       │ ClusterGroups.test.ts       │ @pbi-416158 │
-  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
-  │ DELETE de cluster inexistente: 404                     │ ClusterDeletes.test.ts      │ @pbi-433818 │
-  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
-  │ DELETE de group inexistente: 404                       │ ClusterGroupDeletes.test.ts │ @pbi-433818 │
-  └────────────────────────────────────────────────────────┴─────────────────────────────┴─────────────┘
-  
-  Comparé las seis contra su versión anterior normalizando espacios. Los seis cuerpos coinciden, con nombres, tags, datos de prueba y
-  aserciones intactos, incluida la persistencia, y el existing de los 404. No se ejecutó la prueba.
-  
-  Cantidad final
-  
-  - Pruebas nuevas: 22 (Clusters 6, ClusterGroups 4, ClusterUpdates 5, ClusterGroupUpdates 5, más los 2 DELETE 404 en los archivos de
-  Deletes).
-  - Describes: cada archivo conserva uno, con su área (@clusters o @cluster-groups).
-  
-  Validaciones
-  
-  ┌──────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Validación       │ Resultado                                                                                                │
-  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ pnpm check       │ exit 0: tsc limpio, ESLint con 0 errores y 34 avisos, Prettier limpio y tag check aprobado (520 pruebas) │
-  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Avisos de ESLint │ los mismos 34 de antes, en archivos de UI. Ninguno en archivos de Cluster.                               │
-  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ git diff --check │ sin hallazgos                                                                                            │
-  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Diff completo    │ revisado, incluidos los archivos sin registrar                                                           │
-  └──────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  La corrección de rv-a4aa89cdfb se mantiene: los builders se usan en las pruebas de lista y no reaparecieron los helpers postCluster ni
-  postClusterGroup.
-  
-  Desviaciones y observaciones
-  
-  - Un solo ajuste sobre lo previsto. Para no duplicar el origen de imports en los archivos de Deletes, importé UNKNOWN_ID desde
-  '../utils/Constants'. Así sigue el estilo de import directo de esos archivos y no toca su línea existente de ExpectedErrors.
-  - Comentario de cabecera de los Deletes. Dice "Bug 514636: …". Sigue siendo correcto para las pruebas del guard, pero no describe el 404,
-  que es del bug 433818 (su tag lo indica). No lo modifiqué, porque tu autorización cubría solo pruebas e imports.
-  - Nombre del describe. "Cluster create and read" (y su equivalente de groups) sigue siendo correcto, porque los rechazos de POST son
-  comportamiento de creación.
-  
-  Me detengo aquí.
- 
-▸ Credits: turn 4.93 • session 54.03 | Time: 54s
+Reevalúa exclusivamente el hallazgo rv-4e4261965b de AB#518931, relacionado con los tags @pbi.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 29%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+Durante tu revisión inicial indicaste que no pudiste confirmar todas las relaciones de Azure DevOps ni consultar los comentarios de los PR de referencia.
 
-›  ask a question or describe a task ↵
+El agente sdlc-dev consultó directamente Azure DevOps mediante az boards work-item show --expand relations y confirmó las siguientes relaciones:
+
+| Test Case | Work items relacionados |
+|---|---|
+| 423716 | 416045, 416158, 430106 |
+| 423719 | 416045, 430106 |
+| 423737 | 416045, 416158 |
+| 423739 | 416045, 416158 |
+| 423741 | 416045 |
+| 423743 | 416045, 416158 |
+| 423813 | 416045, 430106 |
+| 423814 | 416045 |
+| 423815 | 416045 |
+| 429701 | 416158, 430106, 433818 |
+| 429708 | 416158, 433818 |
+| 434207 | 433818 |
+| 434208 | 433818 |
+| 451280 | 434764 |
+| 451543 | 434764 |
+| 451544 | 434764 |
+| 451545 | 434764 |
+
+El agente sdlc-dev también reportó haber revisado los PR #388, #391 y #394, identificando los siguientes precedentes:
+
+- En PR #388, Eli utilizó el work item relacionado más antiguo.
+- En PR #391, Oscar utilizó múltiples tags cuando existían varios work items relacionados.
+- En PR #394, Peter solicitó conservar exclusivamente el tag del Bug 514636 en las pruebas de eliminación correspondientes.
+
+Nuestra implementación sigue el precedente de PR #388 y utiliza los tags 416045, 416158, 433818 y 434764, según corresponda.
+
+Con esta evidencia adicional:
+
+1. Determina si los tags actuales incumplen una regla explícita de ADR-005 o si existen diferentes convenciones aceptadas.
+2. Distingue entre un incumplimiento confirmado y una decisión de trazabilidad pendiente de confirmación.
+3. Determina si el hallazgo debe mantenerse, reclasificarse o retirarse.
+4. Si consideras obligatorio utilizar todos los work items relacionados, proporciona la referencia textual exacta que establece esa obligación.
+
+No interpretes nuevamente las relaciones basándote en el orden de las filas del CSV.
+
+No modifiques archivos ni tags. No ejecutes pruebas. No repitas la revisión completa ni reevalúes todavía los otros dos hallazgos.
+
+No marques un hallazgo como resuelto sin evidencia suficiente.
+
+Presenta únicamente tu conclusión sobre rv-4e4261965b y la acción mínima necesaria.
