@@ -1,1 +1,1 @@
-cd /workspaces/dev-portal && git status --short --branch && git stash list
+git switch pbi/518931_automate-manual-clusters-api-test-cases-in-playwright
