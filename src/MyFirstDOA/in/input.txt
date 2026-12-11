@@ -1,169 +1,72 @@
-• Compruebo que R4 quedó exactamente en el contenido del merge base y miro el diff completo de lo tocado en este bloque.
-    ▸ 2 steps · ran 2 commands                                                                                                         0.0s
+Continuamos en la fase 6 de 7 del PBI AB#498940, PR #393.
 
-• R1 a R5 y R8 están hechos. R6 es solo análisis y no toqué esa implementación. Las unitarias de frontend afectadas pasan (suite completa,
-  1388), pnpm check en e2e da 0 errores y git diff --check no encuentra nada. No ejecuté Playwright ni el backend, y no hubo commit ni
-  push. El gate prxref lo dejé como estaba.
-  
-  R1 y R2: código sin consumidores y comentarios de ProductDrawer.vue
-  
-  Evidencia. git grep sobre los cinco símbolos de tenantProductFilters.ts (anyActiveBuild, expandActiveProductBuilds, productBuildsOf,
-  activeBuildsOfProductsParams, getAddableProductsFilterForTemplate):
-  - En el merge base 90f97ce1, su único consumidor de producción era TemplateProductTabPanel.vue. Los demás usos eran sus propios specs y
-  un mock en el spec del panel.
-  - Ahora no hay ningún uso en sharedUIComponents, adminUi ni tenantUi.
-  
-  La rama productBuilds de ProductDrawer.vue tampoco tiene consumidor: Tenant solo envía eligibleVersions y ningún archivo de producción
-  rellena TenantProduct.productBuilds. La única referencia en producción que queda es ProductVersion.productBuilds
-  (models/productVersion.ts:37), que es otro campo del modelo y no lo toqué.
-  
-  Corrección:
-  - helpers/tenantProductFilters.ts: quité los cinco símbolos y los tipos Product y ProductBuild, que quedaron sin uso. Se conserva
-  addableProductsFromEligible, que usan Tenant y Template.
-  - ProductDrawer.vue:
-    - Quité el campo productBuilds, isOlderThanCurrent, la rama de versionOptionsOf que lo leía y los imports de ProductBuild y
-  compareVersions.
-    - versionOptionsOf ahora recorre eligibleVersions ?? []; para una fila sin versiones el resultado es el mismo que antes (lista vacía).
-    - R2: reescribí el comentario de TenantProduct, que decía que Template usaba productBuilds hasta AB#510000, y el de buildTag, que
-  mencionaba "template Builds".
-  
-  - Comentarios que nombraban productBuildsOf: helpers/versionUtils.ts y models/productBuild.ts.
-  
-  Pruebas eliminadas (10), todas de comportamiento retirado:
-  - En tenantProductFilters.spec.ts: 2 de getAddableProductsFilterForTemplate y 6 de "reaching Builds through ProductVersions".
-  - En ProductDrawer.spec.ts: las 2 de isOlderThanCurrent.
-  
-  Pruebas adaptadas. En ProductDrawer.spec.ts los fixtures (mockProducts y compañía) pasaron a eligibleVersions con un helper eligibleOf.
-  Quité el vi.mock('../../helpers'), que existía solo para conservar compareVersions en la ruta eliminada, y renombré renders a version
-  option for each productBuild a …each eligible version. El comportamiento "Older version" sigue cubierto por las pruebas de eligible
-  versions (puts only "Older version" in the suffix, marks versions lower than the current one…).
-  
-  Consumidores afectados. ProductTabPanel.vue (Tenant) y TemplateProductTabPanel.vue usan ProductDrawer y siguen en verde; no cambió el
-  comportamiento de Tenant.
-  
-  compareVersions queda ahora sin consumidor de producción. La auditoría no la incluyó y tiene su propio spec (versionUtils.spec.ts), así
-  que no la toqué. Decide tú si se retira en otro cambio.
-  
-  R3: comentario de recuperación
-  
-  Cambié solo el comentario de TemplateProductTabPanel.vue (líneas 202-203): ahora dice que los ids capturados al abrir el drawer son la
-  selección y que el estado de selección de la lista no se vuelve a consultar. La lógica no se tocó.
-  
-  R4: cambio innecesario
-  
-  Confirmado: el único cambio de productVersionSettingService.spec.ts contra el merge base era un import de una línea reformateado a
-  cuatro. Lo restauré con git restore --source=90f97ce1 y git diff contra el merge base ya está vacío para ese archivo.
-  
-  R5: pruebas API redundantes y waitForRowOf
-  
-  Aserciones reales de las dos pruebas eliminadas:
-  - a product with no Released version… solo comprobaba releasedVersions(...) === []. Eso ya lo cubren the Released query returns only the
-  Released version of a product… (que excluye InDevelopment, Deprecated y Removed de un mismo producto), a Released version of a customer
-  product is not in the Released query y el UI E2E Add New Products does not list a product that has no Released version.
-  - …pins the release Build, not a newer Build… repetía releaseProductBuildId === releaseBuildId, que ya comprueba a template pinned on a
-  Released version stores its release Build (incluye not.toContain(newerBuildId)). Lo único propio eran tres aserciones sobre
-  releaseProductBuild.id, .version y product.productName: las trasladé a esa prueba, así que no se pierde ninguna.
-  
-  Filtros de Eli (4861884359).
-  - Filtro de estado: lo comprueba the Released query returns only… en Postgres.
-  - product/customerId eq null: lo comprueba a Released version of a customer product…, también en Postgres.
-  - productId in (...): no tiene una prueba propia en Postgres, ni antes ni ahora. Lo ejercitan todas las consultas, y
-  ReleasedProductVersionsQueryTests.ProductIdInFilter_NarrowsTheReleasedVersionsToTheSelectedProducts lo comprueba a nivel OData con un
-  servicio simulado. No añadí una prueba nueva porque pediste no agregar redundantes, pero es el único filtro sin comprobación dedicada
-  contra la base real.
-  
-  Recuento API E2E. Las pruebas del PBI pasan de 62 a 60. Las API pasan de 37 a 35, las UI siguen en 25, y el total de e2e baja de 456 a
-  454 (así lo indica la comprobación de etiquetas).
-  
-  TemplateSettingsTab.wrapper.ts. Eliminé el adaptador privado waitForRowOf. Sus tres llamadas usan ahora this.waitForRow(key,
-  this.rowShowsSource(...)), el mismo método protegido de TenantSettingsTab que pidió Eli. El predicado sigue en rowShowsSource y la espera
-  en waitForRow, así que no hay lógica duplicada.
-  
-  R8: trazabilidad de AB#487065
-  
-  Evidencia. No hay ninguna mención en el merge base ni en docs/. En la rama solo aparece en seis comentarios.
-  
-  Corrección. En los cuatro comentarios de la regla de coincidencias (TemplateConfigDrawer.vue, TemplateSecretDrawer.vue,
-  TemplateConfigTabPanel.vue, TemplateSecretTabPanel.vue) sustituí "AB#487065" por "AB#498940, Leo", con el mismo estilo que los
-  comentarios de backend.
-  
-  Pendiente. Los dos encabezados de e2e/api/tests/TemplateInheritedSettings.test.ts:66 y
-  e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts:16 también citan AB#487065, pero en relación con la herencia en general y no con
-  la regla de coincidencias. Los dejé como están, tal como pediste (no cambiar identificadores de otros PBIs sin evidencia). Tampoco tienen
-  evidencia, así que conviene decidir qué hacer con ellos.
-  
-  R6: análisis de TemplateProductBuildService.Update frente a base.Update
-  
-  Veredicto: la duplicación es pequeña y acotada, y evitarla de forma segura es posible pero no la compensa. No cambié nada.
-  
-  La duplicación son 4 líneas, TemplateProductBuildService.cs:59-62 (comprobación de id y de fila existente), que base también hace. Con
-  base.Update el resto de requisitos se comporta así:
-  
-  ┌──────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Requisito                            │ ¿Se conserva usando base.Update?                                                           │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Elegibilidad                         │ Sí, moviendo las comprobaciones a ValidateUpdate. Pero el hook no recibe la fila previa ni │
-  │                                      │ devuelve el destino: habría que guardarlos en campos del servicio, como                    │
-  │                                      │ TenantProductBuildService (_beforeUpdate, _updatedProductId).                              │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Identidad y producto                 │ La identidad y la fila inexistente son de base, con las mismas excepciones y mensajes.     │
-  │                                      │ "Misma plantilla" y "mismo producto" necesitan la fila previa y el destino: los mismos     │
-  │                                      │ campos.                                                                                    │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Conservar asociaciones existentes    │ Sí: si ValidateUpdate lanza, UpdateAsync no se ejecuta.                                    │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Transacción única                    │ No de forma natural. Base actualiza sin transacción. Habría que abrirla alrededor de       │
-  │                                      │ base.Update, con las lecturas de validación dentro, y abrirla en todo PATCH (incluso si no │
-  │                                      │ cambia la Build) o releer la fila antes para saber si cambia.                              │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Eliminación de Settings coincidentes │ Necesita la versión del destino después de base.Update: campo o relectura.                 │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Recomputación con AfterCommitQueue   │ Sí. AfterCommitInterceptor vacía la cola al hacer commit, y                                │
-  │                                      │ RemoveOwnSettingsRequiredByAsync ya corre dentro de la transacción.                        │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Semántica de errores                 │ Sí, mismos tipos, mensajes y orden de comprobación si se respeta.                          │
-  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Hooks existentes                     │ Con la versión actual, ValidateUpdate y BeforeUpdate de base se ignoran (el servicio no    │
-  │                                      │ los sobrescribe hoy). Es el único coste real: si alguien añade un hook de base más         │
-  │                                      │ adelante, esta clase no lo recibiría.                                                      │
-  └──────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Hay precedente en ambos sentidos: TenantProductBuildService y TemplateSettingService usan base.Update, mientras que
-  ProductVersionSettingService, ProductBuildService y ProductVersionService reimplementan el inicio porque necesitan controlar el orden de
-  bloqueos o transacciones.
-  
-  Cambiar a base.Update ahorraría unas cuatro líneas a cambio de estado mutable compartido entre hooks y de un orden de ejecución menos
-  visible. No hay defecto que lo justifique, y las pruebas Update_WhenRemovingAnOwnSettingFails_ShouldNotCommit y
-  Update_ToAnotherVersion_ShouldRemoveTheOwnSettingsTheNewVersionRequiresInTheSameTransaction protegerían cualquier refactor futuro.
-  
-  Archivos modificados en este bloque
-  
-  - ProductDrawer.vue
-  - ProductDrawer.spec.ts
-  - tenantProductFilters.ts
-  - tenantProductFilters.spec.ts
-  - versionUtils.ts
-  - productBuild.ts
-  - TemplateProductTabPanel.vue (solo el comentario de R3)
-  - TemplateConfigDrawer.vue
-  - TemplateSecretDrawer.vue
-  - TemplateConfigTabPanel.vue
-  - TemplateSecretTabPanel.vue (R8)
-  - e2e/api/tests/TemplateProductVersions.test.ts
-  - TemplateSettingsTab.wrapper.ts
-  - productVersionSettingService.spec.ts, restaurado a su estado en el merge base
-  
-  Validación
-  
-  - Frontend unitarias: 89 archivos y 1388 pruebas pasan (eran 1398; las 10 de diferencia son las eliminadas arriba).
-  - vue-tsc: los únicos errores en los archivos tocados son los require ya conocidos de los specs.
-  - pnpm check en e2e: 0 errores, 36 warnings preexistentes, formato correcto.
-  - git diff --check contra el merge base: sin errores.
-  - Búsqueda final: ningún símbolo eliminado ni waitForRowOf conserva referencias.
- 
-▸ Credits: turn 44.48 • session 1207.87 | Time: 7m 14s
+Revisé los resultados del bloque anterior.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · high · ◕ 69%           /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+Completa exclusivamente los siguientes tres puntos.
 
-›  ask a question or describe a task ↵
+1. Validación del filtro productId in (...) contra PostgreSQL.
+
+Eli solicitó expresamente en el comentario 4861884359:
+
+"One Postgres check each for the in (...) and product/customerId eq null filters."
+
+Confirmaste que no existe una comprobación dedicada del filtro productId in (...) contra PostgreSQL.
+
+Revisa la prueba existente "the Released query returns only the Released version of a product".
+
+Determina si puedes ampliar sus fixtures y aserciones para demostrar que una versión Released de otro producto, cuyo identificador no está incluido en el filtro, queda excluida.
+
+La prueba debe detectar un fallo si se elimina o se ignora el filtro productId in (...).
+
+Reutiliza los helpers existentes.
+
+Prefiere adaptar la prueba existente en lugar de crear otra redundante.
+
+Conserva la cobertura de los filtros de estado y customerId.
+
+2. Código sin consumidores: compareVersions.
+
+Confirmaste que compareVersions quedó sin consumidores de producción después de eliminar la rama anterior de ProductDrawer.
+
+Comprueba sus referencias, exportaciones, consumidores directos e indirectos y posibles contratos públicos.
+
+Si confirmas que quedó sin consumidores como consecuencia de este PR, elimina exclusivamente esa función, su exportación y las pruebas que verifican únicamente ese comportamiento retirado.
+
+No elimines otros mecanismos de comparación de versiones utilizados actualmente.
+
+3. Trazabilidad de AB#487065.
+
+Permanecen referencias a AB#487065 en los encabezados de:
+
+- e2e/api/tests/TemplateInheritedSettings.test.ts
+- e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+
+No contamos con evidencia documental que justifique atribuir la herencia a ese PBI.
+
+Si confirmas que esos encabezados describen los requisitos implementados en AB#498940, elimina la referencia no sustentada y conserva una descripción precisa del propósito de las pruebas.
+
+No inventes relaciones entre PBIs.
+
+DECISIONES
+
+- Conserva TemplateProductBuildService.Update sin modificaciones. Aceptamos la justificación técnica de R6.
+- Conserva las guardas actuales de los stores.
+- No modifiques las operaciones de copia ni el tratamiento de coincidencias históricas.
+
+RESTRICCIONES
+
+- No ampliar el alcance.
+- No introducir abstracciones innecesarias.
+- No modificar comportamiento de Tenant Management.
+- No trabajar en AB#518931.
+- No ejecutar Playwright.
+- No hacer commit, push ni merge.
+- No modificar prxref.
+
+VALIDACIÓN
+
+Ejecuta las pruebas unitarias de frontend directamente afectadas, pnpm check en e2e y git diff --check.
+
+Entrega evidencia de las tres correcciones, archivos modificados, aserciones del filtro productId in (...) y recuento actualizado de pruebas.
+
+Responde en español. Código y comentarios en inglés.
