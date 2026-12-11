@@ -1,3 +1,8 @@
-I require access to Snyk as part of my software development responsibilities for the NGLS team. This access is needed to identify, analyze, and remediate security vulnerabilities in application code and open-source dependencies, including the TrackGuard Portal application, in accordance with the team's security requirements.
+**What went well?**
+- I successfully pushed my changes to the repository, getting them ready for deployment to the QA environment.
 
-I have successfully configured and authenticated the Snyk extension in Visual Studio using my Allstate corporate account, but I am currently unable to access the NGLS organization.
+**What didn't go well?**
+- I didn't request Snyk access early enough, and I'm currently experiencing delays because the person responsible for approving access is on vacation.
+
+**What can be improved?**
+- Identify and request the necessary permissions and tool access earlier in the development process to minimize delays and avoid potential blockers.
