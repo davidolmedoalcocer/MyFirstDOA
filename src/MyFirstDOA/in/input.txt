@@ -1,1 +1,1 @@
-git stash apply 'stash@{0}'
+git diff 'stash@{0}^1' 'stash@{0}' -- e2e/api/tests/ClusterDeletes.test.ts
