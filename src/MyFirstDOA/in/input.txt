@@ -1,1 +1,1 @@
-git fetch origin && git status --short --branch
+git merge --ff-only origin/develop
