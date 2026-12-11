@@ -1,48 +1,75 @@
-Reevalúa exclusivamente el hallazgo rv-4e4261965b de AB#518931, relacionado con los tags @pbi.
+• rv-4e4261965b: los tags @pbi de AB#518931
+  
+  Conclusión: retiro el hallazgo. Ya lo he marcado como refuted en el review gate. Ninguna regla escrita obliga a poner todos los work
+  items relacionados, y los tags actuales siguen de forma coherente una de las convenciones que el equipo ya acepta.
+  
+  1. ¿Incumplen una regla explícita de ADR-005?
+  
+  No. Las dos referencias que existen hablan de un solo work item:
+  
+  - ADR-005, Decisión 1: "@pbi-<id> on every test, for the work item whose behaviour it proves". Añade: "Retagging replaces each Test Case
+  ID with its linked PBI's ID."
+  - e2e/README.md, tabla Tags: "The work item whose behaviour the test proves."
+  
+  Ningún texto de ADR-005, de los README ni del steering de e2e exige poner todos los work items enlazados a un TC. Por eso no puedo darte
+  una cita que lo establezca. La regla del README tampoco prohíbe poner varios tags, como ya hace Tenants.test.ts:18. Hay, por tanto, dos
+  convenciones aceptadas en la práctica:
+  
+  - PR #388: se usa el work item relacionado más antiguo.
+  - PR #391: se usan todos los work items relacionados.
+  
+  2. ¿Incumplimiento confirmado o decisión pendiente?
+  
+  No hay incumplimiento. Con las relaciones de ADO que aportaste, el tag actual de cada prueba es el work item enlazado más antiguo de su
+  TC:
+  
+  ┌────────────────────────────────┬────────────────────────┬─────────────────────────────────────┬─────────────────┐
+  │ TC                             │ Relaciones             │ Tag actual                          │ ¿Más antiguo?   │
+  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
+  │ 423716, 423719                 │ 416045, …              │ @pbi-416045 (Clusters.test.ts)      │ Sí              │
+  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
+  │ 423739, 423741                 │ 416045, …              │ @pbi-416045 (ClusterGroups.test.ts) │ Sí              │
+  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
+  │ 429701                         │ 416158, 430106, 433818 │ @pbi-416158                         │ Sí              │
+  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
+  │ 429708                         │ 416158, 433818         │ @pbi-416158                         │ Sí              │
+  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
+  │ 434207, 434208                 │ 433818                 │ @pbi-433818                         │ Sí, es el único │
+  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
+  │ 451280, 451543, 451544, 451545 │ 434764                 │ @pbi-434764                         │ Sí, es el único │
+  └────────────────────────────────┴────────────────────────┴─────────────────────────────────────┴─────────────────┘
+  
+  Las pruebas de borrado existentes (TCs 423737 y 423743) conservan solo @pbi-514636, como pidió Peter en el PR #394.
+  
+  Lo que queda pendiente es una decisión de trazabilidad. El equipo no ha fijado qué convención aplicar cuando un TC tiene varios work
+  items enlazados. Además, en 429701 y 429708 el work item más antiguo es 416158, que trata de logging, y esas pruebas no comprueban el
+  logging. Esto no incumple ninguna regla mientras se siga el precedente del PR #388, pero conviene que Quality lo tenga en cuenta al
+  elegir convención.
+  
+  3. Estado del hallazgo
+  
+  - Retirado como defecto. No pide cambios en el código.
+  - Se reclasifica como decisión pendiente, sin severidad.
+  
+  Hay una limitación: las relaciones de ADO y los precedentes de los PR #388, #391 y #394 los reportó sdlc-dev, y yo no los he consultado
+  directamente. El veredicto se apoya en esa evidencia y en el texto de ADR-005 y del README, que sí he leído.
+  
+  4. Acción mínima necesaria
+  
+  No hay que cambiar ningún tag. Basta con dos cosas:
+  
+  1. Indicar en el cuerpo del PR que los tags siguen la convención del PR #388 (el work item enlazado más antiguo), y poner la matriz de
+  trazabilidad con todas las relaciones de cada TC.
+  2. Pedir a Quality que elija entre esa convención y la de varios tags del PR #391, y que la deje documentada en el README o en
+  .kiro/steering/e2e-tests.md. Si el equipo elige varios tags, se cambian entonces.
+  
+  Esta conclusión no modifica rv-a4aa89cdfb ni rv-61bdc33e36. Siguen abiertos y siguen pidiendo cambios.
+  
+  NEEDS_CHANGES
+ 
+▸ Credits: turn 3.60 • session 30.43 | Time: 30s
 
-Durante tu revisión inicial indicaste que no pudiste confirmar todas las relaciones de Azure DevOps ni consultar los comentarios de los PR de referencia.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · medium · ◔ 19%/workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-El agente sdlc-dev consultó directamente Azure DevOps mediante az boards work-item show --expand relations y confirmó las siguientes relaciones:
-
-| Test Case | Work items relacionados |
-|---|---|
-| 423716 | 416045, 416158, 430106 |
-| 423719 | 416045, 430106 |
-| 423737 | 416045, 416158 |
-| 423739 | 416045, 416158 |
-| 423741 | 416045 |
-| 423743 | 416045, 416158 |
-| 423813 | 416045, 430106 |
-| 423814 | 416045 |
-| 423815 | 416045 |
-| 429701 | 416158, 430106, 433818 |
-| 429708 | 416158, 433818 |
-| 434207 | 433818 |
-| 434208 | 433818 |
-| 451280 | 434764 |
-| 451543 | 434764 |
-| 451544 | 434764 |
-| 451545 | 434764 |
-
-El agente sdlc-dev también reportó haber revisado los PR #388, #391 y #394, identificando los siguientes precedentes:
-
-- En PR #388, Eli utilizó el work item relacionado más antiguo.
-- En PR #391, Oscar utilizó múltiples tags cuando existían varios work items relacionados.
-- En PR #394, Peter solicitó conservar exclusivamente el tag del Bug 514636 en las pruebas de eliminación correspondientes.
-
-Nuestra implementación sigue el precedente de PR #388 y utiliza los tags 416045, 416158, 433818 y 434764, según corresponda.
-
-Con esta evidencia adicional:
-
-1. Determina si los tags actuales incumplen una regla explícita de ADR-005 o si existen diferentes convenciones aceptadas.
-2. Distingue entre un incumplimiento confirmado y una decisión de trazabilidad pendiente de confirmación.
-3. Determina si el hallazgo debe mantenerse, reclasificarse o retirarse.
-4. Si consideras obligatorio utilizar todos los work items relacionados, proporciona la referencia textual exacta que establece esa obligación.
-
-No interpretes nuevamente las relaciones basándote en el orden de las filas del CSV.
-
-No modifiques archivos ni tags. No ejecutes pruebas. No repitas la revisión completa ni reevalúes todavía los otros dos hallazgos.
-
-No marques un hallazgo como resuelto sin evidencia suficiente.
-
-Presenta únicamente tu conclusión sobre rv-4e4261965b y la acción mínima necesaria.
+›  ask a question or describe a task ↵
