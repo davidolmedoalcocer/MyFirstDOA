@@ -1,1 +1,1 @@
-git restore --source=HEAD --staged --worktree -- e2e/api/tests/ClusterDeletes.test.ts
+git status --short --branch && git stash list
