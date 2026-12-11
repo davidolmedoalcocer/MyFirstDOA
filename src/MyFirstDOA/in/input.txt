@@ -1,2 +1,2 @@
-- AB#498940 now enforces Released-only version eligibility and release Build selection on the server for Add and Change operations, returning HTTP 422 for ineligible targets.
-- The dedicated Template eligible-versions function and eligibility validation for Create From Tenant and Create From Template remain pending and will be coordinated under AB#510000.
+- When a user edits a Template-specific Configuration or Secret, the association is updated to another existing Setting from the catalog without modifying the global Setting definition.
+- When a Product Version is added or changed and requires a Setting already associated directly with the Template, the Template-specific association is removed and only the inherited Setting is retained.
