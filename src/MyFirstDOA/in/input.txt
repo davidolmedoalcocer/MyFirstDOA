@@ -1,39 +1,86 @@
-Continúa con la corrección del hallazgo rv-61bdc33e36 de AB#518931, conforme a la evidencia presentada sobre ADR-005 Decisión 2, e2e/README.md y los precedentes de Eli y Oscar.
+• Informe: traslado de pruebas (rv-61bdc33e36)
+  
+  Las seis pruebas están trasladadas. La suite API E2E no se ha ejecutado. No marco el hallazgo como resuelto hasta su verificación
+  independiente. Tampoco hice commit ni push.
+  
+  Archivos modificados
+  
+  ┌────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                            │ Cambio                                                                       │
+  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+  │ Clusters.test.ts                                   │ Recibe las 3 pruebas de rechazo de POST. Se añadieron los imports            │
+  │                                                    │ odataString, ClusterErrors, UNKNOWN_ID, errorMessage y expectODataError.     │
+  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+  │ ClusterGroups.test.ts                              │ Recibe la prueba 409 de POST. Se añadieron ClusterErrors y expectODataError. │
+  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+  │ ClusterDeletes.test.ts                             │ Recibe la prueba DELETE 404 y el import UNKNOWN_ID.                          │
+  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+  │ ClusterGroupDeletes.test.ts                        │ Recibe la prueba DELETE 404 y el import UNKNOWN_ID.                          │
+  ├────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────┤
+  │ ClusterErrors.test.ts y ClusterGroupErrors.test.ts │ Eliminados, ya sin pruebas.                                                  │
+  └────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────┘
+  
+  Los archivos de Deletes solo suman líneas. El diff de cada uno es de +10 líneas y 0 líneas eliminadas, y sus pruebas existentes no
+  cambiaron.
+  
+  Pruebas trasladadas
+  
+  ┌────────────────────────────────────────────────────────┬─────────────────────────────┬─────────────┐
+  │ Prueba                                                 │ Destino                     │ Tag         │
+  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
+  │ POST cluster con group inexistente: 422 y no se guarda │ Clusters.test.ts            │ @pbi-416158 │
+  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
+  │ POST cluster con nombre duplicado: 409 y queda uno     │ Clusters.test.ts            │ @pbi-416158 │
+  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
+  │ POST cluster con repoPath vacío: 400 y no se guarda    │ Clusters.test.ts            │ @pbi-416158 │
+  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
+  │ POST group con nombre duplicado: 409 y queda uno       │ ClusterGroups.test.ts       │ @pbi-416158 │
+  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
+  │ DELETE de cluster inexistente: 404                     │ ClusterDeletes.test.ts      │ @pbi-433818 │
+  ├────────────────────────────────────────────────────────┼─────────────────────────────┼─────────────┤
+  │ DELETE de group inexistente: 404                       │ ClusterGroupDeletes.test.ts │ @pbi-433818 │
+  └────────────────────────────────────────────────────────┴─────────────────────────────┴─────────────┘
+  
+  Comparé las seis contra su versión anterior normalizando espacios. Los seis cuerpos coinciden, con nombres, tags, datos de prueba y
+  aserciones intactos, incluida la persistencia, y el existing de los 404. No se ejecutó la prueba.
+  
+  Cantidad final
+  
+  - Pruebas nuevas: 22 (Clusters 6, ClusterGroups 4, ClusterUpdates 5, ClusterGroupUpdates 5, más los 2 DELETE 404 en los archivos de
+  Deletes).
+  - Describes: cada archivo conserva uno, con su área (@clusters o @cluster-groups).
+  
+  Validaciones
+  
+  ┌──────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Validación       │ Resultado                                                                                                │
+  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ pnpm check       │ exit 0: tsc limpio, ESLint con 0 errores y 34 avisos, Prettier limpio y tag check aprobado (520 pruebas) │
+  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Avisos de ESLint │ los mismos 34 de antes, en archivos de UI. Ninguno en archivos de Cluster.                               │
+  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ git diff --check │ sin hallazgos                                                                                            │
+  ├──────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Diff completo    │ revisado, incluidos los archivos sin registrar                                                           │
+  └──────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  La corrección de rv-a4aa89cdfb se mantiene: los builders se usan en las pruebas de lista y no reaparecieron los helpers postCluster ni
+  postClusterGroup.
+  
+  Desviaciones y observaciones
+  
+  - Un solo ajuste sobre lo previsto. Para no duplicar el origen de imports en los archivos de Deletes, importé UNKNOWN_ID desde
+  '../utils/Constants'. Así sigue el estilo de import directo de esos archivos y no toca su línea existente de ExpectedErrors.
+  - Comentario de cabecera de los Deletes. Dice "Bug 514636: …". Sigue siendo correcto para las pruebas del guard, pero no describe el 404,
+  que es del bug 433818 (su tag lo indica). No lo modifiqué, porque tu autorización cubría solo pruebas e imports.
+  - Nombre del describe. "Cluster create and read" (y su equivalente de groups) sigue siendo correcto, porque los rechazos de POST son
+  comportamiento de creación.
+  
+  Me detengo aquí.
+ 
+▸ Credits: turn 4.93 • session 54.03 | Time: 54s
 
-Autorizo expresamente modificar ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts exclusivamente para incorporar las pruebas de DELETE 404 y los imports estrictamente necesarios.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 29%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Realiza los siguientes cambios:
-
-1. Traslada las tres pruebas de rechazo de POST de ClusterErrors.test.ts a Clusters.test.ts.
-2. Traslada la prueba de rechazo de POST de ClusterGroupErrors.test.ts a ClusterGroups.test.ts.
-3. Traslada la prueba DELETE 404 de ClusterErrors.test.ts a ClusterDeletes.test.ts.
-4. Traslada la prueba DELETE 404 de ClusterGroupErrors.test.ts a ClusterGroupDeletes.test.ts.
-5. Elimina ClusterErrors.test.ts y ClusterGroupErrors.test.ts una vez trasladadas todas sus pruebas.
-6. Consolida los imports y elimina únicamente los que queden sin uso.
-
-**Restricciones obligatorias:**
-
-- Conserva las 22 pruebas nuevas.
-- No modifiques las pruebas existentes de develop.
-- Conserva los nombres, tags, datos de prueba y aserciones de las pruebas trasladadas.
-- Conserva todas las comprobaciones de persistencia, aislamiento y limpieza.
-- Mantén un describe por archivo y su correspondiente tag de área.
-- No dupliques helpers, imports ni mecanismos existentes.
-- Comprueba que los comentarios y nombres de describe sigan siendo correctos después de incorporar las pruebas.
-- No introduzcas abstracciones ni refactorizaciones adicionales.
-- No modifiques archivos compartidos ni código de producción.
-- No reviertas la corrección anterior de rv-a4aa89cdfb.
-- No resuelvas todavía el hallazgo rv-4e4261965b relacionado con los tags.
-- No hagas commit ni push.
-
-Ejecuta pnpm check y verifica el diff completo, incluyendo los archivos untracked.
-
-Comprueba que todas las pruebas trasladadas mantienen exactamente su cobertura y que ninguna prueba existente fue eliminada o alterada.
-
-No ejecutes todavía la suite API E2E.
-
-Presenta un informe breve con los archivos modificados, las pruebas trasladadas, la cantidad final de pruebas, las validaciones ejecutadas y cualquier desviación respecto al alcance autorizado.
-
-No marques el hallazgo como resuelto hasta su verificación independiente.
-
-Detente después de entregar el informe.
+›  ask a question or describe a task ↵
