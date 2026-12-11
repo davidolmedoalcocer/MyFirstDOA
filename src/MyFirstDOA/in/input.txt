@@ -1,1 +1,245 @@
-git diff 'stash@{0}^1' 'stash@{0}' -- e2e/api/tests/ClusterDeletes.test.ts
+node ➜ /workspaces/dev-portal (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright) $ git diff 'stash@{0}^1' 'stash@{0}' -- e2e/api/tests/ClusterDeletes.test.ts
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+:...skipping...
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+   )
+:...skipping...
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+   )
+ })
+:...skipping...
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+   )
+ })
+~
+(END)...skipping...
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+   )
+ })
+~
+~
+(END)...skipping...
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+   )
+ })
+~
+~
+~
+(END)...skipping...
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+   )
+ })
+~
+~
+~
+~
+(END)...skipping...
+diff --git a/e2e/api/tests/ClusterDeletes.test.ts b/e2e/api/tests/ClusterDeletes.test.ts
+index 8eecc1de..fbd50cd5 100644
+--- a/e2e/api/tests/ClusterDeletes.test.ts
++++ b/e2e/api/tests/ClusterDeletes.test.ts
+@@ -52,16 +52,22 @@ test.describe('Cluster and cluster group deletes', { tag: '@tenants' }, () => {
+ 
+   test(
+     'an empty cluster and an empty cluster group can be deleted',
+-    { tag: '@pbi-514636' },
++    { tag: ['@pbi-514636', '@pbi-416045'] },
+     async ({ api, cleanup }) => {
+       const group = await createClusterGroup(api, cleanup)
+       const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
++      // Both are listed before the deletes, so their absence afterwards isn't a filter that matches nothing.
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(1)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(1)
+ 
++      // The default expected status of a delete is 204.
+       await api.entity('Clusters').delete(cluster.id)
+       await api.entity('ClusterGroups').delete(group.id)
+ 
+       await api.entity('Clusters').get(cluster.id, { expectedStatus: 404 })
+       await api.entity('ClusterGroups').get(group.id, { expectedStatus: 404 })
++      expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
++      expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+     },
+   )
+ })
+~
+~
+~
+~
+~
+node ➜ /workspaces/dev-portal (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright) $ 
