@@ -1,1 +1,166 @@
-git status --short && git diff HEAD --check && git --no-pager diff --stat $(git merge-base HEAD origin/develop)
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git status --short && git diff HEAD --check && git --no-pager diff --stat $(git merge-base HEAD origin/develop)
+ M devPortalService/src/Api/Controllers/OData/TemplatesController.cs
+ M devPortalService/src/Domain.Services/ProductVersionStagingRule.cs
+ M devPortalService/src/Domain.Services/TemplateProductBuildService.cs
+ M devPortalService/src/Domain.Services/TemplateService.cs
+ M devPortalService/src/Domain.Services/TemplateSettingService.cs
+ M devPortalService/src/Domain/Repositories/Interfaces/ITemplateRepository.cs
+ M devPortalService/src/Domain/Services/Interfaces/ITemplateService.cs
+ A devPortalService/src/Dto/TemplateConfigViewDto.cs
+ A devPortalService/src/Dto/TemplateSecretViewDto.cs
+ A devPortalService/src/Dto/TemplateSettingSourceDto.cs
+ A devPortalService/src/Infrastructure/Repositories/SettingVersionQueries.cs
+ M devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs
+ M devPortalService/src/Infrastructure/Repositories/TenantRepository.cs
+ M devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs
+ M devPortalService/test/Domain.Services.Test/TemplateServiceTests.cs
+ M devPortalService/test/Domain.Services.Test/TemplateSettingServiceTests.cs
+ M devPortalService/test/Infrastructure.Repositories.Test/TemplateRepositoryTests.cs
+D  devPortalService/test/Startup.Test/ProductVersionSettingsOfVersionsQueryTests.cs
+ A devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs
+ M e2e/README.md
+ M e2e/api/data/products/ProductDataHelper.ts
+ M e2e/api/data/templates/TemplateDataHelper.ts
+ M e2e/api/tests/ApiClientActions.test.ts
+ M e2e/api/tests/TemplateInheritedSettings.test.ts
+ M e2e/api/tests/TemplateOwnSettings.test.ts
+ M e2e/api/tests/TemplateProductVersions.test.ts
+ M e2e/shared/client/actions.ts
+ M e2e/shared/client/types.ts
+ M e2e/tags.ts
+ M e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts
+R  e2e/ui/src/pages/TemplateSettingDrawer.ts -> e2e/ui/src/pages/TemplateSettingDrawer.wrapper.ts
+RM e2e/ui/src/pages/TemplateSettingsTab.ts -> e2e/ui/src/pages/TemplateSettingsTab.wrapper.ts
+ M e2e/ui/src/pages/TenantSettingsTab.ts
+ M e2e/ui/src/pages/index.ts
+ M e2e/ui/src/utils/ApiHelpers.ts
+ M e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+ M e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
+ M e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
+ M sharedUIComponents/src/components/ProductDrawer.vue
+ M sharedUIComponents/src/components/TemplateConfigDrawer.vue
+ M sharedUIComponents/src/components/TemplateConfigTabPanel.vue
+ M sharedUIComponents/src/components/TemplateProductTabPanel.vue
+ M sharedUIComponents/src/components/TemplateSecretDrawer.vue
+ M sharedUIComponents/src/components/TemplateSecretTabPanel.vue
+ M sharedUIComponents/src/components/__tests__/ProductDrawer.spec.ts
+ M sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts
+ M sharedUIComponents/src/components/__tests__/TemplateConfigTabPanel.spec.ts
+D  sharedUIComponents/src/components/__tests__/TemplateInheritedSettingsRefresh.spec.ts
+ M sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
+ M sharedUIComponents/src/components/__tests__/TemplateSecretTabPanel.spec.ts
+ A sharedUIComponents/src/components/__tests__/templateSettingSourceCell.spec.ts
+ A sharedUIComponents/src/components/templateSettingSourceCell.ts
+ M sharedUIComponents/src/dto/index.ts
+ A sharedUIComponents/src/dto/templateConfigViewDto.ts
+ A sharedUIComponents/src/dto/templateSecretViewDto.ts
+ A sharedUIComponents/src/dto/templateSettingSourceDto.ts
+ M sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts
+ M sharedUIComponents/src/helpers/__tests__/templateSettingRows.spec.ts
+ M sharedUIComponents/src/helpers/__tests__/tenantProductFilters.spec.ts
+D  sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts
+ M sharedUIComponents/src/helpers/templateProductVersions.ts
+ M sharedUIComponents/src/helpers/templateSettingRows.ts
+ M sharedUIComponents/src/helpers/tenantProductFilters.ts
+ M sharedUIComponents/src/helpers/versionUtils.ts
+ M sharedUIComponents/src/models/productBuild.ts
+ M sharedUIComponents/src/models/templateSetting.ts
+ M sharedUIComponents/src/services/__tests__/productVersionSettingService.spec.ts
+ M sharedUIComponents/src/services/__tests__/templateService.spec.ts
+ M sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts
+ M sharedUIComponents/src/services/productVersionService.ts
+ M sharedUIComponents/src/services/productVersionSettingService.ts
+ M sharedUIComponents/src/services/templateService.ts
+ M sharedUIComponents/src/services/templateSettingService.ts
+ M sharedUIComponents/src/stores/__tests__/templateProduct.spec.ts
+ M sharedUIComponents/src/stores/__tests__/templateSetting.spec.ts
+ M sharedUIComponents/src/stores/deploymentRequestSetting.ts
+ M sharedUIComponents/src/stores/templateProduct.ts
+ M sharedUIComponents/src/stores/templateSetting.ts
+ M sharedUIComponents/src/util/settingVersion.ts
+ devPortalService/src/Api/Controllers/OData/TemplatesController.cs                 |  37 ++++
+ devPortalService/src/Domain.Services/ProductVersionStagingRule.cs                 |   2 +
+ devPortalService/src/Domain.Services/TemplateProductBuildService.cs               | 112 ++++++++++-
+ devPortalService/src/Domain.Services/TemplateService.cs                           |  25 ++-
+ devPortalService/src/Domain.Services/TemplateSettingService.cs                    |  39 ++++
+ devPortalService/src/Domain/Repositories/Interfaces/ITemplateRepository.cs        |   4 +
+ devPortalService/src/Domain/Services/Interfaces/ITemplateService.cs               |   2 +
+ devPortalService/src/Dto/TemplateConfigViewDto.cs                                 |  28 +++
+ devPortalService/src/Dto/TemplateProductDto.cs                                    |  11 ++
+ devPortalService/src/Dto/TemplateSecretViewDto.cs                                 |  20 ++
+ devPortalService/src/Dto/TemplateSettingSourceDto.cs                              |  13 ++
+ devPortalService/src/Infrastructure/Repositories/SettingVersionQueries.cs         |  14 ++
+ devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs            | 112 ++++++++++-
+ devPortalService/src/Infrastructure/Repositories/TenantRepository.cs              |   4 +-
+ devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs    | 352 ++++++++++++++++++++++++++++++++-
+ devPortalService/test/Domain.Services.Test/TemplateServiceTests.cs                |  30 ++-
+ devPortalService/test/Domain.Services.Test/TemplateSettingServiceTests.cs         | 121 +++++++++++-
+ devPortalService/test/Infrastructure.Repositories.Test/TemplateRepositoryTests.cs | 147 ++++++++++++++
+ devPortalService/test/Startup.Test/ReleasedProductVersionsQueryTests.cs           | 166 ++++++++++++++++
+ devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs                 |  54 ++++++
+ e2e/README.md                                                                     |   2 +-
+ e2e/api/data/index.ts                                                             |   1 +
+ e2e/api/data/products/ProductDataHelper.ts                                        |  12 +-
+ e2e/api/data/templates/TemplateDataHelper.ts                                      |  80 ++++++++
+ e2e/api/tests/ApiClientActions.test.ts                                            |  77 +++++++-
+ e2e/api/tests/TemplateInheritedSettings.test.ts                                   | 297 ++++++++++++++++++++++++++++
+ e2e/api/tests/TemplateOwnSettings.test.ts                                         | 236 ++++++++++++++++++++++
+ e2e/api/tests/TemplateProductVersions.test.ts                                     | 302 +++++++++++++++++++++++++++++
+ e2e/shared/client/actions.ts                                                      |  24 +++
+ e2e/shared/client/types.ts                                                        |  69 +++++++
+ e2e/tags.ts                                                                       |   2 +
+ e2e/ui/src/pages/ProductTab.wrapper.ts                                            |   9 +-
+ e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts                                 | 113 +++++++++++
+ e2e/ui/src/pages/TemplateSettingDrawer.wrapper.ts                                 | 114 +++++++++++
+ e2e/ui/src/pages/TemplateSettingsTab.wrapper.ts                                   |  96 +++++++++
+ e2e/ui/src/pages/TenantSettingsTab.ts                                             |  27 ++-
+ e2e/ui/src/pages/index.ts                                                         |   3 +
+ e2e/ui/src/utils/ApiHelpers.ts                                                    | 153 +++++++++++++++
+ e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts                            | 385 ++++++++++++++++++++++++++++++++++++
+ e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts                                  | 160 +++++++++++++++
+ e2e/ui/tests/adminUi/TemplateProductVersions.test.ts                              | 246 +++++++++++++++++++++++
+ sharedUIComponents/src/components/ProductDrawer.vue                               |  41 ++--
+ sharedUIComponents/src/components/TemplateConfigDrawer.vue                        |  15 +-
+ sharedUIComponents/src/components/TemplateConfigTabPanel.vue                      |  82 +++++---
+ sharedUIComponents/src/components/TemplateProductTabPanel.vue                     | 114 +++++++----
+ sharedUIComponents/src/components/TemplateSecretDrawer.vue                        |  24 ++-
+ sharedUIComponents/src/components/TemplateSecretTabPanel.vue                      | 120 ++++++------
+ sharedUIComponents/src/components/__tests__/ProductDrawer.spec.ts                 |  83 ++------
+ sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts               |   1 -
+ sharedUIComponents/src/components/__tests__/TemplateConfigDrawer.spec.ts          |  84 +++++++-
+ sharedUIComponents/src/components/__tests__/TemplateConfigTabPanel.spec.ts        | 357 +++++++++++++++++++++-------------
+ sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts       | 515 ++++++++++++++++++++++++++++++++++++++++++++-----
+ sharedUIComponents/src/components/__tests__/TemplateSecretDrawer.spec.ts          |  84 +++++++-
+ sharedUIComponents/src/components/__tests__/TemplateSecretTabPanel.spec.ts        | 374 ++++++++++++++++++++---------------
+ sharedUIComponents/src/components/__tests__/templateSettingSourceCell.spec.ts     |  35 ++++
+ sharedUIComponents/src/components/templateSettingSourceCell.ts                    |  24 +++
+ sharedUIComponents/src/dto/index.ts                                               |   3 +
+ sharedUIComponents/src/dto/templateConfigViewDto.ts                               |  20 ++
+ sharedUIComponents/src/dto/templateSecretViewDto.ts                               |  15 ++
+ sharedUIComponents/src/dto/templateSettingSourceDto.ts                            |   7 +
+ sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts          |  58 ++++++
+ sharedUIComponents/src/helpers/__tests__/templateSettingRows.spec.ts              |  29 +++
+ sharedUIComponents/src/helpers/__tests__/tenantProductFilters.spec.ts             |  65 +------
+ sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts                     | 147 --------------
+ sharedUIComponents/src/helpers/index.ts                                           |   2 +
+ sharedUIComponents/src/helpers/templateProductVersions.ts                         |  28 +++
+ sharedUIComponents/src/helpers/templateSettingRows.ts                             |  30 +++
+ sharedUIComponents/src/helpers/tenantProductFilters.ts                            |  43 +----
+ sharedUIComponents/src/helpers/versionUtils.ts                                    |  39 ----
+ sharedUIComponents/src/models/productBuild.ts                                     |   2 +-
+ sharedUIComponents/src/models/productVersion.ts                                   |   2 +
+ sharedUIComponents/src/models/templateProduct.ts                                  |   9 +
+ sharedUIComponents/src/services/__tests__/productVersionService.spec.ts           |  51 +++++
+ sharedUIComponents/src/services/__tests__/templateService.spec.ts                 |  51 +++++
+ sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts          |  52 ++---
+ sharedUIComponents/src/services/productVersionService.ts                          |  26 +++
+ sharedUIComponents/src/services/templateService.ts                                |  22 +++
+ sharedUIComponents/src/services/templateSettingService.ts                         |  31 ++-
+ sharedUIComponents/src/stores/__tests__/templateProduct.spec.ts                   | 338 ++++++++++++++++++++------------
+ sharedUIComponents/src/stores/__tests__/templateSetting.spec.ts                   | 402 ++++++++++++++++++++++++++++++++------
+ sharedUIComponents/src/stores/deploymentRequestSetting.ts                         |   2 +-
+ sharedUIComponents/src/stores/templateProduct.ts                                  | 136 ++++++-------
+ sharedUIComponents/src/stores/templateSetting.ts                                  | 162 ++++++++++------
+ sharedUIComponents/src/util/settingVersion.ts                                     |   9 +-
+ 84 files changed, 6176 insertions(+), 1259 deletions(-)
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
