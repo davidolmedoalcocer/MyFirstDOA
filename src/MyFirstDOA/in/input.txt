@@ -1,423 +1,631 @@
-Actúa como Senior Software Engineer y revisor técnico independiente del PBI AB#498940 — Support Product Versions in Template Management, PR #393.
-
-Repositorio: /workspaces/dev-portal
-Rama: pbi/498940_support-product-versions-in-template-management
-
-# 1. OBJETIVO
-
-Antes de crear el commit de las correcciones solicitadas por Eli y Peter, necesitamos una auditoría independiente de la implementación completa.
-
-Se modificaron aproximadamente 69 archivos respecto a HEAD y 77 respecto al merge-base con develop.
-
-Necesitamos comprobar que cada modificación está justificada, que reutilizamos implementaciones existentes, que no duplicamos lógica y que no introdujimos complejidad innecesaria ni cambios fuera del alcance.
-
-No debes asumir que una implementación es correcta simplemente porque sus pruebas pasan.
-
-# 2. DOCUMENTACIÓN OBLIGATORIA
-
-Revisa:
-
-- Instrucciones de desarrollo del repositorio.
-- ADR-003, ADR-004 y ADR-005.
-- Documentación de arquitectura aplicable.
-- README y convenciones de pruebas API, UI y unitarias.
-- Implementación existente de Tenant Management, especialmente los cambios del PR #384.
-- Helpers, servicios, componentes y mecanismos compartidos relevantes.
-
-Si alguna fuente no está disponible, declara la limitación. No inventes su contenido.
-
-# 3. DESCRIPCIÓN ORIGINAL DEL PBI
-
-Update Template Management to support Product Versions managed through Product Lifecycle Management.
-
-When adding or updating Products within a Template, users shall select from available Product Versions associated with the chosen Product. Template Management shall only allow the use of Released Product Versions, ensuring Templates are based on stable and deployable Product definitions.
-
-Configurations and Secrets defined within the selected Product Version shall be automatically retrieved and displayed within the Template. These inherited definitions shall be read-only and cannot be modified or removed from the Template.
-
-Template-specific Configurations and Secrets shall continue to be supported and managed independently of Product Version definitions.
-
-This functionality establishes Product Versions as the source of truth for Product-related deployment definitions while preserving Template-specific customization capabilities.
-
-# 4. BUSINESS RULES ORIGINALES
-
-Product Version Selection:
-
-- Product assignment within a Template shall be performed using Product Versions.
-- Only Product Versions with status Released shall be available for selection.
-- Product Versions with status In Development shall not be available for selection.
-- Product Versions with status Deprecated shall not be available for selection.
-- Users may change the selected Product Version only to another Released Product Version.
-- Product Versions already associated with a Template shall continue to be available until changed by the user.
-
-Configurations and Secrets:
-
-- Configurations defined within a Product Version shall be automatically loaded into the Template.
-- Secrets defined within a Product Version shall be automatically loaded into the Template.
-- Product Version Configurations shall be displayed as read-only.
-- Product Version Secrets shall be displayed as read-only.
-- Users shall not be able to edit Product Version Configurations from Template Management.
-- Users shall not be able to remove Product Version Configurations from Template Management.
-- Users shall not be able to edit Product Version Secrets from Template Management.
-- Users shall not be able to remove Product Version Secrets from Template Management.
-- Template-specific Configurations shall continue to support create, edit, and remove operations.
-- Template-specific Secrets shall continue to support create, edit, and remove operations.
-- Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries within the user interface.
-- When a Product Version is removed, remove the Configurations and Secrets associated with it.
-- Keep the Configurations and Secrets used by other Product Versions.
-
-# 5. ACCEPTANCE CRITERIA ORIGINALES
-
-AC01. When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
-
-AC02. Product Versions with status In Development are not displayed as selectable options.
-
-AC03. Product Versions with status Deprecated are not displayed as selectable options.
-
-AC04. When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
-
-AC05. When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
-
-AC06. When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
-
-AC07. Configurations inherited from a Product Version are displayed as read-only.
-
-AC08. Secrets inherited from a Product Version are displayed as read-only.
-
-AC09. Users cannot edit or remove Configurations inherited from a Product Version.
-
-AC10. Users cannot edit or remove Secrets inherited from a Product Version.
-
-AC11. Users can continue to create, edit, and remove Template-specific Configurations.
-
-AC12. Users can continue to create, edit, and remove Template-specific Secrets.
-
-AC13. When a Product Version selection changes, the inherited Configurations and Secrets displayed in the Template are updated to reflect the newly selected Product Version.
-
-AC14. When a Product Version is removed, remove the Configurations and Secrets associated with it, keeping the Configurations and Secrets used by other Product Versions.
-
-# 6. COMENTARIOS ORIGINALES DEL PR #393
-
-Los siguientes textos fueron recuperados directamente de GitHub mediante gh api.
-
-## Eli Kramme
-
-Comentario 4861884345:
-
-Page size and the next link are already covered by ODataPageSize.test.ts and the new Startup tests, so I don't think we need this one or its twin in TemplateProductVersions.test.ts. Both create 101 rows in parallel batches, which ODataPageSize warns can break the next stack start. Can we remove both?
-
-Comentario 4861884359:
-
-The inheritance logic lives in the UI (buildInheritedSettings and the store's watch). These tests only add and remove TemplateProductBuilds rows and then re-run a copy of the frontend query (inheritedQuery), so none of this PR's code runs and the copy can drift from the real query. AC13 and AC14 are already proven by the UI tests and TemplateInheritedSettingsRefresh.spec.ts.
-
-Can we drop this describe and the change-version test, and keep the API suite to what changed on the server?
-
-- The new GetTemplateProducts fields, including after a Deprecate.
-- PATCH TemplateSettings: 409, 422 and the reference recompute.
-- One Postgres check each for the in (...) and product/customerId eq null filters.
-
-Considera que posteriormente Eli confirmó trasladar la lógica de herencia al servidor. Por tanto, evalúa las pruebas API contra la arquitectura actual, no contra la implementación anterior.
-
-Comentario 4861884374:
-
-Can we move this into TemplateDataHelper.ts as addSettingToTemplate, matching the ApiHelpers method, and use it for the raw TemplateSettings creates in TemplateInheritedSettings.test.ts? Two more for the same file:
-
-- changeBuild, removeBuild and pinnedBuilds all repeat the same TemplateProductBuilds lookup.
-- The hand-built customer product in TemplateProductVersions.test.ts could use a customerId option on createProduct, I think.
-
-Comentario 4861884383:
-
-This overlaps ApiHelpers.createReleasedProductWithVersions, which this same PR adds. Can we merge the two into one ApiHelpers method that takes a status per version? Same idea for createConfigurationAndSecret and createSettingOf, which build the same Setting bodies two ways (and createPair can go).
-
-Comentario 4861884391:
-
-Matching on row text is fragile here. The own row's notice contains "Product Version", so expectRowSource(key, 'Product Version') can pass on the own row. Can we assert on the Source infios-chip in the row instead, per the locator order in the UI README?
-
-Two related changes:
-
-- Rather than adding waitForRowOf, make TenantSettingsTab.waitForRow protected and give it a predicate. Then expectRowNotice gets the row and its index from the same read.
-- Update the base class's docs for addButton and rowActionSlots, which still describe read-only tabs.
-
-Comentario 4861884404:
-
-I don't see this notice in the AC, and the code comments call the own/inherited overlap undecided. Did it come out of your test case conversation with Mariana? If so, can we get it into the AC (or link those test cases to the PBI, since none are linked yet) so it's traceable? Otherwise I think we should drop it, which also simplifies TemplateSettingsTab.
-
-Comentario 4861884420:
-
-This adds its own GetTemplateProducts call, plus the request counter, in-flight dedupe, signature and template-id filter. The store already watches productStore.templateProducts, so can we build the sources from that and keep a single "latest request wins" guard? Also, Peter's tenant tabs get their inherited rows from the server (getTenantConfigurations). Was deriving them client-side here a deliberate choice?
-
-Comentario 4861884427:
-
-Mariana is okay with a @templates area. Can we add it to tags.ts and the README's area list, and use it on the six Template* describes (API and UI) instead of @product-versions and @settings?
-
-La aprobación de Mariana está confirmada. No clasifiques @templates como una decisión pendiente.
-
-## Peter Brende
-
-Comentario 4861971046:
-
-Server guard (decision for Eli): for tenants, 498936 added ProductVersionStagingRule.EnsureCanBeStaged (9514ab87). Staging a Deprecated or Removed version returns 422, even though the broader eligibility rules went to AB#510000. TemplateProductBuildService doesn't call it, so a direct API call can still pin a Deprecated or Removed Build to a template, and there's no template counterpart to the tenant test "confirming a version that was deprecated meanwhile shows the server message and stages nothing".
-
-You're following the scope split in my 20 November comment on AB#510000, so this isn't a mistake. But the two screens now behave differently on the server. Eli, should templates get the same guard in this PR (one call in TemplateProductBuildService Create/Update, or a stricter Released-only check), or do we leave all of it to 510000?
-
-Comentario 4861971073:
-
-Where inherited settings are worked out (decision for Eli, likely a follow-up): for tenants, the Configurations and Secrets tabs read server functions (Tenants(id)/GetTenantConfigurations / GetTenantSecrets). Here the store loads GetTemplateProducts, then ProductVersionSettings for those versions. It then merges, deduplicates and splits the rows by placement in TypeScript (buildInheritedSettings).
-
-It works, but the "a template's settings come from its Product Versions" rule then lives only in the UI: an API caller can't get a template's effective settings, and the logic is separate from the tenant one. On 384, Eli asked us to move the equivalent Add-drawer logic to the server. I'd suggest Templates(id)/GetTemplateConfigurations and GetTemplateSecrets to match the tenant ones, probably as a follow-up rather than in this PR. Eli, which do you prefer?
-
-Comentario 4861971090:
-
-What "edit" means (decision for Leo): the AC says template-specific settings "continue to support create, edit, and remove", but before this PR there was no edit; the old comment said only Add and Remove were supported, since a setting's values live on its revisions. This adds Edit as "point this template's row at a different catalog Setting" (this override, the PATCH and the pencil icon).
-
-That's a reasonable reading, but it's new behaviour rather than something that continues. I think Leo should confirm that this is what he means by edit, before it ships.
-
-Comentario 4861971101:
-
-The same setting owned and inherited (decision for Leo): when one of the template's Product Versions also requires a setting the template already holds, both rows show, the template's with this notice. The code comments say what should happen here is "not decided yet".
-
-It needs a decision from Leo before this merges, so we don't ship a temporary behaviour by accident. Options: keep both rows with the notice (as now), block adding a setting a version already gives (the Add picker already excludes those, but a version added later can create the overlap), or drop the template's own row when a version takes over. David, could you raise it with him?
-
-Comentario 4861971111:
-
-Test product names: on #384, Eli asked us to move the new UI tests to TestHelpers.generateProductNames (from #378), and our product helper now takes that name object (3727b4d6). The new template UI tests build names by hand (e2e-tpl-inh-${suffix} and similar), and this helper and createReleasedProductWithVersions take a plain string.
-
-Could they take the generateProductNames object instead, so the template tests follow the same convention? createProduct already accepts it, so the change is small.
-
-# 7. DECISIONES FUNCIONALES Y ARQUITECTÓNICAS CONFIRMADAS
-
-Respuesta original de Eli en Azure DevOps:
-
-I'd like to keep Template management consistent with what we did for Tenants, so I think both belong in this PR:
-
-Server-side version validation: Can we use the same guard that tenants got in PR 384? That seems like the simplest solution and keeps things consistent.
-
-Inherited settings: I think this is going to re-work or eliminate a bunch of the frontend work and its tests, which are a big chunk of the PR. If we're planning on re-working this anyway, we're just putting it into the codebase now to make a big PR to rip it out and replace later.
-
-Respuesta original de Leonardo Santos:
-
-For now that's ok. There will a rework in this UI in 522306 Template Management Rework, which will address most of these situation changes.
-
-We should keep just one definition for it, being the inherited one to be kept. Remove the manually added one. The reason for this is that you can't have more than one Setting with the same definition in a Tenant, therefore the Template should not allow this as well. This is also the behavior expected when adding a Template to a Tenant.
-
-La primera respuesta confirma que Edit modifica la asociación del Setting propio con otro Setting del catálogo, sin modificar la definición global.
-
-La segunda confirma que, ante coincidencias, prevalece el Setting heredado y se elimina la asociación propia.
-
-# 8. AUDITORÍA DEL DIFF COMPLETO
-
-Identifica el merge-base real entre HEAD y origin/develop.
-
-Compara el árbol de trabajo completo contra ese merge-base, incluyendo cambios staged, unstaged y archivos nuevos.
-
-Distingue:
-
-- Implementación original del PR.
-- Correcciones posteriores solicitadas por los revisores.
-- Archivos que regresaron a su estado original.
-- Archivos nuevos, eliminados y renombrados.
-- Cambios de producción.
-- Cambios de pruebas y documentación.
-
-No te limites a git diff HEAD.
-
-Verifica el número real de archivos y líneas modificadas. No aceptes las cifras aproximadas como evidencia.
-
-# 9. CRITERIOS OBLIGATORIOS DE AUDITORÍA
-
-## Necesidad
-
-Justifica individualmente cada archivo modificado mediante un AC, Business Rule, comentario del PR, decisión confirmada o dependencia técnica necesaria.
-
-## Reutilización
-
-Busca implementaciones existentes antes de aceptar cualquier servicio, método, DTO, helper, componente, consulta o prueba nueva.
-
-Comprueba sus consumidores actuales y si era posible reutilizar o extender mecanismos existentes.
-
-## Duplicación
-
-Identifica lógica de negocio, consultas, transformaciones, fixtures, Page Objects, helpers y pruebas que resuelvan innecesariamente el mismo problema.
-
-Presta especial atención a los helpers de creación de productos, versiones y Settings.
-
-## Simplicidad
-
-Detecta abstracciones innecesarias, sobreingeniería, estados redundantes, peticiones adicionales y complejidad accidental.
-
-Comprueba que trasladar la herencia al servidor realmente eliminó la implementación anterior del frontend.
-
-## Arquitectura
-
-Compara Template Management con Tenant Management y PR #384.
-
-Verifica que reutilizamos sus patrones y mecanismos cuando son aplicables.
-
-No exijas implementaciones idénticas cuando sus requisitos sean diferentes.
-
-## Alcance
-
-Identifica modificaciones que no estén justificadas por el PBI o por la retroalimentación recibida.
-
-Comprueba que no existen cambios correspondientes a AB#518931.
-
-## Impacto
-
-Analiza los consumidores existentes de servicios, componentes, helpers, repositorios y mecanismos compartidos.
-
-Identifica posibles regresiones fuera de Template Management.
-
-## Pruebas
-
-Identifica:
-
-- Pruebas innecesariamente duplicadas.
-- Falsos positivos.
-- Selectores frágiles.
-- Mocks que oculten defectos.
-- Pruebas que reproduzcan la implementación en vez de verificar su comportamiento.
-- Fixtures innecesarios.
-- Cobertura eliminada sin justificación.
-- Pruebas que ya no correspondan al código actual.
-
-No recomiendes eliminar pruebas únicamente porque verifican un requisito en diferentes niveles. Evalúa qué evidencia aporta cada una.
-
-## Código muerto
-
-Identifica métodos, ramas, helpers, imports, comentarios y pruebas que quedaron sin propósito después de trasladar la lógica al servidor.
-
-Distingue entre código que quedó sin consumidores debido a este PR y código preexistente ajeno al alcance.
-
-## Decisiones funcionales
-
-Identifica comportamientos introducidos sin autorización explícita.
-
-Distingue entre una decisión funcional que requiere Product Owner, una decisión técnica razonable y una consecuencia necesaria de un requisito confirmado.
-
-No exijas aprobación funcional para cada detalle interno de implementación.
-
-## Comentarios originales
-
-Contrasta los 13 comentarios originales de Eli y Peter con el código actual.
-
-Comprueba individualmente cada subsolicitud.
-
-No declares un comentario completamente atendido si una de sus solicitudes permanece pendiente.
-
-# 10. EVIDENCIA DE VALIDACIÓN EXISTENTE
-
-Las siguientes validaciones ya se realizaron:
-
-- Backend: 1937 exitosas, 0 fallidas, 17 omitidas.
-- Frontend: 1398 pruebas unitarias exitosas.
-- API E2E: 37 exitosas.
-- UI E2E: 25 exitosas.
-- TenantSettingsReadOnly: 3 exitosas.
-- AddProducts de tenantUi: 14 exitosas.
-- pnpm check en e2e: 0 errores, 36 advertencias preexistentes.
-- Compilación completa del backend en Debug: 0 errores.
-- git diff HEAD --check: sin errores.
-- Matriz previa: los 14 Acceptance Criteria cuentan con cobertura automatizada.
-
-Las 25 pruebas UI E2E se ejecutaron después de las correcciones de selección estable y recuperación del drawer.
-
-Las 37 pruebas API E2E se ejecutaron después de consolidar pinnedBuilds en TemplateDataHelper.
-
-No vuelvas a ejecutar estas pruebas. Utiliza las cifras como evidencia proporcionada, no como resultados obtenidos por ti.
-
-# 11. LIMITACIONES Y HALLAZGOS CONOCIDOS
-
-- H1: CreateFromTemplate y CreateFromTenant conservan su comportamiento preexistente de elegibilidad. Ningún AC menciona estas operaciones. Fue reevaluado y reclasificado como riesgo preexistente no bloqueante. Su veredicto es refuted.
-- M1: recuperación de selección incorrecta tras fallos parciales. Corregido mediante identificadores estables y conservación de los productos originalmente seleccionados. Cuenta con pruebas unitarias.
-- M2: comentarios obsoletos sobre validación del servidor. Corregidos.
-- La recuperación específica del drawer ante fallos parciales tiene cobertura unitaria, no E2E.
-- La presentación de coincidencias históricas mediante dos chips no cuenta con aprobación explícita.
-- Las 17 pruebas omitidas requieren una conexión específica a PostgreSQL.
-- La compilación Release con cobertura queda pendiente del CI.
-- El gate prxref está pendiente.
-- Los veredictos de M1 y M2 requieren un commit para poder registrarse como fixed.
-- El CLI de prxref no está instalado y su endpoint no está configurado en el ambiente.
-
-No confundas estas limitaciones con defectos nuevos.
-
-No reabras hallazgos resueltos sin evidencia concreta que contradiga la resolución anterior.
-
-# 12. ENTREGABLE OBLIGATORIO
-
-A. Resumen ejecutivo:
-
-- Veredicto técnico: APPROVED o NEEDS_CHANGES.
-- Número real de archivos modificados.
-- Hallazgos por severidad.
-- Justificación del tamaño del PR.
-- Evaluación de calidad, simplicidad y reutilización.
-
-B. Inventario completo de archivos:
-
-Para cada archivo, sin omitir ninguno:
-
-- Ruta.
-- Motivo del cambio.
-- AC, Business Rule, comentario o decisión que lo justifica.
-- Implementación existente evaluada para reutilización.
-- Consumidores afectados.
-- Clasificación: Necessary, Unnecessary o Requires Justification.
-
-C. Hallazgos concretos:
-
-Para cada hallazgo:
-
-- Severidad.
-- Archivo y líneas.
-- Evidencia verificable.
-- Impacto.
-- Si fue introducido por este PR o es preexistente.
-- Corrección mínima propuesta.
-- Si realmente debe bloquear el commit.
-
-D. Matriz de los 13 comentarios originales:
-
-- Autor.
-- Identificador.
-- Cada solicitud y subsolicitud.
-- Evidencia de implementación.
-- Estado: Addressed, Partially Addressed, Pending o Not Applicable.
-
-E. Decisiones funcionales pendientes:
-
-Explica qué comportamiento necesita confirmación, por qué los requisitos existentes no permiten resolverlo y cuál sería su impacto.
-
-F. Conclusión:
-
-- ¿Está técnicamente justificado modificar esta cantidad de archivos?
-- ¿Existe código innecesario?
-- ¿Existe duplicación evitable?
-- ¿Se reutilizó correctamente la arquitectura existente?
-- ¿Se introdujeron cambios fuera del alcance?
-- ¿Existe alguna corrección indispensable antes del commit?
-- ¿Qué impedimentos son exclusivamente de procedimiento?
-
-# 13. RESTRICCIONES ABSOLUTAS
-
-- No modificar ningún archivo.
-- No implementar correcciones.
-- No ejecutar pruebas.
-- No hacer commit, push ni merge.
-- No modificar ni publicar comentarios en el PR.
-- No instalar herramientas.
-- No alterar los veredictos del gate.
-- No trabajar en AB#518931.
-- No asumir ni inventar requisitos.
-- No tomar decisiones funcionales.
-- No ampliar el alcance.
-- No generar hallazgos basados únicamente en preferencias personales.
-- No recomendar refactorizaciones sin evidencia de su necesidad.
-- No confundir un gate pendiente con un defecto de código.
-- No aprobar automáticamente el código porque las pruebas pasan.
-
-Sé crítico, objetivo e independiente.
-
-Necesitamos una implementación de calidad profesional, mantenible, sencilla y alineada con los estándares del equipo.
-
-No buscamos una aprobación complaciente ni una lista artificial de problemas. Buscamos evidencia verificable que nos permita determinar si estamos preparados para crear el commit.
-
-Responde en español. Conserva los nombres técnicos, referencias y comentarios de código en inglés.
+• Auditoría independiente: AB#498940, PR #393 (rama pbi/498940_support-product-versions-in-template-management)
+  
+  Los resultados de pruebas citados vienen del orquestador, es decir, de tu mensaje: backend 1937/0/17, frontend 1398, API E2E 37, UI E2E
+  25, TenantSettingsReadOnly 3, AddProducts 14 y pnpm check sin errores. No ejecuté ninguna prueba. Sí comprobé, por recuento de los
+  test(...) en los ficheros, que 37 = 11 + 14 + 10 + 2 (los tres ficheros API Template* más los dos describes nuevos de ApiClientActions) y
+  que 25 = 10 + 10 + 5 (los tres ficheros UI Template*).
+  
+  AC coverage
+  
+  ┌───────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────┬─────────┐
+  │ AC            │ Cobertura (código y pruebas)                                                                           │ Estado  │
+  ├───────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┼─────────┤
+  │ AC01 Add:     │ TemplateProductTabPanel.vue:104-112 y productVersionService.ts:47-71. Servidor:                        │ covered │
+  │ solo Released │ TemplateProductBuildService.cs:143-158. Pruebas: UI TemplateProductVersions (Add y "no Released        │         │
+  │               │ version"), API TemplateProductVersions (Released query y "not Released is refused"),                   │         │
+  │               │ ReleasedProductVersionsQueryTests, unit TemplateProductTabPanel.spec "Add Product"                     │         │
+  ├───────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┼─────────┤
+  │ AC02 In       │ Lo mismo que AC01, más la prueba API "pinning … not Released is refused" (422)                         │ covered │
+  ┌──────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────┬─────────────────┐
+  │ AC           │ Cobertura (código y pruebas)                                                                    │ Estado          │
+  ├──────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────┤
+  │ AC01 Add:    │ TemplateProductTabPanel.vue:104-112 y productVersionService.ts:47-71. Servidor:                 │ covered         │
+  │ solo         │ TemplateProductBuildService.cs:143-158. Pruebas: UI TemplateProductVersions (Add y "no Released │                 │
+  │ Released     │ version"), API TemplateProductVersions (Released query y "not Released is refused"),            │                 │
+  │              │ ReleasedProductVersionsQueryTests, unit TemplateProductTabPanel.spec "Add Product"              │                 │
+  ├──────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────┤
+  │ AC02 In      │ Lo mismo que AC01, más la prueba API "pinning … not Released is refused" (422)                  │ covered         │
+  │ Development  │                                                                                                 │                 │
+  │ excluida     │                                                                                                 │                 │
+  ┌──────────────┬──────────────────────────────────────────────────────────────────────────────────────────────┬────────────────────┐
+  │ AC           │ Cobertura (código y pruebas)                                                                 │ Estado             │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC01 Add:    │ TemplateProductTabPanel.vue:104-112 y productVersionService.ts:47-71. Servidor:              │ covered            │
+  │ solo         │ TemplateProductBuildService.cs:143-158. Pruebas: UI TemplateProductVersions (Add y "no       │                    │
+  │ Released     │ Released version"), API TemplateProductVersions (Released query y "not Released is           │                    │
+  │              │ refused"), ReleasedProductVersionsQueryTests, unit TemplateProductTabPanel.spec "Add         │                    │
+  │              │ Product"                                                                                     │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC02 In      │ Lo mismo que AC01, más la prueba API "pinning … not Released is refused" (422)               │ covered            │
+  │ Development  │                                                                                              │                    │
+  │ excluida     │                                                                                              │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC03         │ Lo mismo que AC01, más ProductVersionStagingRule en Create/Update. Pruebas API PATCH/PUT     │ covered            │
+  │ Deprecated   │ Deprecated → 422 y UI "deprecated meanwhile"                                                 │                    │
+  │ excluida     │                                                                                              │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC04 Change  │ TemplateProductTabPanel.vue:125-150 y TemplateProductBuildService.Update (:57-92). Pruebas   │ covered            │
+  │ Version:     │ UI "Change Versions offers only the Released", API "changing the version…" y unit "Change    │                    │
+  │ solo         │ Version"                                                                                     │                    │
+  │ Released     │                                                                                              │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC05 / AC06  │ TemplatesController GetTemplateConfigurations/GetTemplateSecrets y TemplateRepository        │ covered            │
+  │ Configuratio │ (+108). Pruebas: TemplateRepositoryTests, API "split by their placement", UI "loaded into    │                    │
+  │ ns y Secrets │ their own tabs"                                                                              │                    │
+  │ cargados     │                                                                                              │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC07 / AC08  │ Chip Source (templateSettingSourceCell.ts), nota en el footer y rowActionsRenderer sin       │ covered            │
+  │ heredados en │ acciones. Prueba UI "inherited rows are read-only"                                           │                    │
+  │ solo lectura │                                                                                              │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC09 / AC10  │ Sin acciones en la UI y guard en openDrawer. Servidor: no existe fila TemplateSetting y una  │ covered            │
+  │ no editar ni │ copia propia se rechaza con 409 (TemplateSettingService.cs:73-75). Pruebas API "can't be     │                    │
+  │ quitar       │ added as its own" y UI                                                                       │                    │
+  │ heredados    │                                                                                              │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC11 / AC12  │ Stores, drawers y PATCH TemplateSettings. Pruebas API TemplateOwnSettings (14) y UI          │ covered (el        │
+  │ crear,       │ TemplateOwnSettings (10)                                                                     │ significado de     │
+  │ editar y     │                                                                                              │ Edit lo confirmó   │
+  │ quitar       │                                                                                              │ Leo, según tu      │
+  │ propios      │                                                                                              │ sección 7)         │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC13 la      │ Derivación en el servidor más refreshTemplateSettings (TemplateProductTabPanel.vue:198-206). │ covered            │
+  │ herencia     │ Pruebas API "when the template's versions change", UI del mismo describe y unit              │                    │
+  │ sigue al     │ "refreshing…"                                                                                │                    │
+  │ cambio de    │                                                                                              │                    │
+  │ versión      │                                                                                              │                    │
+  ├──────────────┼──────────────────────────────────────────────────────────────────────────────────────────────┼────────────────────┤
+  │ AC14 quitar  │ Derivación en el servidor. Pruebas API "removing a product retires only…" y "removing the    │ covered            │
+  │ versión      │ last products…", y la UI equivalente                                                         │                    │
+  │ conserva lo  │                                                                                              │                    │
+  │ compartido   │                                                                                              │                    │
+  └──────────────┴──────────────────────────────────────────────────────────────────────────────────────────────┴────────────────────┘
+  
+  Definiciones que el ticket incluye ("When adding or updating Products within a Template"):
+  
+  ┌─────────────────────────────────────────┬────────────────────────────┬───────────────────────────────────────────────────────────┐
+  │ Definición                              │ ¿En el diff?               │ Estado                                                    │
+  ├─────────────────────────────────────────┼────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ TemplateProductBuildService.Create /    │ Sí                         │ covered                                                   │
+  │ Update (POST, PATCH y PUT de            │                            │                                                           │
+  │ TemplateProductBuilds)                  │                            │                                                           │
+  ├─────────────────────────────────────────┼────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ TemplateService.CreateFromTemplate      │ Sí, solo el filtrado de    │ Recorte de alcance sin una cita del ticket que lo         │
+  │ (TemplateService.cs:105)                │ Settings. Sin guard de     │ permita. Ya es rv-01ba333c1b refuted (H1). No lo reabro:  │
+  │                                         │ elegibilidad               │ lo paso a la sección E                                    │
+  ├─────────────────────────────────────────┼────────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ TemplateService.CreateFromTenant        │ Igual que el anterior      │ Igual que el anterior                                     │
+  │ (TemplateService.cs:160)                │                            │                                                           │
+  └─────────────────────────────────────────┴────────────────────────────┴───────────────────────────────────────────────────────────┘
+  
+  Pruebas API de los módulos cambiados:
+  
+  ┌──────────────────────────────────────────────┬─────────────────────────┬─────────────────────────────────────────────────────────┐
+  │ Clase                                        │ Ejecutada               │ Motivo                                                  │
+  ├──────────────────────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ e2e/api/tests/TemplateInheritedSettings.test │ Sí (orquestador)        │ Forman parte de las 37                                  │
+  │ .ts, TemplateOwnSettings.test.ts,            │                         │                                                         │
+  │ TemplateProductVersions.test.ts              │                         │                                                         │
+  ├──────────────────────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ ApiClientActions.test.ts, describes de       │ Sí                      │ Forman parte de las 37                                  │
+  │ templates                                    │                         │                                                         │
+  ├──────────────────────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ ApiClientActions.test.ts, describes de       │ No reportada            │ No llevan @pbi-498940. El riesgo es bajo:               │
+  │ tenants (:381-419, pasan por                 │                         │ TenantSettingsReadOnly (3, en verde) lee el mismo       │
+  │ TenantRepository.CurrentWithPlacement)       │                         │ endpoint sobre Postgres, y la expresión EF es idéntica  │
+  ├──────────────────────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ ODataPageSize, ProductQueryOptions,          │ No reportadas           │ Solo se añadió un parámetro opcional, y pnpm check dio  │
+  │ ProductVersionLifecycle,                     │                         │ 0 errores                                               │
+  │ ProductVersionSettings (consumidores de      │                         │                                                         │
+  │ createProduct)                               │                         │                                                         │
+  ├──────────────────────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ .NET ReleasedProductVersionsQueryTests,      │ Sí (dentro de las 1937) │                                                         │
+  │ TemplateSettingsPagingTests y pruebas de     │                         │                                                         │
+  │ servicio y repositorio                       │                         │                                                         │
+  ├──────────────────────────────────────────────┼─────────────────────────┼─────────────────────────────────────────────────────────┤
+  │ Servicio hermano                             │ No aplica               │ Solo existe devPortalService                            │
+  └──────────────────────────────────────────────┴─────────────────────────┴─────────────────────────────────────────────────────────┘
+  
+  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  
+  A. Resumen ejecutivo
+  
+  - Veredicto técnico: NEEDS_CHANGES. No encontré ningún defecto de corrección ni de arquitectura. Quedan pendientes, todos pequeños: una
+  subsolicitud de Eli, código muerto que este PR dejó sin consumidores, un comentario que ahora es falso y un residuo de una reversión.
+  - Archivos frente al merge-base 90f97ce1, contando working tree, staged e intent-to-add: 77 archivos, +6176 / −870 líneas. Son 25 nuevos
+  y 52 modificados, sin eliminados ni renombrados netos.
+    - Producción: 36 archivos, +1016 / −290.
+    - Pruebas y documentación: 41 archivos, +5160 / −580.
+    - El commit original dabd666d (más el merge de develop 7d7b5b8e) tocaba 51 archivos (+5246 / −145).
+    - Las correcciones posteriores (working tree frente a HEAD) tocan 69 archivos (+3220 / −3015). Incluyen 2 borrados staged, 1 rename
+  puro (TemplateSettingDrawer.ts → .wrapper.ts) y 1 rename con cambios (TemplateSettingsTab).
+    - Volvieron a su estado original: productVersionSettingService.ts, models/templateSetting.ts,
+  ProductVersionSettingsOfVersionsQueryTests.cs y TemplateInheritedSettingsRefresh.spec.ts. productVersionSettingService.spec.ts volvió
+  casi del todo y conserva un residuo (R4).
+  
+  - Hallazgos: ninguno bloqueante ni alto. 1 medio (R1), 5 bajos (R2 a R6) y 3 informativos (R7 a R9).
+  - Tamaño: está justificado. El traslado de la herencia al servidor que pidió Eli eliminó de verdad la derivación en el cliente: no queda
+  buildInheritedSettings, ni el GetTemplateProducts propio del store, ni la lectura de ProductVersionSettings. Casi el 84 % del diff son
+  pruebas. La producción (+1016) incluye dos funciones OData, el guard de servidor, la regla de coincidencias de Leo, Edit y la
+  recuperación ante fallos parciales.
+  - Calidad y reutilización: se reutiliza bien lo existente:
+    - ProductVersionStagingRule.
+    - El extractor CurrentWithPlacement, compartido con TenantRepository.
+    - El patrón PageSize de GetEligibleProductVersions.
+    - addableProductsFromEligible, sortEligibleVersionsNewestFirst y la rama eligibleVersions de ProductDrawer.
+    - TenantSettingsTab como clase base.
+    - AfterCommitQueue para recomputar referencias.
+  
+    La simplicidad tiene excepciones menores (R6 y R7).
+  
+  B. Inventario de archivos (77)
+  
+  Clasificación: N = Necessary, U = Unnecessary, RJ = Requires Justification.
+  
+  Backend, producción (14)
+  
+  ┌──────────────────────┬────────────────────────────────────────────┬─────────────────────────────────────────┬────────────┬───────┐
+  │ Ruta                 │ Motivo y justificación                     │ Reutilización evaluada                  │ Consumidor │ Clas. │
+  │                      │                                            │                                         │ es         │       │
+  ├──────────────────────┼────────────────────────────────────────────┼─────────────────────────────────────────┼────────────┼───────┤
+  │ Api/Controllers/ODat │ GetTemplateConfigurations y                │ Copia el patrón de                      │ UI y e2e   │ N     │
+  │ a/TemplatesControlle │ GetTemplateSecrets con PageSize 10000.     │ TenantsController.GetEligibleProductVer │            │       │
+  │ r.cs                 │ Peter 4861971073, decisión de Eli, AC05-06 │ sions (PageSize)                        │            │       │
+  ├──────────────────────┼────────────────────────────────────────────┼─────────────────────────────────────────┼────────────┼───────┤
+  │ Domain.Services/Prod │ Solo documentación: añade un consumidor.   │ —                                       │ 3          │ N     │
+  │ uctVersionStagingRul │ Peter 4861971046                           │                                         │ servicios  │       │
+  │ e.cs                 │                                            │                                         │            │       │
+  ├──────────────────────┼────────────────────────────────────────────┼─────────────────────────────────────────┼────────────┼───────┤
+  │ Domain.Services/Temp │ Guard (Eli), Update in situ, quitar        │ Reutiliza ProductVersionStagingRule y   │ OData      │ N     │
+  │ lateProductBuildServ │ Settings propios al fijar una versión      │ GetSettingIdsForProductVersionAsync.    │ TemplatePr │       │
+  │ ice.cs               │ (Leo). AC01-04                             │ Reimplementa base.Update (R6)           │ oductBuild │       │
+  │                      │                                            │                                         │ s          │       │
+  ├──────────────────────┼────────────────────────────────────────────┼─────────────────────────────────────────┼────────────┼───────┤
+  │ Domain.Services/Temp │ Pasarela de las funciones nuevas.          │ GetSettingIdsByProductBuildAsync        │ Controller │ N     │
+  │ lateService.cs       │ Create-from no copia Settings requeridos   │ existente                               │            │       │
+  │                      │ (consecuencia de la decisión de Leo)       │                                         │            │       │
+  ┌────────────────────────┬───────────────────────────────────────────┬────────────────────────────────────────┬────────────┬───────┐
+  │ Ruta                   │ Motivo y justificación                    │ Reutilización evaluada                 │ Consumidor │ Clas. │
+  │                        │                                           │                                        │ es         │       │
+  ├────────────────────────┼───────────────────────────────────────────┼────────────────────────────────────────┼────────────┼───────┤
+  │ Api/Controllers/OData/ │ GetTemplateConfigurations y               │ Copia el patrón de                     │ UI y e2e   │ N     │
+  │ TemplatesController.cs │ GetTemplateSecrets con PageSize 10000.    │ TenantsController.GetEligibleProductVe │            │       │
+  │                        │ Peter 4861971073, decisión de Eli,        │ rsions (PageSize)                      │            │       │
+  │                        │ AC05-06                                   │                                        │            │       │
+  ├────────────────────────┼───────────────────────────────────────────┼────────────────────────────────────────┼────────────┼───────┤
+  │ Domain.Services/Produc │ Solo documentación: añade un consumidor.  │ —                                      │ 3          │ N     │
+  │ tVersionStagingRule.cs │ Peter 4861971046                          │                                        │ servicios  │       │
+  ├────────────────────────┼───────────────────────────────────────────┼────────────────────────────────────────┼────────────┼───────┤
+  │ Domain.Services/Templa │ Guard (Eli), Update in situ, quitar       │ Reutiliza ProductVersionStagingRule y  │ OData      │ N     │
+  │ teProductBuildService. │ Settings propios al fijar una versión     │ GetSettingIdsForProductVersionAsync.   │ TemplatePr │       │
+  │ cs                     │ (Leo). AC01-04                            │ Reimplementa base.Update (R6)          │ oductBuild │       │
+  │                        │                                           │                                        │ s          │       │
+  ├────────────────────────┼───────────────────────────────────────────┼────────────────────────────────────────┼────────────┼───────┤
+  │ Domain.Services/Templa │ Pasarela de las funciones nuevas.         │ GetSettingIdsByProductBuildAsync       │ Controller │ N     │
+  │ teService.cs           │ Create-from no copia Settings requeridos  │ existente                              │            │       │
+  │                        │ (consecuencia de la decisión de Leo)      │                                        │            │       │
+  ├────────────────────────┼───────────────────────────────────────────┼────────────────────────────────────────┼────────────┼───────┤
+  │ Domain.Services/Templa │ Update recomputa referencias (ADR-003 D3) │ IReferenceStatusService y repositorios │ OData      │ N     │
+  │ teSettingService.cs    │ y rechaza con 409 un Setting requerido    │ existentes                             │ TemplateSe │       │
+  │                        │ (Leo). AC11-12                            │                                        │ ttings     │       │
+  ├────────────────────────┼───────────────────────────────────────────┼────────────────────────────────────────┼────────────┼───────┤
+  │ Domain/Repositories/In │ Firmas nuevas                             │ —                                      │ TemplateSe │ N     │
+  │ terfaces/ITemplateRepo │                                           │                                        │ rvice      │       │
+  │ sitory.cs              │                                           │                                        │            │       │
+  ├────────────────────────┼───────────────────────────────────────────┼────────────────────────────────────────┼────────────┼───────┤
+  │ Repository.cs        │                                        │                                     │                  │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Domain/Services/Inte │ Firmas nuevas                          │ —                                   │ Controller       │ N     │
+  │ rfaces/ITemplateServ │                                        │                                     │                  │       │
+  │ ice.cs               │                                        │                                     │                  │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Dto/TemplateConfigVi │ Fila de la función. Equivale a         │ La DTO tenant no sirve: no tiene    │ Controller       │ N     │
+  │ ewDto.cs (nuevo)     │ TenantConfigViewDto                    │ Sources ni TemplateSettingId        │                  │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Dto/TemplateSecretVi │ Igual que el anterior                  │ Igual que el anterior               │ Igual que el     │ N     │
+  │ ewDto.cs (nuevo)     │                                        │                                     │ anterior         │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Dto/TemplateSettingS │ Columna Source (regla de negocio       │ —                                   │ Las dos DTO      │ N     │
+  │ ourceDto.cs (nuevo)  │ "distinguishable")                     │                                     │                  │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Dto/TemplateProductD │ CurrentProductVersionId y              │ —                                   │ UI               │ N     │
+  │ to.cs                │ CurrentVersionStatus. Regla "already   │                                     │                  │       │
+  │                      │ associated … continue", Eli 4861884359 │                                     │                  │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Infrastructure/Repos │ Extrae la consulta de "revisión        │ Viene de TenantRepository           │ Tenant y         │ N     │
+  │ itories/SettingVersi │ actual" (ADR-003 D5) para no           │                                     │ Template         │       │
+  │ onQueries.cs (nuevo) │ duplicarla                             │                                     │                  │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Infrastructure/Repos │ Consultas de herencia en el servidor   │ Mismo patrón que                    │ TemplateService  │ N     │
+  │ itories/TemplateRepo │                                        │ GetTenantConfigurations             │                  │       │
+  │ sitory.cs            │                                        │                                     │                  │       │
+  ├──────────────────────┼────────────────────────────────────────┼─────────────────────────────────────┼──────────────────┼───────┤
+  │ Infrastructure/Repos │ Ahora usa la extensión. La semántica   │ —                                   │ Pestañas tenant  │ N     │
+  │ itories/TenantReposi │ no cambia                              │                                     │ (TenantSettingsR │       │
+  │ tory.cs              │                                        │                                     │ eadOnly en       │       │
+  │                      │                                        │                                     │ verde)           │       │
+  └──────────────────────┴────────────────────────────────────────┴─────────────────────────────────────┴──────────────────┴───────┘
+  
+  Backend, pruebas (6)
+  
+  ┌────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────┬───────┐
+  │ Ruta                                           │ Motivo                                                                  │ Clas. │
+  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼───────┤
+  │ Domain.Services.Test/TemplateProductBuildServi │ Guard, Update, transacción y reglas de Leo                              │ N     │
+  │ ceTests.cs (+352)                              │                                                                         │       │
+  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼───────┤
+  │ Domain.Services.Test/TemplateServiceTests.cs   │ Filtrado en Create-from                                                 │ N     │
+  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼───────┤
+  │ Domain.Services.Test/TemplateSettingServiceTes │ Update, 409 y recompute                                                 │ N     │
+  │ ts.cs                                          │                                                                         │       │
+  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼───────┤
+  │ Infrastructure.Repositories.Test/TemplateRepos │ Funciones nuevas y campos nuevos de GetTemplateProducts                 │ N     │
+  │ itoryTests.cs                                  │                                                                         │       │
+  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼───────┤
+  │ Startup.Test/ReleasedProductVersionsQueryTests │ Pipeline OData de la consulta de la UI. Eli 4861884345 cita estas       │ N     │
+  │ .cs (nuevo)                                    │ pruebas                                                                 │       │
+  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼───────┤
+  │ Startup.Test/TemplateSettingsPagingTests.cs    │ Más de 100 filas y ruta customer 404. Sustituye a los tests de 101      │ N     │
+  │ (nuevo)                                        │ filas en e2e (Eli 4861884345)                                           │       │
+  └────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────┴───────┘
+  
+  Frontend, producción (22)
+  
+  ┌─────────────────────────────────────────────┬─────────────────────────────────────┬─────────────────────────────────────┬───────┐
+  │ Ruta                                        │ Motivo y justificación              │ Reutilización y consumidores        │ Clas. │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ components/TemplateConfigDrawer.vue         │ Modo Edit (AC11)                    │ Drawer existente                    │ N     │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ components/TemplateSecretDrawer.vue         │ Modo Edit (AC12)                    │ Drawer existente                    │ N     │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ components/TemplateConfigTabPanel.vue       │ Lee la función del servidor,        │ useSearch, InfiosTable y testid     │ N     │
+  │                                             │ columna Source, Edit y nota (AC05,  │ inherited-settings-note igual que   │       │
+  │                                             │ 07, 09, 11)                         │ en tenant                           │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ components/TemplateSecretTabPanel.vue       │ Igual que el anterior (AC06, 08,    │ Igual que el anterior               │ N     │
+  │                                             │ 10, 12)                             │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ components/TemplateProductTabPanel.vue      │ Released, Update in situ, refresco  │ addableProductsFromEligible y       │ N     │
+  │                                             │ de Settings, recuperación (M1)      │ ProductDrawer.eligibleVersions.     │       │
+  │                                             │                                     │ Comentario obsoleto (R3)            │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ components/templateSettingSourceCell.ts     │ Renderer compartido por las dos     │ InfiosChip                          │ N     │
+  │ (nuevo)                                     │ pestañas, para no duplicarlo        │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ dto/index.ts, dto/templateConfigViewDto.ts, │ Contrato de las funciones           │ Igual que las DTO tenant            │ N     │
+  │ dto/templateSecretViewDto.ts,               │                                     │                                     │       │
+  │ dto/templateSettingSourceDto.ts             │                                     │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ helpers/index.ts                            │ Exporta los helpers nuevos          │ —                                   │ N     │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ helpers/templateProductVersions.ts (nuevo)  │ Adapta ProductVersion a             │ Evita bifurcar ProductDrawer        │ N     │
+  │                                             │ EligibleProductVersionDto para      │                                     │       │
+  │                                             │ reutilizar el drawer de tenant      │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ helpers/templateSettingRows.ts (nuevo)      │ Textos de Source y filtro de        │ —                                   │ N     │
+  │                                             │ búsqueda                            │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ models/productVersion.ts                    │ releaseProductBuild expandido       │ —                                   │ N     │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ models/templateProduct.ts                   │ Campos nuevos de la DTO             │ —                                   │ N     │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ services/productVersionService.ts           │ getReleasedProductVersions          │ Reutiliza getAllPages. Usa la       │ N     │
+  │                                             │                                     │ colección genérica, no una función  │       │
+  │                                             │                                     │ de elegibilidad (R9)                │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ services/templateService.ts                 │ getTemplateConfigurations,          │ Igual que tenantService             │ N     │
+  │                                             │ getTemplateSecrets,                 │                                     │       │
+  │                                             │ updateTemplateProductBuild          │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ services/templateSettingService.ts          │ Quita getTemplateSettings (sin      │ —                                   │ N     │
+  │                                             │ consumidores) y añade el PATCH      │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ stores/deploymentRequestSetting.ts          │ Comentario que citaba un patrón ya  │ —                                   │ N     │
+  │                                             │ inexistente                         │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ stores/templateProduct.ts                   │ saveAll (fallos parciales, M1) y    │ Guard duplicado (R7)                │ RJ    │
+  │                                             │ guard latest/template               │                                     │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ stores/templateSetting.ts                   │ Lee el servidor. Eliminó la         │ Igual que tenantConfig, con un      │ N     │
+  │                                             │ derivación                          │ guard extra (R7)                    │       │
+  ├─────────────────────────────────────────────┼─────────────────────────────────────┼─────────────────────────────────────┼───────┤
+  │ util/settingVersion.ts                      │ Firma ampliada con Pick             │ Reutiliza el formateador            │ N     │
+  │                                             │ (compatible)                        │                                     │       │
+  └─────────────────────────────────────────────┴─────────────────────────────────────┴─────────────────────────────────────┴───────┘
+  
+  Frontend, pruebas (14)
+  
+  TemplateConfigDrawer.spec, TemplateSecretDrawer.spec, TemplateConfigTabPanel.spec, TemplateSecretTabPanel.spec,
+  TemplateProductTabPanel.spec, templateSettingSourceCell.spec, templateProductVersions.spec, templateSettingRows.spec,
+  productVersionService.spec, templateService.spec, templateSettingService.spec, stores/templateProduct.spec y stores/templateSetting.spec:
+  N, porque cubren el comportamiento nuevo. productVersionSettingService.spec.ts: U, porque frente al merge-base solo cambia el formato del
+  import (R4).
+  
+  e2e (21)
+  
+  ┌─────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────┬────────────────┐
+  │ Ruta                            │ Motivo                                                                        │ Clas.          │
+  ┌─────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────┬────────────────┐
+  │ Ruta                                                │ Motivo                                                    │ Clas.          │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ README.md, tags.ts                                  │ @templates (Eli 4861884427)                               │ N              │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ api/data/index.ts,                                  │ Builders createTemplate, addBuildToTemplate,              │ N              │
+  │ api/data/templates/TemplateDataHelper.ts (nuevo)    │ pinnedBuilds, addSettingToTemplate (Eli 4861884374). La   │                │
+  │                                                     │ UI no importa builders de API (convención), así que su    │                │
+  │                                                     │ paralelo en ApiHelpers es correcto                        │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ api/data/products/ProductDataHelper.ts              │ Opción customerId (Eli 4861884374)                        │ N              │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ shared/client/actions.ts, shared/client/types.ts    │ Acciones nuevas con su tipo, según el README "An endpoint │ N              │
+  │                                                     │ with no helper"                                           │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ api/tests/ApiClientActions.test.ts                  │ La prueba de acción que exige el README                   │ N              │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ api/tests/TemplateInheritedSettings.test.ts,        │ Ejercen código de servidor del PR                         │ N              │
+  │ TemplateOwnSettings.test.ts                         │                                                           │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ api/tests/TemplateProductVersions.test.ts           │ Server guard y campos de GetTemplateProducts. Dos pruebas │ N (parcial RJ) │
+  │                                                     │ de la consulta copiada sobran (R5)                        │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ ui/src/pages/ProductTab.wrapper.ts                  │ Parámetro productList para reutilizar el page object de   │ N              │
+  │                                                     │ tenant                                                    │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ ui/src/pages/TemplateDashboardPage.wrapper.ts,      │ Page objects                                              │ N              │
+  │ TemplateSettingDrawer.wrapper.ts,                   │                                                           │                │
+  │ TemplateSettingsTab.wrapper.ts (nuevos; el rename a │                                                           │                │
+  │ .wrapper sigue la convención del índice)            │                                                           │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ ui/src/pages/TenantSettingsTab.ts                   │ waitForRow protected con predicado y docs actualizadas    │ N              │
+  │                                                     │ (Eli 4861884391)                                          │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ ui/src/pages/index.ts                               │ Exportaciones                                             │ N              │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ ui/src/utils/ApiHelpers.ts                          │ createProductWithVersions con estado por versión,         │ N              │
+  │                                                     │ createSettingOfKind (Eli 4861884383), helpers de template │                │
+  ├─────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┼────────────────┤
+  │ ui/tests/adminUi/TemplateInheritedSettings.test.ts, │ Cobertura UI de los AC                                    │ N              │
+  │ TemplateOwnSettings.test.ts,                        │                                                           │                │
+  │ TemplateProductVersions.test.ts                     │                                                           │                │
+  └─────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────┴────────────────┘
+  
+  C. Hallazgos
+  
+  Apliqué la comprobación de refutación a cada hallazgo que pide cambios. No los registré con prxref finding, porque pediste no modificar
+  el gate. Los comandos están en la sección F.
+  
+  R1, Medio: código muerto creado por este PR
+  - Dónde:
+    - helpers/tenantProductFilters.ts:8 (anyActiveBuild), :11 (expandActiveProductBuilds), :17-21 (productBuildsOf), :26-31
+  (activeBuildsOfProductsParams) y :33-46 (getAddableProductsFilterForTemplate), junto con sus specs (tenantProductFilters.spec.ts:14-25 y
+  :119-157).
+    - En ProductDrawer.vue, la rama productBuilds: :83, :172-176 (isOlderThanCurrent) y :204-209.
+  
+  - Evidencia: en el merge-base, el único consumidor de producción era TemplateProductTabPanel.vue:61/90/94/102/125. Hoy git grep en todo
+  el repo solo encuentra la definición, sus specs y comentarios. @devportal/shared-ui es private: true, así que no hay consumidores
+  externos.
+  - Refutación: no se sostiene. No existe otro consumidor.
+  - Impacto: mantenimiento. Es justo el "rip it out later" que preocupaba a Eli.
+  - Origen: introducido por este PR.
+  - Corrección mínima: borrar esas funciones, la rama productBuilds y sus specs.
+  - ¿Bloquea el commit? No. Conviene resolverlo en este PR.
+  
+  R2, Bajo: comentario falso
+  - Dónde: ProductDrawer.vue:78-80 ("templates still offer productBuilds until AB#510000 moves them over") y el JSDoc de buildTag "Absent
+  for template Builds".
+  - Evidencia: las plantillas ya pasan eligibleVersions (TemplateProductTabPanel.vue:146).
+  - Origen: introducido por este PR, que cambió el comportamiento sin tocar el comentario. Es de la misma clase que M2. No reabro M2,
+  porque los ficheros que citaba M2 sí están corregidos.
+  - Corrección: corregir o borrar junto con R1.
+  - ¿Bloquea el commit? No, es trivial.
+  
+  R3, Bajo: comentario contradictorio
+  - Dónde: TemplateProductTabPanel.vue:191 dice "as uikit names its items by position".
+  - Evidencia: el mismo PR fija :value="tp.templateProductBuildId" en :39.
+  - Corrección: reescribir la frase.
+  - ¿Bloquea el commit? No.
+  
+  R4, Bajo: residuo de una reversión
+  - Dónde: services/__tests__/productVersionSettingService.spec.ts:1-6.
+  - Evidencia: frente al merge-base solo cambia el formato del import. No aporta nada.
+  - Corrección: restaurar el fichero desde 90f97ce1.
+  - ¿Bloquea el commit? No.
+  
+  R5, Bajo: subsolicitud de Eli 4861884359 pendiente en parte
+  - Dónde: e2e/api/tests/TemplateProductVersions.test.ts:117-131 ("pins the release Build, not a newer Build") y :134-144 ("no Released
+  version has no row").
+  - Evidencia: las dos vuelven a ejecutar la copia releasedQuery (:33-39) más allá de la "one Postgres check each" que pidió Eli. Esas
+  comprobaciones ya están en :104-115 (status más in) y en :146-170 (customerId). El expand ya está cubierto por
+  ReleasedProductVersionsQueryTests.ExpandProductAndReleaseBuild y, sobre Postgres, por la prueba UI Add, que muestra el buildTag del Build
+  expandido.
+  - Refutación: no se sostiene. Ninguna de las dos prueba código de servidor de este PR.
+  - Corrección: quitar las dos, o responder a Eli justificándolas.
+  - ¿Bloquea el commit? No, pero bloquea marcar el comentario como resuelto.
+  
+  R6, Bajo: duplicación de base.Update
+  - Dónde: TemplateProductBuildService.cs:57-92 reimplementa BaseModelService.Update (BaseModelService.cs:116-133): el id mismatch, el
+  not-found y la omisión de ValidateUpdate y BeforeUpdate.
+  - Comparación: tenant sobrescribe y llama a base.Update (TenantProductBuildService.cs:81-109).
+  - Impacto: un hook futuro de la base no correría en plantillas.
+  - Corrección (opcional): mover las comprobaciones a ValidateUpdate y envolver base.Update en la transacción.
+  - ¿Bloquea el commit? No.
+  
+  R7, Informativo (RJ): guard duplicado
+  - Dónde: el mismo par "latest request wins" más shownTemplateId está en templateProduct.ts:15-39 y en templateSetting.ts:103-131.
+  tenantConfig.ts no tiene ninguno de los dos.
+  - Valoración: técnicamente es razonable, porque el dashboard comparte el store entre plantillas.
+  - Recomendación: no cambiarlo ahora, por la refactorización prevista en 522306.
+  
+  R8, Informativo: trazabilidad de AB#487065
+  - Dónde: se cita como origen de la regla "a template never duplicates what its versions declare" en TemplateConfigDrawer.vue:92,
+  TemplateSecretDrawer.vue:85, TemplateConfigTabPanel.vue:105, TemplateSecretTabPanel.vue:103,
+  e2e/api/tests/TemplateInheritedSettings.test.ts:66 y e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts:16.
+  - Evidencia: no aparece en el merge-base, en docs/, en el ticket ni en las decisiones. La regla viene de la decisión de Leo sobre
+  AB#498940.
+  - Corrección: citar AB#498940 (decisión de Leo), o enlazar 487065 en el PBI.
+  
+  R9, Informativo: guard más estricto que "the same guard"
+  - Dónde: el chequeo Released-only y de release Build (TemplateProductBuildService.cs:150-157) va más allá de "the same guard" que pidió
+  Eli.
+  - Evidencia a favor: la descripción del PBI ("shall only allow the use of Released Product Versions") y ADR-004:121/133.
+  - Posible solape: docs/design/pbi-498936-tenant-product-versions.md:90 asigna "the template variant" de la enforcement a AB#510000.
+  - Corrección: una frase en el cuerpo del PR y avisar a quien lleve 510000.
+  
+  Revisados y descartados:
+  - La recomputación antes del commit en RemoveOwnSettingsRequiredByAsync no es un problema: ReferenceStatusService encola en
+  AfterCommitQueue.
+  - No hay cambios de AB#518931.
+  - Los icons pencil y trash-can ya están registrados vía registerIcons(Icons).
+  
+  D. Matriz de los 13 comentarios
+  
+  ┌───────┬────────────┬─────────────────────────────────────┬────────────────────────────────────────────┬──────────────────────────┐
+  │ Autor │ ID         │ Subsolicitud                        │ Evidencia                                  │ Estado                   │
+  ┌───────┬────────────┬────────────────────────────────────┬─────────────────────────────────────────────┬─────────────────────────┐
+  │ Autor │ ID         │ Subsolicitud                       │ Evidencia                                   │ Estado                  │
+  ├───────┼────────────┼────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────┤
+  │ Eli   │ 4861884345 │ Quitar los dos tests de 101 filas  │ No queda ninguno en e2e. Los sustituye      │ Addressed               │
+  │       │            │                                    │ TemplateSettingsPagingTests (en memoria)    │                         │
+  ├───────┼────────────┼────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────┤
+  │ Eli   │ 4861884359 │ Quitar el describe que reejecutaba │ inheritedQuery ya no existe y el describe   │ Addressed (superado por │
+  │       │            │ inheritedQuery                     │ ahora ejerce las funciones del servidor     │ la nueva arquitectura)  │
+  ├───────┼────────────┼────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────┤
+  │       │            │ Quitar el test de cambio de        │ Ahora prueba lógica de servidor (AC13)      │ Not Applicable          │
+  │       │            │ versión                            │                                             │                         │
+  ├───────┼────────────┼────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────┤
+  ┌───────┬────────────┬─────────────────────────────────┬───────────────────────────────────────────────────┬───────────────────────┐
+  │ Autor │ ID         │ Subsolicitud                    │ Evidencia                                         │ Estado                │
+  ├───────┼────────────┼─────────────────────────────────┼───────────────────────────────────────────────────┼───────────────────────┤
+  │ Eli   │ 4861884345 │ Quitar los dos tests de 101     │ No queda ninguno en e2e. Los sustituye            │ Addressed             │
+  │       │            │ filas                           │ TemplateSettingsPagingTests (en memoria)          │                       │
+  ├───────┼────────────┼─────────────────────────────────┼───────────────────────────────────────────────────┼───────────────────────┤
+  │ Eli   │ 4861884359 │ Quitar el describe que          │ inheritedQuery ya no existe y el describe ahora   │ Addressed (superado   │
+  │       │            │ reejecutaba inheritedQuery      │ ejerce las funciones del servidor                 │ por la nueva          │
+  │       │            │                                 │                                                   │ arquitectura)         │
+  ├───────┼────────────┼─────────────────────────────────┼───────────────────────────────────────────────────┼───────────────────────┤
+  │       │            │ Quitar el test de cambio de     │ Ahora prueba lógica de servidor (AC13)            │ Not Applicable        │
+  │       │            │ versión                         │                                                   │                       │
+  ├───────┼────────────┼─────────────────────────────────┼───────────────────────────────────────────────────┼───────────────────────┤
+  │       │            │ Campos nuevos de                │ TemplateProductVersions.test.ts:172-235           │ Addressed             │
+  │       │            │ GetTemplateProducts, también    │                                                   │                       │
+  │       │            │ tras Deprecate                  │                                                   │                       │
+  ├───────┼────────────┼─────────────────────────────────┼───────────────────────────────────────────────────┼───────────────────────┤
+  │       │            │ PATCH TemplateSettings 409, 422 │ TemplateOwnSettings.test.ts                       │ Addressed             │
+  │       │            │ y recompute                     │                                                   │                       │
+  ├───────┼────────────┼─────────────────────────────────┼───────────────────────────────────────────────────┼───────────────────────┤
+  │       │            │ Una comprobación en Postgres    │ Hechas, pero sobran dos pruebas de la consulta    │ Partially Addressed   │
+  │       │            │ para in y otra para customerId  │ copiada (R5)                                      │                       │
+  │       │            │ eq null                         │                                                   │                       │
+  ├───────┼────────────┼─────────────────────────────────┼───────────────────────────────────────────────────┼───────────────────────┤
+  │ Eli   │ 4861884374 │ Mover addSettingToTemplate a    │ Hecho. El único create crudo que queda es el de   │ Addressed             │
+  │       │            │ TemplateDataHelper y usarlo     │ 409, que el builder no admite                     │                       │
+  │       │            │ TemplateDataHelper y usarlo            │ de 409, que el builder no admite              │                    │
+  ├───────┼────────────┼────────────────────────────────────────┼───────────────────────────────────────────────┼────────────────────┤
+  │       │            │ Lookup compartido de pinnedBuilds      │ changeBuild y removeBuild usan                │ Addressed          │
+  │       │            │                                        │ pinnedBuilds(…, buildId)                      │                    │
+  ├───────┼────────────┼────────────────────────────────────────┼───────────────────────────────────────────────┼────────────────────┤
+  │       │            │ Opción customerId en createProduct     │ ProductDataHelper.ts:141-155                  │ Addressed          │
+  ├───────┼────────────┼────────────────────────────────────────┼───────────────────────────────────────────────┼────────────────────┤
+  │ Eli   │ 4861884383 │ Un único método con estado por versión │ createProductWithVersions.                    │ Addressed          │
+  │       │            │                                        │ createReleasedProductRequiring es un wrapper  │                    │
+  │       │            │                                        │ fino sobre él                                 │                    │
+  ├───────┼────────────┼────────────────────────────────────────┼───────────────────────────────────────────────┼────────────────────┤
+  │       │            │ Un solo constructor de Settings y      │ createSettingOfKind. createPair ya no existe  │ Addressed          │
+  │       │            │ quitar createPair                      │                                               │                    │
+  ├───────┼────────────┼───────────────────────────────────────┼────────────────────────────────────────────────┼───────────────────┤
+  │ Eli   │ 4861884391 │ Aserción sobre el chip Source         │ rowShowsSource con regex anclada               │ Addressed         │
+  ├───────┼────────────┼───────────────────────────────────────┼────────────────────────────────────────────────┼───────────────────┤
+  │       │            │ waitForRow protected con predicado en │ Hecho, aunque queda un adaptador privado de    │ Partially         │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Eli   │ 4861884391 │ Aserción sobre el chip Source    │ rowShowsSource con regex anclada                      │ Addressed       │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │       │            │ waitForRow protected con         │ Hecho, aunque queda un adaptador privado de una       │ Partially       │
+  │       │            │ predicado en lugar de            │ línea, waitForRowOf                                   │ Addressed       │
+  │       │            │ waitForRowOf                     │ (TemplateSettingsTab.wrapper.ts:42-44)                │ (cosmético)     │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │       │            │ expectRowNotice                  │ La notice se eliminó                                  │ Not Applicable  │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │       │            │ Docs de addButton y              │ TenantSettingsTab.ts:21-40                            │ Addressed       │
+  │       │            │ rowActionSlots                   │                                                       │                 │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Eli   │ 4861884404 │ Notice: trazarla o quitarla      │ Quitada. La coincidencia la resolvió Leo              │ Addressed       │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Eli   │ 4861884420 │ Un único guard y sin llamada     │ La derivación se movió al servidor y se quitaron la   │ Addressed       │
+  │       │            │ propia a GetTemplateProducts;    │ dedupe, la firma y la llamada. Queda latest más       │                 │
+  │       │            │ ¿era deliberado derivar en el    │ template-id (R7)                                      │                 │
+  │       │            │ cliente?                         │                                                       │                 │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Eli   │ 4861884427 │ @templates en tags.ts, el README │ Todo hecho                                            │ Addressed       │
+  │       │            │ y los 6 describes                │                                                       │                 │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Peter │ 4861971046 │ Guard de servidor y contraparte  │ EnsureCanBeStaged en Create/Update y prueba UI        │ Addressed (con  │
+  │       │            │ del test "deprecated meanwhile"  │ "deprecated meanwhile"                                │ el extra de R9) │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Peter │ 4861971073 │ Funciones                        │ Implementadas, con derivación solo en el servidor     │ Addressed       │
+  │       │            │ Templates(id)/GetTemplate*       │                                                       │                 │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Peter │ 4861971090 │ Confirmar con Leo qué significa  │ Confirmado según tu sección 7. El texto citado de Eli │ Addressed       │
+  │       │            │ Edit                             │ no menciona Edit: en la respuesta del PR conviene     │ (trazabilidad   │
+  │       │            │                                  │ enlazar la de Leo                                     │ pendiente)      │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Peter │ 4861971101 │ Decidir qué pasa cuando un       │ Implementada la regla de Leo: al fijar o cambiar      │ Partially       │
+  │       │            │ Setting es propio y heredado a   │ versión se quita el propio, y Add/Edit lo rechazan    │ Addressed       │
+  │       │            │ la vez                           │ con 409. Los datos ya existentes no se limpian        │                 │
+  │       │            │                                  │ (sección E)                                           │                 │
+  ├───────┼────────────┼──────────────────────────────────┼───────────────────────────────────────────────────────┼─────────────────┤
+  │ Peter │ 4861971111 │ Usar generateProductNames        │ Los tests y los helpers aceptan el objeto             │ Addressed       │
+  └───────┴────────────┴──────────────────────────────────┴───────────────────────────────────────────────────────┴─────────────────┘
+  
+  E. Decisiones funcionales pendientes
+  
+  1. Coincidencias ya guardadas (Leo). Es la limitación que ya conocías. No la reabro, pero aporta evidencia nueva sobre su alcance.
+    - Evidencia: en el merge-base, TemplateService.CreateFromTenant copiaba como TemplateSetting todos los Settings desplegados del tenant,
+  que en su mayoría son los que requieren sus versiones.
+    - Consecuencia: es probable que todas las plantillas creadas "From Tenant" antes de este PR tengan coincidencias. Tras el despliegue
+  mostrarán dos chips y lápiz/papelera en muchas filas.
+    - Lo que no resuelve la decisión de Leo: "Remove the manually added one" no dice si se aplica a datos ya existentes. Una migración o
+  limpieza es una decisión funcional y de datos.
+  
+  2. Elegibilidad en CreateFromTemplate y CreateFromTenant (H1, refuted). El ticket dice "When adding or updating Products within a
+  Template" y ningún texto excluye expresamente la copia. El propio gate lo marca como "Needs a functional decision". Hace falta una nota
+  de alcance de Leo o Eli, o asignarlo a 510000 o 522306.
+  3. R9. El chequeo Released-only y de release Build frente a "same guard" es una confirmación técnica y de alcance con Eli, no de Product
+  Owner.
+  
+  F. Conclusión
+  
+  - ¿Está justificado modificar 77 archivos? Sí. Cada archivo responde a un AC, a una decisión o a una dependencia, con dos excepciones: R4
+  y parte de R5.
+  - ¿Hay código innecesario? Sí, poco: R1 (dejado sin consumidores por este PR), R4 y parte de R5.
+  - ¿Hay duplicación evitable? Menor: R6 y R7, y dos lectores triviales de TemplateSettings en las pruebas API.
+  - ¿Se reutilizó bien la arquitectura? Sí. Template ya refleja a Tenant y al PR #384: funciones OData en el servidor, el mismo guard, el
+  mismo drawer, PageSize y la nota con testid compartido.
+  - ¿Hay cambios fuera del alcance? No encontré ninguno de AB#518931. R9 roza el alcance de 510000.
+  - ¿Hay alguna corrección indispensable antes del commit? Para la corrección funcional, ninguna. Recomiendo incluir en el mismo commit R2,
+  R3 y R4 (triviales) y R1 y R5 (pequeñas) antes de volver a pedir revisión.
+  - Impedimentos solo de procedimiento:
+    - Gate de prxref: infios-sdlc prxref gate sí funciona en este entorno, lo cual contradice que "el CLI no está instalado". Responde FAIL
+  (no prxref run on this branch yet), con rv-fa130e4935 (M1) y rv-ceee9292bf (M2) sin verificar.
+    - Mi veredicto sobre M1 y M2: las dos están corregidas en el working tree. M1 en TemplateProductTabPanel.vue:39, :93-101 y :190-195. M2
+  en productVersionService.ts:47-58 y TemplateProductTabPanel.vue:104-107.
+    - Comandos que no ejecuté: no los ejecuté porque pediste no alterar el gate. Tras el commit:
+      - infios-sdlc prxref verify rv-fa130e4935 --fixed --evidence "TemplateProductTabPanel.vue:39,190-195"
+      - infios-sdlc prxref verify rv-ceee9292bf --fixed --evidence "productVersionService.ts:47-58"
+      - Si quieres registrarlos, por ejemplo: infios-sdlc prxref finding --file sharedUIComponents/src/helpers/tenantProductFilters.ts
+  --line 33 --title "Dead template-only helpers after AB#498940"
+  
+    - Otros pendientes: la build Release con cobertura (CI), las 17 pruebas que necesitan Postgres, y external_review.enabled, que no pude
+  consultar porque solo puedo ejecutar git y prxref.
+  
+  - Fuentes y limitaciones: de ADR-004 solo leí las partes relevantes (vía grep), y de ADR-003 la sección de decisiones. De ADR-005 solo vi
+  la estructura; sus reglas me llegaron a través del README y la steering. El PR #384 lo revisé a través del código actual de tenant y de
+  docs/design/pbi-498936…, no por su diff. Los comentarios de GitHub y las respuestas de ADO son los que tú aportaste.
+  
+  NEEDS_CHANGES
+ 
+▸ Credits: turn 75.08 • session 75.08 | Time: 11m 27s
+
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◑ 31%        /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
+
+›  ask a question or describe a task ↵
