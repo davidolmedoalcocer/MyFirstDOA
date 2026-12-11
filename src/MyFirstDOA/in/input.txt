@@ -1,1 +1,32 @@
-git -C /workspaces/dev-portal grep -n -A 12 -E 'function (changeBuild|removeBuild|pinnedBuilds)\(' -- e2e/api/tests/TemplateInheritedSettings.test.ts e2e/api/tests/TemplateProductVersions.test.ts e2e/api/data/
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git -C /workspaces/dev-portal grep -n -A 12 -E 'function (changeBuild|removeBuild|pinnedBuilds)\(' -- e2e/api/tests/TemplateInheritedSettings.test.ts e2e/api/tests/TemplateProductVersions.test.ts e2e/api/data/
+e2e/api/tests/TemplateInheritedSettings.test.ts:42:async function changeBuild(api: ApiClient, templateId: string, fromBuildId: string, toBuildId: string) {
+e2e/api/tests/TemplateInheritedSettings.test.ts-43-  const [row] = await api
+e2e/api/tests/TemplateInheritedSettings.test.ts-44-    .entity<{ id: string }>('TemplateProductBuilds')
+e2e/api/tests/TemplateInheritedSettings.test.ts-45-    .values({ $filter: `templateId eq ${templateId} and productBuildId eq ${fromBuildId}` })
+e2e/api/tests/TemplateInheritedSettings.test.ts-46-  await api.entity('TemplateProductBuilds').update(row.id, { productBuildId: toBuildId })
+e2e/api/tests/TemplateInheritedSettings.test.ts-47-}
+e2e/api/tests/TemplateInheritedSettings.test.ts-48-
+e2e/api/tests/TemplateInheritedSettings.test.ts-49-/** Takes a product off a template the way Remove does: the row for its Build goes. */
+e2e/api/tests/TemplateInheritedSettings.test.ts:50:async function removeBuild(api: ApiClient, templateId: string, buildId: string) {
+e2e/api/tests/TemplateInheritedSettings.test.ts-51-  const [row] = await api
+e2e/api/tests/TemplateInheritedSettings.test.ts-52-    .entity<{ id: string }>('TemplateProductBuilds')
+e2e/api/tests/TemplateInheritedSettings.test.ts-53-    .values({ $filter: `templateId eq ${templateId} and productBuildId eq ${buildId}` })
+e2e/api/tests/TemplateInheritedSettings.test.ts-54-  await api.entity('TemplateProductBuilds').delete(row.id)
+e2e/api/tests/TemplateInheritedSettings.test.ts-55-}
+e2e/api/tests/TemplateInheritedSettings.test.ts-56-
+e2e/api/tests/TemplateInheritedSettings.test.ts-57-/** A global product whose Released version requires the given Settings, pinned on a new template. */
+e2e/api/tests/TemplateInheritedSettings.test.ts-58-async function templateOnProductRequiring(
+e2e/api/tests/TemplateInheritedSettings.test.ts-59-  api: ApiClient,
+e2e/api/tests/TemplateInheritedSettings.test.ts-60-  cleanup: Cleanup,
+e2e/api/tests/TemplateInheritedSettings.test.ts-61-  keys: { configKeys?: string[]; secretKeys?: string[] },
+e2e/api/tests/TemplateInheritedSettings.test.ts-62-) {
+--
+e2e/api/tests/TemplateProductVersions.test.ts:58:async function pinnedBuilds(api: ApiClient, templateId: string): Promise<ITemplateProductBuild[]> {
+e2e/api/tests/TemplateProductVersions.test.ts-59-  return await api
+e2e/api/tests/TemplateProductVersions.test.ts-60-    .entity<ITemplateProductBuild>('TemplateProductBuilds')
+e2e/api/tests/TemplateProductVersions.test.ts-61-    .values({ $filter: `templateId eq ${templateId}` })
+e2e/api/tests/TemplateProductVersions.test.ts-62-}
+e2e/api/tests/TemplateProductVersions.test.ts-63-
+e2e/api/tests/TemplateProductVersions.test.ts-64-/** The ids a test compares the Released query against. */
+e2e/api/tests/TemplateProductVersions.test.ts-65-interface ProductInEveryState {
+node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
