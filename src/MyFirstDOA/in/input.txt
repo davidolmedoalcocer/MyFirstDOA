@@ -1,1 +1,1 @@
---project=admin-ui --grep TenantSettingsReadOnly --workers=1
+git status --short && git diff HEAD --check && git --no-pager diff --stat $(git merge-base HEAD origin/develop)
