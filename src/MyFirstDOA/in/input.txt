@@ -1,75 +1,44 @@
-• rv-4e4261965b: los tags @pbi de AB#518931
-  
-  Conclusión: retiro el hallazgo. Ya lo he marcado como refuted en el review gate. Ninguna regla escrita obliga a poner todos los work
-  items relacionados, y los tags actuales siguen de forma coherente una de las convenciones que el equipo ya acepta.
-  
-  1. ¿Incumplen una regla explícita de ADR-005?
-  
-  No. Las dos referencias que existen hablan de un solo work item:
-  
-  - ADR-005, Decisión 1: "@pbi-<id> on every test, for the work item whose behaviour it proves". Añade: "Retagging replaces each Test Case
-  ID with its linked PBI's ID."
-  - e2e/README.md, tabla Tags: "The work item whose behaviour the test proves."
-  
-  Ningún texto de ADR-005, de los README ni del steering de e2e exige poner todos los work items enlazados a un TC. Por eso no puedo darte
-  una cita que lo establezca. La regla del README tampoco prohíbe poner varios tags, como ya hace Tenants.test.ts:18. Hay, por tanto, dos
-  convenciones aceptadas en la práctica:
-  
-  - PR #388: se usa el work item relacionado más antiguo.
-  - PR #391: se usan todos los work items relacionados.
-  
-  2. ¿Incumplimiento confirmado o decisión pendiente?
-  
-  No hay incumplimiento. Con las relaciones de ADO que aportaste, el tag actual de cada prueba es el work item enlazado más antiguo de su
-  TC:
-  
-  ┌────────────────────────────────┬────────────────────────┬─────────────────────────────────────┬─────────────────┐
-  │ TC                             │ Relaciones             │ Tag actual                          │ ¿Más antiguo?   │
-  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
-  │ 423716, 423719                 │ 416045, …              │ @pbi-416045 (Clusters.test.ts)      │ Sí              │
-  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
-  │ 423739, 423741                 │ 416045, …              │ @pbi-416045 (ClusterGroups.test.ts) │ Sí              │
-  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
-  │ 429701                         │ 416158, 430106, 433818 │ @pbi-416158                         │ Sí              │
-  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
-  │ 429708                         │ 416158, 433818         │ @pbi-416158                         │ Sí              │
-  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
-  │ 434207, 434208                 │ 433818                 │ @pbi-433818                         │ Sí, es el único │
-  ├────────────────────────────────┼────────────────────────┼─────────────────────────────────────┼─────────────────┤
-  │ 451280, 451543, 451544, 451545 │ 434764                 │ @pbi-434764                         │ Sí, es el único │
-  └────────────────────────────────┴────────────────────────┴─────────────────────────────────────┴─────────────────┘
-  
-  Las pruebas de borrado existentes (TCs 423737 y 423743) conservan solo @pbi-514636, como pidió Peter en el PR #394.
-  
-  Lo que queda pendiente es una decisión de trazabilidad. El equipo no ha fijado qué convención aplicar cuando un TC tiene varios work
-  items enlazados. Además, en 429701 y 429708 el work item más antiguo es 416158, que trata de logging, y esas pruebas no comprueban el
-  logging. Esto no incumple ninguna regla mientras se siga el precedente del PR #388, pero conviene que Quality lo tenga en cuenta al
-  elegir convención.
-  
-  3. Estado del hallazgo
-  
-  - Retirado como defecto. No pide cambios en el código.
-  - Se reclasifica como decisión pendiente, sin severidad.
-  
-  Hay una limitación: las relaciones de ADO y los precedentes de los PR #388, #391 y #394 los reportó sdlc-dev, y yo no los he consultado
-  directamente. El veredicto se apoya en esa evidencia y en el texto de ADR-005 y del README, que sí he leído.
-  
-  4. Acción mínima necesaria
-  
-  No hay que cambiar ningún tag. Basta con dos cosas:
-  
-  1. Indicar en el cuerpo del PR que los tags siguen la convención del PR #388 (el work item enlazado más antiguo), y poner la matriz de
-  trazabilidad con todas las relaciones de cada TC.
-  2. Pedir a Quality que elija entre esa convención y la de varios tags del PR #391, y que la deje documentada en el README o en
-  .kiro/steering/e2e-tests.md. Si el equipo elige varios tags, se cambian entonces.
-  
-  Esta conclusión no modifica rv-a4aa89cdfb ni rv-61bdc33e36. Siguen abiertos y siguen pidiendo cambios.
-  
-  NEEDS_CHANGES
- 
-▸ Credits: turn 3.60 • session 30.43 | Time: 30s
+Verifica las correcciones de los dos hallazgos pendientes de AB#518931:
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · medium · ◔ 19%/workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+**rv-a4aa89cdfb — Duplicación de helpers**
 
-›  ask a question or describe a task ↵
+- Se eliminaron postCluster y postClusterGroup.
+- Las pruebas de listado reutilizan los builders existentes.
+- Las pruebas de creación utilizan directamente el cliente API para verificar la respuesta POST y registran su limpieza.
+- Se conservaron las aserciones originales.
+
+**rv-61bdc33e36 — Organización de pruebas**
+
+- Los rechazos POST se trasladaron a Clusters.test.ts y ClusterGroups.test.ts.
+- Las pruebas DELETE 404 se trasladaron a ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts.
+- Se eliminaron los dos archivos *Errors.test.ts.
+- Las pruebas existentes de develop permanecen intactas.
+- Se conservaron las 22 pruebas nuevas, sus tags y sus aserciones.
+
+**Evidencia de revalidación**
+
+- pnpm check: exitoso.
+- git diff --check: sin hallazgos reportados.
+- Suite completa API E2E ejecutada después de ambas correcciones mediante la tarea oficial E2E: Run Tests de VS Code, con --project=api.
+- Resultado: 362 passed en 29.2 segundos.
+
+Inspecciona el código actual y verifica que las correcciones resuelvan efectivamente ambos hallazgos, sin introducir duplicaciones, pérdida de cobertura, falsos positivos ni regresiones identificables.
+
+Comprueba el cumplimiento de ADR-005 y los README en los cambios realizados.
+
+Si existe evidencia suficiente, registra ambos hallazgos como resueltos en el review gate.
+
+Conserva rv-4e4261965b como refuted.
+
+Presenta:
+
+- Resultado de la verificación de cada hallazgo.
+- Evidencia concreta con archivos y líneas.
+- Estado actualizado de los tres hallazgos.
+- Veredicto final de la revisión.
+- Estado del review gate.
+- Limitaciones y decisiones pendientes que deben documentarse.
+
+No repitas la auditoría completa. No ejecutes nuevamente las pruebas. No modifiques código, no hagas commit ni push.
+
+Detente después de presentar el resultado.
