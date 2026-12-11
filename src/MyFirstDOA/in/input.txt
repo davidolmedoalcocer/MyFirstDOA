@@ -1,1 +1,1 @@
-git status --short --branch && git stash list
+Leo confirmed that we can preserve the existing historical associations and defer the data cleanup to AB#522306.
