@@ -1,15 +1,7 @@
-Hi @Kendall Bowles, following Eli's review of PR #393 (AB#498940), I'd like to coordinate the remaining scope of AB#510000 to avoid duplicating work.
+Thanks, Eli, for the feedback and approval.
 
-PR #393 already covers the following Template Management requirements:
+I've updated the PR description and added Leo's two decisions to the acceptance criteria of AB#498940.
 
-- Rejecting InDevelopment, Deprecated, and Removed versions with HTTP 422.
-- Enforcing release Build eligibility when adding or changing Product Versions.
+I've also reached out to Leo regarding historical data cleanup and to Kendall to coordinate the remaining scope of AB#510000 and avoid duplicating work.
 
-The remaining Template-related scope includes:
-
-- The dedicated eligible-versions function and its integration with the UI selectors.
-- Eligibility validation when creating a Template from another Template or Tenant, with the expected behavior still to be confirmed.
-
-Can we align on these changes and update AB#510000 accordingly?
-
-Thanks!
+Both confirmations are pending.
