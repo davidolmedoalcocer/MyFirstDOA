@@ -1,1 +1,1 @@
-git switch pbi/518931_automate-manual-clusters-api-test-cases-in-playwright
+git fetch origin && git status --short --branch
