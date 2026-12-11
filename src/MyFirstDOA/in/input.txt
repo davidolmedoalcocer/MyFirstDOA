@@ -1,7 +1,2 @@
-PR #393 – Re-review Requested – AB#498940
-
-Hi @Devs, I've addressed the review feedback on PR #393. All 10 GitHub checks have passed, and the PR is ready for another review.
-
-https://github.com/infios-tools/dev-portal/pull/393
-
-Thank you!
+- AB#498940 now enforces Released-only version eligibility and release Build selection on the server for Add and Change operations, returning HTTP 422 for ineligible targets.
+- The dedicated Template eligible-versions function and eligibility validation for Create From Tenant and Create From Template remain pending and will be coordinated under AB#510000.
