@@ -1,106 +1,130 @@
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ git status --short && git diff HEAD --check && git diff HEAD --stat
- M devPortalService/src/Api/Controllers/OData/TemplatesController.cs
- M devPortalService/src/Domain.Services/ProductVersionStagingRule.cs
- M devPortalService/src/Domain.Services/TemplateProductBuildService.cs
- M devPortalService/src/Domain.Services/TemplateService.cs
- M devPortalService/src/Domain.Services/TemplateSettingService.cs
- M devPortalService/src/Domain/Repositories/Interfaces/ITemplateRepository.cs
- M devPortalService/src/Domain/Services/Interfaces/ITemplateService.cs
- A devPortalService/src/Dto/TemplateConfigViewDto.cs
- A devPortalService/src/Dto/TemplateSecretViewDto.cs
- A devPortalService/src/Dto/TemplateSettingSourceDto.cs
- A devPortalService/src/Infrastructure/Repositories/SettingVersionQueries.cs
- M devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs
- M devPortalService/src/Infrastructure/Repositories/TenantRepository.cs
- M devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs
- M devPortalService/test/Domain.Services.Test/TemplateServiceTests.cs
- M devPortalService/test/Domain.Services.Test/TemplateSettingServiceTests.cs
- M devPortalService/test/Infrastructure.Repositories.Test/TemplateRepositoryTests.cs
-D  devPortalService/test/Startup.Test/ProductVersionSettingsOfVersionsQueryTests.cs
- A devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs
- M e2e/README.md
- M e2e/api/data/products/ProductDataHelper.ts
- M e2e/api/data/templates/TemplateDataHelper.ts
- M e2e/api/tests/ApiClientActions.test.ts
- M e2e/api/tests/TemplateInheritedSettings.test.ts
- M e2e/api/tests/TemplateOwnSettings.test.ts
- M e2e/api/tests/TemplateProductVersions.test.ts
- M e2e/shared/client/actions.ts
- M e2e/shared/client/types.ts
- M e2e/tags.ts
- M e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts
-R  e2e/ui/src/pages/TemplateSettingDrawer.ts -> e2e/ui/src/pages/TemplateSettingDrawer.wrapper.ts
-RM e2e/ui/src/pages/TemplateSettingsTab.ts -> e2e/ui/src/pages/TemplateSettingsTab.wrapper.ts
- M e2e/ui/src/pages/TenantSettingsTab.ts
- M e2e/ui/src/pages/index.ts
- M e2e/ui/src/utils/ApiHelpers.ts
- M e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
- M e2e/ui/tests/adminUi/TemplateOwnSettings.test.ts
- M e2e/ui/tests/adminUi/TemplateProductVersions.test.ts
- M sharedUIComponents/src/components/TemplateConfigTabPanel.vue
- M sharedUIComponents/src/components/TemplateProductTabPanel.vue
- M sharedUIComponents/src/components/TemplateSecretTabPanel.vue
- M sharedUIComponents/src/components/__tests__/TemplateConfigTabPanel.spec.ts
-D  sharedUIComponents/src/components/__tests__/TemplateInheritedSettingsRefresh.spec.ts
- M sharedUIComponents/src/components/__tests__/TemplateProductTabPanel.spec.ts
- M sharedUIComponents/src/components/__tests__/TemplateSecretTabPanel.spec.ts
- A sharedUIComponents/src/components/__tests__/templateSettingSourceCell.spec.ts
- A sharedUIComponents/src/components/templateSettingSourceCell.ts
- M sharedUIComponents/src/dto/index.ts
- A sharedUIComponents/src/dto/templateConfigViewDto.ts
- A sharedUIComponents/src/dto/templateSecretViewDto.ts
- A sharedUIComponents/src/dto/templateSettingSourceDto.ts
- M sharedUIComponents/src/helpers/__tests__/templateProductVersions.spec.ts
- M sharedUIComponents/src/helpers/__tests__/templateSettingRows.spec.ts
- M sharedUIComponents/src/helpers/templateProductVersions.ts
- M sharedUIComponents/src/helpers/templateSettingRows.ts
- M sharedUIComponents/src/models/templateSetting.ts
- M sharedUIComponents/src/services/__tests__/productVersionSettingService.spec.ts
- M sharedUIComponents/src/services/__tests__/templateService.spec.ts
- M sharedUIComponents/src/services/__tests__/templateSettingService.spec.ts
- M sharedUIComponents/src/services/productVersionService.ts
- M sharedUIComponents/src/services/productVersionSettingService.ts
- M sharedUIComponents/src/services/templateService.ts
- M sharedUIComponents/src/services/templateSettingService.ts
- M sharedUIComponents/src/stores/__tests__/templateProduct.spec.ts
- M sharedUIComponents/src/stores/__tests__/templateSetting.spec.ts
- M sharedUIComponents/src/stores/deploymentRequestSetting.ts
- M sharedUIComponents/src/stores/templateProduct.ts
- M sharedUIComponents/src/stores/templateSetting.ts
- M sharedUIComponents/src/util/settingVersion.ts
- devPortalService/src/Api/Controllers/OData/TemplatesController.cs                    |  37 +++
- devPortalService/src/Domain.Services/ProductVersionStagingRule.cs                    |   2 +
- devPortalService/src/Domain.Services/TemplateProductBuildService.cs                  | 112 ++++++++-
- devPortalService/src/Domain.Services/TemplateService.cs                              |  25 +-
- devPortalService/src/Domain.Services/TemplateSettingService.cs                       |  17 ++
- devPortalService/src/Domain/Repositories/Interfaces/ITemplateRepository.cs           |   4 +
- devPortalService/src/Domain/Services/Interfaces/ITemplateService.cs                  |   2 +
- devPortalService/src/Dto/TemplateConfigViewDto.cs                                    |  28 +++
- devPortalService/src/Dto/TemplateSecretViewDto.cs                                    |  20 ++
- devPortalService/src/Dto/TemplateSettingSourceDto.cs                                 |  13 +
- devPortalService/src/Infrastructure/Repositories/SettingVersionQueries.cs            |  14 ++
- devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs               | 108 +++++++++
- devPortalService/src/Infrastructure/Repositories/TenantRepository.cs                 |   4 +-
- devPortalService/test/Domain.Services.Test/TemplateProductBuildServiceTests.cs       | 352 ++++++++++++++++++++++++++-
- devPortalService/test/Domain.Services.Test/TemplateServiceTests.cs                   |  30 ++-
- devPortalService/test/Domain.Services.Test/TemplateSettingServiceTests.cs            |  44 +++-
- devPortalService/test/Infrastructure.Repositories.Test/TemplateRepositoryTests.cs    | 119 ++++++++++
- devPortalService/test/Startup.Test/ProductVersionSettingsOfVersionsQueryTests.cs     | 157 ------------
- devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs                    |  54 +++++
- e2e/README.md                                                                        |   2 +-
- e2e/api/data/products/ProductDataHelper.ts                                           |  12 +-
- e2e/api/data/templates/TemplateDataHelper.ts                                         |  38 ++-
- e2e/api/tests/ApiClientActions.test.ts                                               |  43 ++++
- e2e/api/tests/TemplateInheritedSettings.test.ts                                      | 168 +++++--------
- e2e/api/tests/TemplateOwnSettings.test.ts                                            | 115 +++++----
- e2e/api/tests/TemplateProductVersions.test.ts                                        | 123 ++++++----
- e2e/shared/client/actions.ts                                                         |  17 ++
- e2e/shared/client/types.ts                                                           |  42 ++++
- e2e/tags.ts                                                                          |   2 +
- e2e/ui/src/pages/TemplateDashboardPage.wrapper.ts                                    |   9 +-
- e2e/ui/src/pages/{TemplateSettingDrawer.ts => TemplateSettingDrawer.wrapper.ts}      |   0
- e2e/ui/src/pages/{TemplateSettingsTab.ts => TemplateSettingsTab.wrapper.ts}          |  50 +---
- e2e/ui/src/pages/TenantSettingsTab.ts                                                |  27 ++-
- e2e/ui/src/pages/index.ts                                                            |   4 +-
- e2e/ui/src/utils/ApiHelpers.ts                                                       |  91 +++++--
-node ➜ /workspaces/dev-portal (pbi/498940_support-product-versions-in-template-management) $ 
+Actúa como Senior Software Engineer y revisor técnico independiente del PBI AB#498940 — Support Product Versions in Template Management, PR #393.
+
+Rama: pbi/498940_support-product-versions-in-template-management.
+
+CONTEXTO
+
+La implementación recibió retroalimentación de Eli y Peter. Se realizaron correcciones que afectan aproximadamente 70 archivos pendientes de commit.
+
+Antes de crear el commit, necesitamos comprobar que cada modificación está justificada, que no duplicamos implementaciones existentes y que no introdujimos complejidad innecesaria.
+
+No debes asumir que una implementación es correcta porque sus pruebas pasan.
+
+FASE 1 — FUENTES DE INFORMACIÓN
+
+Revisa:
+
+- Instrucciones de desarrollo del repositorio.
+- ADRs aplicables, especialmente ADR-003, ADR-004 y ADR-005.
+- Documentación de arquitectura y convenciones de pruebas.
+- Descripción, Business Rules y Acceptance Criteria del PBI, si están disponibles.
+- Comentarios originales del PR #393, obtenidos mediante:
+
+gh api --paginate repos/infios-tools/dev-portal/pulls/393/comments
+
+Consulta también las revisiones generales del PR.
+
+Si una fuente no está disponible, declara la limitación. No inventes su contenido.
+
+DECISIONES CONFIRMADAS POR ELI
+
+- Reutilizar el guard de validación de versiones implementado para Tenants en PR #384.
+- Trasladar la resolución de Settings heredados al servidor dentro del PR actual.
+
+DECISIONES CONFIRMADAS POR LEO
+
+- Edit modifica la asociación del Setting propio, no su definición global.
+- Cuando un Setting propio también es requerido por una Product Version, prevalece el heredado y se elimina la asociación propia.
+
+FASE 2 — AUDITORÍA DEL DIFF
+
+Identifica el merge-base entre HEAD y origin/develop.
+
+Compara el árbol de trabajo completo contra ese merge-base, incluyendo cambios staged, unstaged y archivos nuevos.
+
+Distingue entre la implementación original del PR y las correcciones posteriores.
+
+No te limites a revisar git diff HEAD.
+
+FASE 3 — CRITERIOS OBLIGATORIOS
+
+1. Necesidad: justifica individualmente cada archivo modificado mediante un requisito, comentario del PR, decisión confirmada o dependencia técnica necesaria.
+
+2. Reutilización: busca implementaciones existentes antes de aceptar nuevos servicios, métodos, DTOs, helpers, componentes o pruebas.
+
+3. Duplicación: identifica lógica de negocio, consultas, transformaciones, fixtures, Page Objects y pruebas que resuelvan innecesariamente el mismo problema.
+
+4. Simplicidad: detecta abstracciones innecesarias, sobreingeniería, estados redundantes, peticiones adicionales y complejidad accidental.
+
+5. Arquitectura: compara Template Management con la implementación existente de Tenant Management, especialmente PR #384. No exijas que sean idénticas cuando sus requisitos sean diferentes.
+
+6. Alcance: identifica modificaciones que no estén justificadas por AB#498940 ni por la retroalimentación recibida.
+
+7. Impacto: analiza consumidores existentes de los servicios, componentes y helpers compartidos que fueron modificados.
+
+8. Pruebas: detecta pruebas redundantes, falsos positivos, mocks que oculten defectos y pruebas que reproduzcan la implementación en lugar de verificar su comportamiento.
+
+9. Decisiones funcionales: identifica comportamientos introducidos sin autorización explícita.
+
+10. Comentarios del PR: comprueba individualmente que todas las solicitudes originales de Eli y Peter estén atendidas, incluyendo cada subsolicitud.
+
+FASE 4 — ENTREGABLE
+
+Presenta:
+
+A. Resumen ejecutivo con veredicto: APPROVED o NEEDS_CHANGES.
+
+B. Inventario de todos los archivos modificados, sin omitir ninguno:
+- Archivo.
+- Motivo del cambio.
+- Requisito o comentario que lo justifica.
+- Implementación existente evaluada para reutilización.
+- Clasificación: Necessary, Unnecessary o Requires Justification.
+
+C. Hallazgos concretos:
+- Severidad.
+- Archivo y líneas.
+- Evidencia.
+- Impacto.
+- Corrección mínima propuesta.
+
+D. Decisiones funcionales no autorizadas o pendientes.
+
+E. Matriz de comentarios originales de Eli y Peter.
+
+F. Conclusión sobre si el tamaño del PR está técnicamente justificado.
+
+EVIDENCIA DE VALIDACIÓN YA DISPONIBLE
+
+- Backend: 1937 exitosas, 0 fallidas, 17 omitidas.
+- Frontend: 1398 exitosas.
+- API E2E: 37 exitosas.
+- UI E2E: 25 exitosas.
+- Regresiones de Tenant: 17 exitosas.
+- pnpm check: 0 errores.
+- Matriz de los 14 AC con cobertura automatizada.
+
+LIMITACIONES CONOCIDAS
+
+- La elegibilidad de CreateFromTemplate y CreateFromTenant conserva su comportamiento preexistente. H1 fue reclasificado como no bloqueante.
+- La presentación de coincidencias históricas mediante dos chips no tiene aprobación explícita.
+- La configuración Release con cobertura está pendiente del CI.
+- El gate prxref está pendiente.
+
+RESTRICCIONES ABSOLUTAS
+
+- No modificar ningún archivo.
+- No implementar correcciones.
+- No ejecutar pruebas nuevamente.
+- No hacer commit, push ni merge.
+- No modificar el PR.
+- No instalar herramientas.
+- No alterar veredictos del gate.
+- No trabajar en AB#518931.
+- No asumir, inventar ni tomar decisiones funcionales.
+- No generar hallazgos basados únicamente en preferencias personales.
+- No recomendar refactorizaciones sin evidencia de su necesidad.
+
+Sé crítico, objetivo e independiente. Sustenta tus conclusiones con código y documentación reales.
+
+Responde en español.
