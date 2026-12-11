@@ -1,12 +1,1 @@
-QA Ready – AB#498940: Support Product Versions in Template Management
-
-
-Hi @Quality,
-
-AB#498940 — Support Product Versions in Template Management is now QA Ready.
-
-PR #393 has been approved and merged into develop. All 10 GitHub checks passed, and the acceptance criteria have automated test coverage.
-
-PR: https://github.com/infios-tools/dev-portal/pull/393
-
-Thank you!
+cd /workspaces/dev-portal && git status --short --branch && git stash list
