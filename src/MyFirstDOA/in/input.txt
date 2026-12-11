@@ -1,52 +1,20 @@
-• Corrección de rv-a4aa89cdfb
-  
-  Eliminé postCluster y postClusterGroup. No ejecuté la suite E2E, no hice commit ni push, y no marco el hallazgo como resuelto hasta que
-  lo verifiquen. Solo cambié Clusters.test.ts y ClusterGroups.test.ts.
-  
-  Verificación previa. La solución cumple el README, sección Test data builders, y no introduce otra forma de duplicación:
-  - La prueba de lista reutiliza el builder existente.
-  - Las pruebas de creación necesitan el cuerpo de la respuesta POST, que el builder descarta. Llaman al cliente en línea con los
-  generadores de payload existentes y registran cleanup.delete(...). Es el patrón de Tenants.test.ts:16-33 y la regla del README para datos
-  sin builder.
-  - No queda ningún helper nuevo.
-  
-  Cambios en los dos archivos
-  - Pruebas de creación (4): entity<ICluster|IClusterGroup>(...).create(payload), luego cleanup.delete con el id devuelto. Conservan las
-  aserciones sobre la respuesta POST, la lectura por clave y la descripción null.
-  - Pruebas de lista (2): usan createCluster y createClusterGroup con la opción description, y comparan cada fila con lo que devuelve el
-  builder.
-  - Eliminados: los dos helpers y los imports ApiClient, Cleanup y EnvironmentType. También los casts as ICluster y as IClusterGroup.
-  
-  Sigue habiendo 22 pruebas nuevas (3+3+4+2+5+5), con los mismos tags.
-  
-  Un ajuste de tipos. La primera versión no pasó tsc: toMatchObject(withDesc) falla porque TestCluster y TestClusterGroup son interfaces.
-  Lo resolví con toMatchObject({ ...withDesc }), sin tocar los builders.
-  
-  Validaciones
-  
-  ┌───────────────────────────┬───────────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Validación                │ Resultado                                                                                             │
-  ├───────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Primer pnpm check         │ exit 2, cuatro errores de tsc (el ajuste de arriba)                                                   │
-  ├───────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ pnpm check tras el ajuste │ exit 0: tsc limpio, ESLint con 0 errores y 34 avisos, Prettier limpio y tag check aprobado (520       │
-  │                           │ pruebas)                                                                                              │
-  ├───────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Avisos de ESLint          │ ninguno en archivos de tests/Cluster*                                                                 │
-  ├───────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ git diff --check          │ sin hallazgos                                                                                         │
-  └───────────────────────────┴───────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Los 34 avisos son los mismos de antes y están en archivos de UI que no toqué.
-  
-  Sin ejecutar la suite no puedo confirmar el comportamiento en runtime. No toqué los builders compartidos, el código de producción ni las
-  pruebas de develop. Los hallazgos rv-61bdc33e36 y rv-4e4261965b siguen sin resolver, como pediste.
-  
-  Me detengo aquí.
- 
-▸ Credits: turn 5.25 • session 46.69 | Time: 53s
+Analiza exclusivamente el hallazgo rv-61bdc33e36 de la revisión independiente del PBI AB#518931, relacionado con la organización de las pruebas por comportamiento.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 27%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+El revisor propone trasladar las pruebas de errores POST a Clusters.test.ts y ClusterGroups.test.ts, y las pruebas de DELETE 404 a ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts.
 
-›  ask a question or describe a task ↵
+Antes de autorizar esta modificación:
+
+1. Consulta ADR-005, específicamente las decisiones 2 y 9.
+2. Consulta e2e/README.md y e2e/api/README.md.
+3. Revisa cómo se organizan los escenarios positivos y negativos en los PR recientes de Eli y Oscar, especialmente #388, #391 y #394.
+4. Determina si la reorganización propuesta es una exigencia explícita del repositorio o una preferencia del revisor.
+5. Determina si realmente necesitamos consultar a Eli o Quality, considerando que agregar pruebas a archivos existentes no implica modificar el comportamiento de sus pruebas actuales.
+6. Comprueba que la reorganización no introduzca duplicidades, cambios innecesarios ni nuevos incumplimientos de convenciones.
+
+Presenta las citas textuales de la documentación, sus ubicaciones y una recomendación técnica concreta.
+
+No repitas la revisión completa del PBI.
+
+No modifiques archivos, no ejecutes pruebas, no cambies tags y no hagas commit ni push.
+
+Limita el análisis a este hallazgo y detente después de presentar tu conclusión.
