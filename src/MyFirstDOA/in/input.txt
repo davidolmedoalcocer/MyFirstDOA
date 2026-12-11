@@ -1,1 +1,1 @@
-AB#498940 Address PR review feedback
+infios-sdlc prxref verify rv-fa130e4935 --fixed --evidence "TemplateProductTabPanel.vue: stable selection and partial failure recovery"
