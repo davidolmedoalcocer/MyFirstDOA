@@ -8,4 +8,36 @@ Eli:
 
 4861884374: consolidar addSettingToTemplate, eliminar consultas duplicadas de TemplateProductBuilds entre changeBuild, removeBuild y pinnedBuilds, y permitir customerId en createProduct.
 
-4861884383: consolidar los helpers de creación de productos y versiones, así como createConfigurationAndSecret y createSettingOf.
+4861884383: consolidar los helpers de creación de productos y versiones, así como createConfigurationAndSecret y createSettingOf. Eliminar createPair.
+
+4861884391: comprobar Source mediante infios-chip, reutilizar TenantSettingsTab.waitForRow mediante un predicado y actualizar la documentación del Page Object.
+
+4861884404: eliminar el aviso de coincidencias entre Settings propios y heredados si no está respaldado por los requisitos.
+
+4861884420: simplificar las consultas y los mecanismos de control de peticiones del store. Eli confirmó posteriormente trasladar la herencia al servidor.
+
+4861884427: Mariana aprobó el área @templates. Eli solicitó incorporarla a tags.ts, al README y a los seis describes correspondientes.
+
+Peter:
+
+4861971046: validación de versiones en servidor reutilizando el guard de PR #384. Eli confirmó implementarla dentro del PR actual.
+
+4861971073: resolver Settings heredados mediante funciones del servidor. Eli confirmó implementarlo dentro del PR actual.
+
+4861971090: confirmar con Leo que Edit modifica la asociación del Setting, no su definición global. Leo lo confirmó.
+
+4861971101: confirmar con Leo el tratamiento de coincidencias. Leo confirmó conservar una sola definición, la heredada, y eliminar la asociación propia.
+
+4861971111: reutilizar TestHelpers.generateProductNames para los productos de las pruebas UI.
+
+Estas referencias proceden de los comentarios originales recuperados mediante GitHub CLI. Son resúmenes, no transcripciones literales.
+
+No clasifiques @templates como una decisión pendiente de aprobación.
+
+Evalúa especialmente la reutilización de helpers, las consultas duplicadas, el código sin consumidores de producción y cualquier prueba redundante.
+
+No confundas la necesidad de crear un commit para cerrar prxref con un defecto de implementación.
+
+Distingue claramente entre defectos funcionales, problemas de calidad, decisiones pendientes y bloqueos de procedimiento.
+
+No modifiques archivos.
