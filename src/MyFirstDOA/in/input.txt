@@ -1,7 +1,91 @@
-I would like to request an upgrade from my current Kiro Pro+ subscription to Kiro Pro Max.
+import { expect } from '@playwright/test'
+import type { ICluster } from '../../shared/client'
+import { test } from '../fixtures/ApiRequestFixture'
+import { createCluster } from '../data'
+import { randomSuffix } from '../utils'
 
-I actively use Kiro for my daily development activities within the Dev Portal project, including code analysis, feature implementation, automated testing, troubleshooting, code reviews, and validation against our established architectural standards.
+// Each test starts from a cluster that has a description, so it can tell a property that was kept from one that was cleared.
+test.describe('Cluster updates', { tag: '@clusters' }, () => {
+  test('PATCH changes the name and keeps the other properties', { tag: '@pbi-434764' }, async ({ api, cleanup }) => {
+    const clusters = api.entity<ICluster>('Clusters')
+    const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
+    const name = `e2e-cluster-${randomSuffix()}`
 
-As of December 11, I have already consumed 85.4% of my monthly allowance (1,707 out of 2,000 credits), with the next renewal scheduled for January 1. Additionally, overage usage is currently disabled.
+    await clusters.update(cluster.id, { name })
 
-Upgrading to Kiro Pro Max would provide 5,000 monthly credits, allowing me to maintain productivity, minimize interruptions in my development workflow, and continue delivering high-quality solutions while meeting project requirements and team standards.
+    const stored = await (await clusters.get(cluster.id)).json()
+    expect(stored).toMatchObject({ ...cluster, name })
+  })
+
+  test(
+    'PATCH changes the name and the description and keeps the group and repo path',
+    { tag: '@pbi-434764' },
+    async ({ api, cleanup }) => {
+      const clusters = api.entity<ICluster>('Clusters')
+      const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
+      const changes = { name: `e2e-cluster-${randomSuffix()}`, description: `e2e description ${randomSuffix()}` }
+
+      await clusters.update(cluster.id, changes)
+
+      const stored = await (await clusters.get(cluster.id)).json()
+      expect(stored).toMatchObject({ ...cluster, ...changes })
+    },
+  )
+
+  test(
+    'PATCH changes the repo path and keeps the other properties',
+    { tag: '@pbi-434764' },
+    async ({ api, cleanup }) => {
+      const clusters = api.entity<ICluster>('Clusters')
+      const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
+      const repoPath = `/e2e/${randomSuffix()}`
+
+      await clusters.update(cluster.id, { repoPath })
+
+      const stored = await (await clusters.get(cluster.id)).json()
+      expect(stored).toMatchObject({ ...cluster, repoPath })
+    },
+  )
+
+  test(
+    'PUT replaces the name and clears the description it leaves out',
+    { tag: '@pbi-434764' },
+    async ({ api, cleanup }) => {
+      const clusters = api.entity<ICluster>('Clusters')
+      const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
+      const name = `e2e-cluster-${randomSuffix()}`
+
+      // A PUT carries every required property: clusterGroupId, name and repoPath. Only the description is left out.
+      await clusters.replace(cluster.id, {
+        clusterGroupId: cluster.clusterGroupId,
+        name,
+        repoPath: cluster.repoPath,
+      })
+
+      const stored = await (await clusters.get(cluster.id)).json()
+      expect(stored).toMatchObject({
+        id: cluster.id,
+        clusterGroupId: cluster.clusterGroupId,
+        name,
+        repoPath: cluster.repoPath,
+      })
+      expect(stored.description ?? null).toBeNull()
+    },
+  )
+
+  test('PUT replaces the name, the description and the repo path', { tag: '@pbi-434764' }, async ({ api, cleanup }) => {
+    const clusters = api.entity<ICluster>('Clusters')
+    const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
+    const replacement = {
+      clusterGroupId: cluster.clusterGroupId,
+      name: `e2e-cluster-${randomSuffix()}`,
+      description: `e2e description ${randomSuffix()}`,
+      repoPath: `/e2e/${randomSuffix()}`,
+    }
+
+    await clusters.replace(cluster.id, replacement)
+
+    const stored = await (await clusters.get(cluster.id)).json()
+    expect(stored).toMatchObject({ id: cluster.id, ...replacement })
+  })
+})
