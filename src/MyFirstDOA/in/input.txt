@@ -1,72 +1,88 @@
-Continuamos en la fase 6 de 7 del PBI AB#498940, PR #393.
+• Los tres puntos están hechos y validados, pero no he podido ejecutar la prueba API de productId in (...): no ejecuto Playwright ni tengo
+  el stack con Postgres. No hubo commit ni push, y no toqué prxref. Tampoco toqué TemplateProductBuildService.Update, las guardas de los
+  stores, las copias ni las coincidencias históricas.
+  
+  1. Filtro productId in (...) contra PostgreSQL
+  
+  Qué hice. Adapté la prueba existente en e2e/api/tests/TemplateProductVersions.test.ts (línea 104). Su título pasó a:
+  
+  the Released query returns only the Released version of the products it is asked for, whatever the status of their other versions
+  
+  Fixtures y aserciones, con los helpers que ya había:
+  - registerProductInEveryState crea el producto con versiones en cada estado, como antes.
+  - Añadí registerProduct(api, cleanup, { status: 'Released' }), un segundo producto global con una versión Released que la consulta no
+  pide.
+  - Aserciones conservadas: summarize(rows) sigue siendo exactamente 0.2.0 Released con su release Build, lo que mantiene el filtro de
+  estado.
+  - Aserciones nuevas:
+    - expect(rows.map(row => row.id)).toEqual([releasedVersionId]): el segundo producto queda fuera.
+    - Control positivo: releasedVersions(api, product.id, other.id) devuelve ambas versiones. Así la ausencia anterior solo puede deberse
+  al filtro y no al estado ni al cliente.
+  
+  - El filtro product/customerId eq null sigue cubierto por a Released version of a customer product is not in the Released query.
+  
+  Por qué detecta el fallo. Si el filtro se elimina o se ignora, la primera consulta devuelve también la versión del segundo producto, que
+  es Released y global, y la aserción por id falla. Es determinista y no depende de otras pruebas en paralelo. Lo razono por la forma de la
+  consulta, no por ejecución, así que conviene que la primera ejecución real de la suite lo confirme.
+  
+  Limitación heredada. La consulta de la prueba es una copia local de la del cliente (releasedQuery, con el comentario de mantenerla
+  sincronizada). La prueba valida la forma de la consulta contra Postgres, no el código del cliente.
+  
+  Recuento. Es una adaptación, no una prueba nueva: el recuento API del PBI queda en 35, las UI en 25, las del PBI en 60 y el total de e2e
+  en 454. El título cambió, así que la matriz de trazabilidad anterior debe usar el nuevo nombre.
+  
+  2. compareVersions
+  
+  Evidencia:
+  - En el merge base solo la usaban ProductDrawer.vue y TemplateProductTabPanel.vue, y este PR retiró ambos usos.
+  - Hoy no tiene referencia alguna fuera de su definición y su spec: busqué en todo el repo, no solo en sharedUIComponents, adminUi y
+  tenantUi.
+  - No hay contrato público: el paquete @devportal/shared-ui es private: true.
+  - SemverComparer del backend es otra implementación independiente.
+  
+  Cambios:
+  - helpers/versionUtils.ts: eliminé compareVersions, su ayudante privado parentOf y el import de ProductBuild, que quedó sin uso.
+  - helpers/__tests__/versionUtils.spec.ts: eliminado entero. Solo probaba esa función, con 19 pruebas.
+  - components/__tests__/ProductTabPanel.spec.ts: quité la línea compareVersions: () => 0 del mock, que ya no tenía a quién sustituir. No
+  cambia el comportamiento de Tenant.
+  
+  Se conservan parseSemver, compareSemver y sortEligibleVersionsNewestFirst, que son los mecanismos de comparación en uso y tienen sus
+  pruebas en tenantProductFilters.spec.ts.
+  
+  Pendiente. docs/adrs/adr-004-product-version-and-build-model.md:70 todavía nombra "the frontend compareVersions". Es un ADR y no lo
+  modifiqué sin autorización; queda como referencia a una función que ya no existe.
+  
+  3. Trazabilidad de AB#487065
+  
+  Los dos encabezados describen lo implementado en AB#498940: herencia calculada por el servicio, filas de solo lectura y la lectura de
+  GetTemplateConfigurations y GetTemplateSecrets. Quité "AB#487065" de:
+  - e2e/api/tests/TemplateInheritedSettings.test.ts:66
+  - e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts:16
+  
+  La descripción del propósito queda igual, solo atribuida a AB#498940. Una búsqueda final en el repo no encuentra ninguna referencia a
+  AB#487065.
+  
+  Validación
+  
+  - Frontend unitarias (suite completa): 88 archivos y 1369 pruebas pasan. Eran 89 y 1388; la diferencia son los 19 tests y el archivo
+  eliminados.
+  - vue-tsc: sin errores en los archivos tocados, excluyendo los require ya conocidos de los specs.
+  - pnpm check en e2e: 0 errores, 36 warnings preexistentes, formato correcto y 454 pruebas con sus etiquetas.
+  - git diff --check contra el merge base: sin errores.
+  - Staging: el borrado de versionUtils.spec.ts quedó en el área de staging por git rm, sin commit.
+  
+  Archivos modificados en este bloque
+  
+  - e2e/api/tests/TemplateProductVersions.test.ts
+  - e2e/api/tests/TemplateInheritedSettings.test.ts
+  - e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
+  - sharedUIComponents/src/helpers/versionUtils.ts
+  - sharedUIComponents/src/components/__tests__/ProductTabPanel.spec.ts
+  - sharedUIComponents/src/helpers/__tests__/versionUtils.spec.ts (eliminado)
+ 
+▸ Credits: turn 17.18 • session 1225.05 | Time: 1m 48s
 
-Revisé los resultados del bloque anterior.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · high · ◕ 71%           /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-Completa exclusivamente los siguientes tres puntos.
-
-1. Validación del filtro productId in (...) contra PostgreSQL.
-
-Eli solicitó expresamente en el comentario 4861884359:
-
-"One Postgres check each for the in (...) and product/customerId eq null filters."
-
-Confirmaste que no existe una comprobación dedicada del filtro productId in (...) contra PostgreSQL.
-
-Revisa la prueba existente "the Released query returns only the Released version of a product".
-
-Determina si puedes ampliar sus fixtures y aserciones para demostrar que una versión Released de otro producto, cuyo identificador no está incluido en el filtro, queda excluida.
-
-La prueba debe detectar un fallo si se elimina o se ignora el filtro productId in (...).
-
-Reutiliza los helpers existentes.
-
-Prefiere adaptar la prueba existente en lugar de crear otra redundante.
-
-Conserva la cobertura de los filtros de estado y customerId.
-
-2. Código sin consumidores: compareVersions.
-
-Confirmaste que compareVersions quedó sin consumidores de producción después de eliminar la rama anterior de ProductDrawer.
-
-Comprueba sus referencias, exportaciones, consumidores directos e indirectos y posibles contratos públicos.
-
-Si confirmas que quedó sin consumidores como consecuencia de este PR, elimina exclusivamente esa función, su exportación y las pruebas que verifican únicamente ese comportamiento retirado.
-
-No elimines otros mecanismos de comparación de versiones utilizados actualmente.
-
-3. Trazabilidad de AB#487065.
-
-Permanecen referencias a AB#487065 en los encabezados de:
-
-- e2e/api/tests/TemplateInheritedSettings.test.ts
-- e2e/ui/tests/adminUi/TemplateInheritedSettings.test.ts
-
-No contamos con evidencia documental que justifique atribuir la herencia a ese PBI.
-
-Si confirmas que esos encabezados describen los requisitos implementados en AB#498940, elimina la referencia no sustentada y conserva una descripción precisa del propósito de las pruebas.
-
-No inventes relaciones entre PBIs.
-
-DECISIONES
-
-- Conserva TemplateProductBuildService.Update sin modificaciones. Aceptamos la justificación técnica de R6.
-- Conserva las guardas actuales de los stores.
-- No modifiques las operaciones de copia ni el tratamiento de coincidencias históricas.
-
-RESTRICCIONES
-
-- No ampliar el alcance.
-- No introducir abstracciones innecesarias.
-- No modificar comportamiento de Tenant Management.
-- No trabajar en AB#518931.
-- No ejecutar Playwright.
-- No hacer commit, push ni merge.
-- No modificar prxref.
-
-VALIDACIÓN
-
-Ejecuta las pruebas unitarias de frontend directamente afectadas, pnpm check en e2e y git diff --check.
-
-Entrega evidencia de las tres correcciones, archivos modificados, aserciones del filtro productId in (...) y recuento actualizado de pruebas.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
