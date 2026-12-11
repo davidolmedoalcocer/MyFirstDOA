@@ -1,85 +1,167 @@
-Autorizo continuar con las correcciones del PBI AB#518931 conforme al último informe y a las siguientes restricciones.
+• Informe de implementación AB#518931
+  
+  Apliqué las correcciones autorizadas. No hice commit ni push, no ejecuté la suite E2E y no toqué el stash, los estados de ADO, el código
+  de producción, ClusterDeletes.test.ts ni ClusterGroupDeletes.test.ts. Solo modifiqué los diez archivos autorizados.
+  
+  Archivos modificados
+  
+  ┌──────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                              │ Cambio y justificación                                                     │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ api/utils/ExpectedErrors.ts                          │ ClusterErrors gana clusterGroupMissing, duplicateName, notFound,           │
+  │                                                      │ clusterGroupDuplicateName, clusterGroupNotFound y repoPathRequired. Los    │
+  │                                                      │ mensajes son los mismos que había en los tests.                            │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ shared/client/types.ts                               │ Se añaden ICluster e IClusterGroup.                                        │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ api/data/clusters/ClusterDataHelper.ts               │ createCluster acepta description. TestCluster gana repoPath y              │
+  │                                                      │ description?.                                                              │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ api/data/clusterGroups/ClusterGroupDataHelper.ts     │ createClusterGroup acepta description. TestClusterGroup gana description?. │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ Clusters.test.ts                                     │ Usa ICluster, sin withDescription ni la prueba por clave.                  │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ ClusterGroups.test.ts                                │ Usa IClusterGroup, sin withDescription, sin la prueba por clave y sin las  │
+  │                                                      │ tres de EnvironmentType.                                                   │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ ClusterErrors.test.ts y ClusterGroupErrors.test.ts   │ Usan ClusterErrors y se eliminan las constantes locales y el texto inline. │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ ClusterUpdates.test.ts y ClusterGroupUpdates.test.ts │ Usan createCluster y createClusterGroup con description y los tipos        │
+  │                                                      │ compartidos.                                                               │
+  └──────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────┘
+  
+  Tipos.
+  - repoPath es obligatorio porque ClusterDto lo declara required y el validador exige NotEmpty.
+  - description es string | null opcional porque el DTO la declara string?.
+  - environmentType es obligatorio y se serializa como texto (JsonStringEnumConverter).
+  - id viene de la entidad.
+  
+  Builders. Los builders devuelven { id, ...payload }. Esto añade solo repoPath y description. Los generadores de payload no cambian.
+  
+  Duplicaciones eliminadas
+  
+  - Las cuatro interfaces locales (ClusterRow ×2, ClusterGroupRow ×2).
+  - createClusterWithDescription y createClusterGroupWithDescription.
+  - Las dos copias de withDescription. En las pruebas de lista quedaron dos comprobaciones directas: toMatchObject y description ?? null en
+  null. Ningún test pierde fuerza.
+  - Las dos constantes Errors locales y el texto inline de Repo Path.
+  
+  postCluster y postClusterGroup se quedan porque devuelven el cuerpo de la respuesta POST, que exige el TC 423716.
+  
+  Infraestructura reutilizada
+  
+  - ClusterErrors, expectODataError, errorMessage y UNKNOWN_ID.
+  - Los builders existentes y el cliente (values, count, get, create, update y replace).
+  
+  Pruebas eliminadas y cobertura que se conserva
+  
+  Eliminé exactamente cinco pruebas nuevas:
+  - Las tres pruebas de EnvironmentType.
+  - La lectura por clave de clusters.
+  - La lectura por clave de cluster groups.
+  
+  TC 423813. Lo cubren Clusters.test.ts:30 y :45, que hacen GET por clave y validan id y las cinco propiedades (con y sin descripción).
+  
+  TC 423814. Lo cubren ClusterGroups.test.ts:38 y :51, con el mismo patrón.
+  
+  Ningún requisito necesita distinguir entre dos registros. Conservé todas las comprobaciones de persistencia y de ausencia de cambios. Los
+  tags son idénticos a los del stash. Solo bajó el conteo de @pbi-416045, por las pruebas eliminadas.
+  
+  Cantidad final: 22 pruebas nuevas (Clusters 3, ClusterGroups 3, ClusterErrors 4, ClusterGroupErrors 2, ClusterUpdates 5,
+  ClusterGroupUpdates 5). Eran 27.
+  
+  Validaciones ejecutadas
+  
+  ┌──────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Validación                           │ Resultado                                                                                  │
+  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ git diff --check                     │ sin hallazgos                                                                              │
+  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ pnpm check                           │ exit 0: tsc limpio, ESLint con 0 errores, Prettier limpio y tag check aprobado (520        │
+  │                                      │ pruebas, cada una con @pbi- y un área)                                                     │
+  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ ESLint sobre los 10 archivos tocados │ 0 errores y 0 avisos                                                                       │
+  ├──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ tsc --noEmit                         │ sin errores en todo el proyecto, incluidos los consumidores existentes de los builders     │
+  └──────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  - pnpm check muestra 34 avisos, todos en archivos de UI que no toqué (vi el final de la salida).
+  - El diff de los archivos rastreados es de 4 archivos: +59 y −8 líneas. Los seis archivos de prueba siguen sin registrar.
+  - Revisé el diff completo y no hay código muerto ni cambios fuera del alcance.
+  - Consumidores revisados: ClusterDeletes, ClusterGroupDeletes, ClusterQueryOptions, ClusterGroupQueryOptions, ReferenceStatus,
+  Tenants.test y TenantDataHelper. Todos usan campos que no cambiaron, y los campos nuevos son aditivos.
+  
+  Matriz de los 17 TC
+  
+  Los tags se mantienen sin cambios. Cada uno es el work item enlazado más antiguo del TC.
+  
+  ┌────────┬──────────────────────────────────────────────┬─────────────────────────────────────┬───────────────────────────────────┐
+  │ TC     │ Cobertura                                    │ Prueba                              │ Excepciones                       │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423716 │ Nueva                                        │ Clusters.test.ts (3 pruebas)        │ 2 pasos de log                    │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423719 │ Nueva                                        │ Clusters.test.ts (lista)            │ ninguna                           │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423737 │ Existente                                    │ ClusterDeletes.test.ts              │ 2 pasos de log                    │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423739 │ Nueva                                        │ ClusterGroups.test.ts               │ 2 pasos de log, y el paso Id en   │
+  │        │                                              │                                     │ el body está obsoleto             │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423741 │ Nueva                                        │ ClusterGroups.test.ts (lista)       │ ninguna                           │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423743 │ Existente, más nueva para el id inválido     │ ClusterGroupDeletes.test.ts         │ 3 pasos de log, y "200" está      │
+  │        │ (ClusterGroupErrors.test.ts)                 │                                     │ obsoleto (204)                    │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423813 │ Nueva                                        │ Clusters.test.ts (2 primeras)       │ ninguna                           │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423814 │ Nueva                                        │ ClusterGroups.test.ts (2 primeras)  │ ninguna                           │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 423815 │ Obsoleto, sin prueba                         │ reemplazado por                     │ ver decisión 2                    │
+  │        │                                              │ ClusterGroupDeletes.test.ts (bug    │                                   │
+  │        │                                              │ 514636)                             │                                   │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 429701 │ Nueva                                        │ ClusterErrors.test.ts (3 pruebas)   │ 3 pasos de log                    │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 429708 │ Nueva                                        │ ClusterGroupErrors.test.ts (409)    │ 1 paso de log                     │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 434207 │ Nueva                                        │ ClusterErrors.test.ts (404)         │ 1 paso de log                     │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 434208 │ Nueva                                        │ ClusterGroupErrors.test.ts (404)    │ 1 paso de log                     │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 451280 │ Nueva                                        │ ClusterUpdates.test.ts (PATCH ×3)   │ ninguna                           │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 451543 │ Nueva                                        │ ClusterUpdates.test.ts (PUT ×2)     │ ninguna                           │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 451544 │ Nueva                                        │ ClusterGroupUpdates.test.ts (PUT    │ environmentType falta en el body  │
+  │        │                                              │ ×2)                                 │ del TC                            │
+  ├────────┼──────────────────────────────────────────────┼─────────────────────────────────────┼───────────────────────────────────┤
+  │ 451545 │ Nueva                                        │ ClusterGroupUpdates.test.ts (PATCH  │ el paso 2 dice PUT donde debería  │
+  │        │                                              │ ×3)                                 │ decir PATCH                       │
+  └────────┴──────────────────────────────────────────────┴─────────────────────────────────────┴───────────────────────────────────┘
+  
+  Distribución: 14 con cobertura nueva, 2 con cobertura de develop y 1 obsoleto. De los 16 con cobertura funcional, 8 tienen cobertura
+  completa y 8 parcial, porque sus 15 pasos de log no son verificables desde E2E API.
+  
+  Decisiones pendientes con Quality
+  
+  1. Regla de tag: un tag por prueba (el más antiguo, como hoy) o todos los work items enlazados.
+  2. Retirar o reescribir el TC 423815. Actualizar los TC 423739, 423743, 451544, 451545 y los textos de log de 423716 y 423737.
+  3. Los pasos de log no tienen ninguna prueba automatizada. Un test unitario en C# sería otro PBI.
+  4. Marcar los TC como "Automated" en ADO tras el merge, excepto 423815. No cambié ningún estado.
+  
+  Riesgos y limitaciones
+  
+  - Nada se ha ejecutado contra el servicio. Sin correr la suite no puedo confirmar el texto exacto del 400 de repoPath. Mantuve
+  errorMessage con toContain, igual que antes.
+  - Tampoco puedo confirmar si la API devuelve description como null o la omite. Las pruebas aceptan ambos casos.
+  - Tras eliminar la lectura por clave y las tres pruebas de EnvironmentType, la lectura por clave de un grupo Configuration solo queda
+  cubierta por EligibleProductVersions.test.ts. La lista lo cubre en lectura por lista, y los TC no lo piden.
+  
+  Me detengo aquí y espero tu evaluación.
+ 
+▸ Credits: turn 14.09 • session 41.44 | Time: 2m 32s
 
-El objetivo no es reducir artificialmente la cantidad de pruebas ni refactorizar por refactorizar. El objetivo es cumplir los requisitos originales con una implementación sencilla, mantenible, sin duplicaciones innecesarias y consistente con las expectativas de Eli y Peter.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · high · ◑ 26%     /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-**1. Mensajes de error**
-
-- Reutiliza y extiende ClusterErrors en ExpectedErrors.ts.
-- Elimina las constantes locales duplicadas y los mensajes inline correspondientes.
-- Reutiliza los mecanismos existentes de validación de errores.
-- No cambies los mensajes esperados para ocultar defectos ni debilites las aserciones.
-
-**2. Tipos compartidos**
-
-- Añade ICluster e IClusterGroup en e2e/shared/client/types.ts siguiendo las convenciones existentes.
-- Sustituye las cuatro interfaces locales duplicadas.
-- Verifica que las propiedades y su nulabilidad correspondan al contrato real de la API.
-
-**3. Reutilización de builders**
-
-- Extiende createCluster y createClusterGroup con la opción description.
-- Añade únicamente las propiedades de retorno necesarias para las pruebas de actualización.
-- Conserva la compatibilidad con todos los consumidores existentes.
-- No cambies los generadores de payloads ni devuelvas objetos adicionales innecesariamente.
-- Elimina createClusterWithDescription y createClusterGroupWithDescription.
-- Simplifica las copias de withDescription sin introducir una abstracción compartida innecesaria.
-- Conserva los mecanismos necesarios para verificar directamente el cuerpo de las respuestas POST.
-
-**4. Eliminar pruebas fuera del alcance y redundantes**
-
-Autorizo eliminar exclusivamente las siguientes cinco pruebas nuevas, siempre que durante la implementación confirmes que no se pierde cobertura requerida:
-
-- Las tres pruebas adicionales de EnvironmentType de ClusterGroups.test.ts.
-- La prueba redundante de lectura por clave de Clusters.test.ts.
-- La prueba redundante de lectura por clave de ClusterGroups.test.ts.
-
-Comprueba que las pruebas restantes satisfacen los requisitos de los TC 423813 y 423814.
-
-No elimines pruebas existentes en develop.
-
-**5. Restricciones obligatorias**
-
-- Conserva los tags actuales.
-- Conserva todas las comprobaciones de persistencia y ausencia de cambios.
-- No modifiques ClusterDeletes.test.ts ni ClusterGroupDeletes.test.ts.
-- No reorganices archivos innecesariamente.
-- No modifiques código de producción.
-- No amplíes el alcance.
-- No introduzcas nuevas decisiones funcionales.
-- No cambies los estados de los Test Cases en Azure DevOps.
-- No elimines el stash de respaldo.
-- No hagas commit ni push.
-
-Los únicos archivos autorizados para modificación son nuestros seis archivos nuevos de pruebas y los cuatro archivos compartidos identificados en tu último informe: ExpectedErrors.ts, types.ts, ClusterDataHelper.ts y ClusterGroupDataHelper.ts.
-
-Si descubres que necesitas modificar otro archivo o tomar una decisión no autorizada, detente y presenta la evidencia.
-
-**6. Validación de las correcciones**
-
-Una vez implementadas:
-
-- Revisa el diff completo, incluyendo los archivos nuevos no registrados en Git.
-- Comprueba que no introdujiste duplicaciones, código muerto ni cambios fuera del alcance.
-- Verifica la compatibilidad de los builders con sus consumidores existentes.
-- Ejecuta git diff --check.
-- Ejecuta pnpm check.
-
-Todavía no ejecutes la suite API E2E. La realizaremos en la siguiente fase sobre el ambiente de testing actualizado.
-
-**7. Informe de implementación**
-
-Presenta:
-
-- Archivos modificados y justificación individual.
-- Helpers y tipos duplicados eliminados.
-- Infraestructura existente reutilizada.
-- Pruebas eliminadas y evidencia de que se conserva la cobertura.
-- Cantidad final de pruebas nuevas.
-- Resultados reales de las validaciones ejecutadas.
-- Matriz actualizada de los 17 Test Cases, incluyendo pruebas existentes, pruebas nuevas, excepciones de logging y el caso obsoleto.
-- Decisiones pendientes de confirmación con Quality.
-- Cualquier riesgo o limitación identificada.
-
-No declares terminada la implementación ni completamente validado el PBI.
-
-Después de entregar el informe, detente y espera nuestra evaluación.
+›  ask a question or describe a task ↵
