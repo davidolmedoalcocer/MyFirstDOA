@@ -1,1 +1,74 @@
-ls -lh /tmp/518931/
+Estamos retomando el PBI AB#518931 — Automate manual Clusters API test cases in Playwright.
+
+Esta actividad es exclusivamente de análisis. NO modifiques archivos, no hagas commit, no ejecutes refactorizaciones y no implementes correcciones.
+
+**Estado actual**
+
+- Rama: `pbi/518931_automate-manual-clusters-api-test-cases-in-playwright`.
+- Actualizada mediante fast-forward con origin/develop.
+- Recuperamos seis archivos nuevos del stash original:
+  - e2e/api/tests/Clusters.test.ts
+  - e2e/api/tests/ClusterGroups.test.ts
+  - e2e/api/tests/ClusterErrors.test.ts
+  - e2e/api/tests/ClusterGroupErrors.test.ts
+  - e2e/api/tests/ClusterUpdates.test.ts
+  - e2e/api/tests/ClusterGroupUpdates.test.ts
+- Resolvimos el conflicto de ClusterDeletes.test.ts conservando la versión actual de develop.
+- Develop incorporó también ClusterGroupDeletes.test.ts.
+- El stash original permanece como respaldo.
+- Antes de actualizar develop, pnpm check y 289 pruebas API E2E pasaron. Estos resultados son históricos, no constituyen una validación de la implementación actual.
+
+**Fuentes de requisitos**
+
+- /tmp/518931/data.csv
+- /tmp/518931/518931-test-case-relations.csv
+
+Contienen los 17 Test Cases manuales originales y sus relaciones con los work items.
+
+**Objetivo de esta revisión**
+
+Determinar qué partes de nuestra implementación son realmente necesarias, cuáles duplican cobertura existente y cuáles necesitan correcciones.
+
+Aplica obligatoriamente las lecciones de la revisión de Eli y Peter sobre PR #393.
+
+1. **Cobertura:** construye una matriz de los 17 Test Cases comparando sus requisitos y pasos con las aserciones reales de las pruebas existentes en develop y nuestros seis archivos nuevos. Incluye archivos no registrados en Git.
+
+2. **Redundancia:** identifica pruebas que duplican comportamientos existentes o que se duplican entre sí. No te bases únicamente en sus nombres.
+
+3. **Reutilización:** revisa tipos, builders, helpers, fixtures, generación de identificadores, consultas OData, manejo de errores y limpieza. Identifica implementaciones existentes que podamos reutilizar. Presta especial atención a los cambios recientes de ExpectedErrors.ts, EntitySet.ts y types.ts.
+
+4. **Falsos positivos:** comprueba que cada prueba valida específicamente el comportamiento requerido, incluyendo errores, persistencia y controles positivos cuando corresponda.
+
+5. **Alcance:** identifica pruebas o validaciones que no corresponden a los requisitos originales. Revisa particularmente las pruebas adicionales de EnvironmentType.
+
+6. **Eliminaciones:** compara ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts actuales con los TC 423737 y 423743. Determina si realmente necesitamos recuperar alguna de nuestras aserciones anteriores.
+
+7. **Convenciones:** verifica ADR-005, Starter.test.ts, e2e/README.md, e2e/api/README.md, tags.ts y los trabajos recientes de migración de pruebas API de Eli y Oscar.
+
+8. **Trazabilidad:** conserva las decisiones previamente tomadas sobre tags @pbi correspondientes a los work items originales, tags @clusters y @cluster-groups, y IDs de Test Cases en la matriz de trazabilidad en lugar de tags @tc. Verifica su compatibilidad con las convenciones actuales.
+
+9. **Excepciones:** verifica las limitaciones previamente identificadas: TC 423815 obsoleto, pasos de logging no automatizables y requisitos manuales ambiguos o desactualizados. No inventes decisiones funcionales ni confundas cobertura funcional con cobertura completa.
+
+10. **Mantenibilidad:** evita abstracciones innecesarias, duplicación de código, pruebas costosas y modificaciones fuera del alcance.
+
+**Entregable**
+
+Presenta un informe que contenga:
+
+- Matriz de cobertura de los 17 Test Cases.
+- Hallazgos concretos con referencias a archivos y líneas.
+- Evidencia de duplicidad o cobertura existente.
+- Pruebas que debemos conservar, ajustar o considerar redundantes, con justificación individual.
+- Helpers y tipos existentes que podemos reutilizar.
+- Cobertura realmente faltante.
+- Riesgos de falsos positivos.
+- Decisiones pendientes de autorización o confirmación con Quality.
+- Propuesta mínima de correcciones, ordenada por prioridad.
+
+Distingue claramente entre defectos confirmados, mejoras opcionales y observaciones.
+
+No repitas investigaciones históricas que no aporten valor. No recomiendes refactorizaciones sin una justificación concreta.
+
+No ejecutes pruebas todavía.
+
+No modifiques ningún archivo. Espera nuestra evaluación y autorización antes de implementar cualquier cambio.
