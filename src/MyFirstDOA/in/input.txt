@@ -1,45 +1,62 @@
-Continuamos en la fase 6 de 7 del PBI AB#498940, PR #393.
+• Ese diff acumula todo el PR contra HEAD, así que aparte de mi cambio muestra el trabajo previo. Para aislar la evidencia, compruebo los
+  usos del helper y que ya no queda ninguna lectura propia.
+    ▸ 2 steps · ran 2 commands                                                                                                         0.1s
 
-Durante la verificación final de los comentarios originales identificamos que una solicitud de Eli sigue pendiente.
+• La duplicación que señaló Eli está eliminada. pnpm check en e2e termina con 0 errores, 36 warnings (los mismos de antes), formato
+  correcto y los 456 tests con sus tags. No ejecuté Playwright, así que el cambio no se ha probado contra el stack. Tampoco hay commit ni
+  push, y no toqué código de producción.
+  
+  Cambio
+  
+  e2e/api/data/templates/TemplateDataHelper.ts (nuevo pinnedBuilds, junto a addBuildToTemplate):
+  
+  export async function pinnedBuilds(
+    api: ApiClient,
+    templateId: string,
+    productBuildId?: string,
+  ): Promise<ITemplateProductBuild[]> {
+    const ofBuild = productBuildId ? ` and productBuildId eq ${productBuildId}` : ''
+    return await api
+      .entity<ITemplateProductBuild>('TemplateProductBuilds')
+      .values({ $filter: `templateId eq ${templateId}${ofBuild}` })
+  }
+  
+  - Decisión de diseño. Antes no existía ningún helper de lectura de TemplateProductBuilds en data/. Lo añadí con productBuildId opcional
+  en lugar de un helper por cada caso. Lo exporta data/index.ts, que ya reexporta este módulo.
+  - TemplateProductVersions.test.ts: se borró el pinnedBuilds local y ahora importa el compartido de ../data.
+  - TemplateInheritedSettings.test.ts:
+    - changeBuild hace const [row] = await pinnedBuilds(api, templateId, fromBuildId) y después update por PATCH.
+    - removeBuild hace const [row] = await pinnedBuilds(api, templateId, buildId) y después delete.
+  
+  Evidencia de que reutilizan el mecanismo compartido
+  
+  - git grep pinnedBuilds -- e2e/api muestra una sola definición (TemplateDataHelper.ts:54) y sus usos:
+  TemplateInheritedSettings.test.ts:44 y :50, y TemplateProductVersions.test.ts en las líneas 184, 217, 229, 231, 249, 282 y 313.
+  - Una búsqueda de lecturas con templateId eq o productBuildId eq en e2e/api solo encuentra la del helper (TemplateDataHelper.ts:62), más
+  dos lecturas de TemplateSettings en TemplateInheritedSettings.test.ts:38 y TemplateOwnSettings.test.ts:28. Son de otra entidad y quedan
+  fuera de este comentario de Eli.
+  - Las líneas .entity<ITemplateProductBuild>('TemplateProductBuilds') que quedan en TemplateProductVersions.test.ts (243, 271 y 305) y en
+  TemplateOwnSettings.test.ts:231 son escrituras (create rechazado, update, replace), no consultas.
+  
+  Qué se conserva
+  
+  - Filtros: templateId siempre, y productBuildId solo cuando se pasa. Una consulta por llamada. No hay lecturas adicionales ni se
+  recuperan registros de más.
+  - Tipos: el retorno es ITemplateProductBuild[], el mismo que tenía pinnedBuilds en TemplateProductVersions.test.ts. En changeBuild y
+  removeBuild los tipos eran { id: string }, que ITemplateProductBuild también cumple.
+  - Aserciones y cobertura: no cambié ninguna aserción ni se añadieron ni quitaron tests.
+  - PATCH: changeBuild sigue usando update, que es PATCH.
+  
+  Limitaciones
+  
+  - git diff mezcla todo el PR. Muestra el diff acumulado contra HEAD, no solo este cambio. La evidencia de arriba está tomada de las
+  búsquedas y del código actual.
+  - TemplateInheritedSettings.test.ts repite pinnedBuilds entre importaciones. Es el import desde ../data, no una lógica local nueva.
+  - No verifiqué el comentario original 4861884374. Su texto lo tomo de tu mensaje, porque no está en los artefactos locales.
+ 
+▸ Credits: turn 12.06 • session 1112.09 | Time: 57s
 
-Comentario original 4861884374:
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 53%         /workspaces/dev-portal · (pbi/498940_support-product-versions-in-template-management)
 
-"The changeBuild, removeBuild and pinnedBuilds all repeat the same TemplateProductBuilds lookup."
-
-Confirmamos mediante git grep que las tres funciones siguen realizando sus propias consultas.
-
-Archivos:
-
-- e2e/api/tests/TemplateInheritedSettings.test.ts
-- e2e/api/tests/TemplateProductVersions.test.ts
-- e2e/api/data/templates/TemplateDataHelper.ts
-
-OBJETIVO
-
-Eliminar la duplicación señalada por Eli.
-
-Revisa primero los helpers existentes en TemplateDataHelper y los mecanismos de consulta compartidos.
-
-Reutiliza un helper existente si es posible. Si no existe, centraliza la consulta de TemplateProductBuilds en TemplateDataHelper, siguiendo las convenciones del repositorio.
-
-Conserva los filtros necesarios de templateId y productBuildId, los tipos existentes y el comportamiento de las operaciones.
-
-No introduzcas consultas adicionales ni recuperes registros innecesarios.
-
-Conserva PATCH para Change Version.
-
-No modifiques las aserciones funcionales ni reduzcas la cobertura.
-
-RESTRICCIONES
-
-- Corrige exclusivamente esta solicitud de Eli.
-- No modifiques código de producción.
-- No refactorices otros helpers.
-- No agregues pruebas redundantes.
-- No ejecutes Playwright, commits ni push.
-
-Ejecuta pnpm check en e2e.
-
-Revisa el diff real y entrega evidencia de que las tres funciones reutilizan el mecanismo compartido.
-
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
