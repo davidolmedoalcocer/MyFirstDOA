@@ -1,1 +1,99 @@
-docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+Realiza una revisión independiente de calidad del PBI AB#518931 — Automate manual Clusters API test cases in Playwright.
+
+Actúa como Senior Software Engineer responsable de revisar un Pull Request antes de su entrega.
+
+Esta actividad es exclusivamente de revisión. No modifiques archivos, no implementes correcciones, no hagas commit ni push y no ejecutes nuevamente las pruebas.
+
+**Contexto y alcance**
+
+- Rama: pbi/518931_automate-manual-clusters-api-test-cases-in-playwright.
+- Base: origin/develop.
+- El objetivo es migrar los casos manuales de Clusters y Cluster Groups a pruebas API E2E de Playwright, siguiendo ADR-005.
+- Revisa todos los cambios respecto al merge-base con origin/develop, incluyendo obligatoriamente los archivos untracked.
+
+**Requisitos originales**
+
+Consulta los siguientes archivos:
+
+- /tmp/518931/data.csv
+- /tmp/518931/518931-test-case-relations.csv
+
+Contienen los 17 Test Cases originales y sus relaciones. Ten presente que el CSV de relaciones es plano y deduplicado; la ausencia de una fila repetida no significa que un Test Case carezca de relaciones.
+
+**Archivos nuevos**
+
+- e2e/api/tests/Clusters.test.ts
+- e2e/api/tests/ClusterGroups.test.ts
+- e2e/api/tests/ClusterErrors.test.ts
+- e2e/api/tests/ClusterGroupErrors.test.ts
+- e2e/api/tests/ClusterUpdates.test.ts
+- e2e/api/tests/ClusterGroupUpdates.test.ts
+
+**Archivos compartidos modificados**
+
+- e2e/api/utils/ExpectedErrors.ts
+- e2e/shared/client/types.ts
+- e2e/api/data/clusters/ClusterDataHelper.ts
+- e2e/api/data/clusterGroups/ClusterGroupDataHelper.ts
+
+**Decisiones y alcance autorizado**
+
+- Se redujeron las pruebas nuevas de 27 a 22 tras eliminar tres pruebas de EnvironmentType fuera del alcance y dos pruebas redundantes de lectura por clave.
+- Se reutilizan los builders existentes, los tipos compartidos y los mecanismos existentes de validación de errores.
+- Se conservaron las comprobaciones de persistencia y ausencia de cambios.
+- ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts conservan la implementación actual de develop.
+- Se mantienen los tags @clusters y @cluster-groups.
+- Los tags @pbi corresponden a los work items originales relacionados, siguiendo el precedente del PR #388.
+- Los IDs de los Test Cases se documentarán en la matriz de trazabilidad del PR, no mediante tags @tc.
+- El TC 423815 es obsoleto debido al cambio de comportamiento introducido por AB#514636.
+- Existen 15 pasos de verificación de logging en ocho Test Cases que no pueden verificarse mediante la infraestructura API E2E actual.
+- No se ha autorizado modificar código de producción.
+- La interpretación de descripción vacía del TC 423716 y el estado de automatización de los casos parcialmente cubiertos siguen pendientes de confirmación.
+
+**Retroalimentación obligatoria de Eli y Peter**
+
+Revisa los comentarios del PR #393 y aplica especialmente los criterios de reutilización, ausencia de duplicidad, mantenibilidad, alcance mínimo, prevención de falsos positivos y consistencia arquitectónica.
+
+Consulta también los PR #388, #391 y #394 cuando aporten evidencia relevante sobre las convenciones.
+
+**Revisión requerida**
+
+1. Comprueba la cobertura real de los 17 Test Cases mediante las aserciones existentes, no únicamente los nombres de las pruebas.
+2. Identifica duplicaciones entre nuestras pruebas y las existentes en develop.
+3. Verifica que no existan helpers, tipos, fixtures, constantes o mecanismos innecesariamente duplicados.
+4. Comprueba la reutilización de la infraestructura existente y la compatibilidad de los builders modificados con sus consumidores.
+5. Detecta falsos positivos, aserciones débiles, validaciones que puedan pasar accidentalmente y reproducción de lógica de producción.
+6. Comprueba la generación de datos, aislamiento, limpieza y costo de ejecución de las pruebas.
+7. Verifica el cumplimiento de ADR-005, Starter.test.ts, los README, tags.ts y las convenciones actuales.
+8. Comprueba que cada archivo modificado esté justificado y que no exista código muerto ni cambios fuera del alcance.
+9. Revisa las excepciones, requisitos obsoletos y decisiones pendientes sin inventar requisitos.
+10. Comprueba que la eliminación de las cinco pruebas nuevas no haya reducido la cobertura requerida.
+
+**Validaciones ya ejecutadas**
+
+- pnpm check: exitoso.
+- TypeScript, ESLint, Prettier y validación de tags: exitosos.
+- git diff --check: sin hallazgos en los archivos rastreados; comprueba también los archivos nuevos.
+- Suite completa API E2E: 362 passed, 0 failed, 0 flaky, 0 skipped, en 30.6 segundos.
+- Reporte Playwright: 15 pruebas exitosas en @clusters y 13 en @cluster-groups, incluyendo pruebas existentes.
+- Validación manual representativa mediante Swagger: GET Clusters y GET ClusterGroups devolvieron HTTP 200 y las propiedades esperadas.
+
+Estos resultados son evidencia de ejecución, pero no demuestran por sí solos la calidad de la implementación.
+
+**Entregable**
+
+Presenta un informe de revisión que incluya:
+
+- Veredicto: PASS, PASS WITH FINDINGS o FAIL.
+- Hallazgos clasificados por severidad.
+- Evidencia concreta con archivo y número de línea.
+- Requisito o convención incumplida.
+- Impacto real de cada hallazgo.
+- Corrección mínima recomendada y su justificación.
+- Matriz de cobertura de los 17 Test Cases.
+- Decisiones pendientes y limitaciones conocidas.
+- Confirmación del alcance revisado.
+
+Distingue los defectos confirmados de las mejoras opcionales. No inventes hallazgos ni recomiendes refactorizaciones que no aporten valor real.
+
+No repitas investigaciones innecesarias. No modifiques ningún archivo. Detente después de entregar el informe.
