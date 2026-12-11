@@ -1,7 +1,12 @@
-Thanks, Eli, for the feedback and approval.
+QA Ready – AB#498940: Support Product Versions in Template Management
 
-I've updated the PR description and added Leo's two decisions to the acceptance criteria of AB#498940.
 
-I've also reached out to Leo regarding historical data cleanup and to Kendall to coordinate the remaining scope of AB#510000 and avoid duplicating work.
+Hi @Quality,
 
-Both confirmations are pending.
+AB#498940 — Support Product Versions in Template Management is now QA Ready.
+
+PR #393 has been approved and merged into develop. All 10 GitHub checks passed, and the acceptance criteria have automated test coverage.
+
+PR: https://github.com/infios-tools/dev-portal/pull/393
+
+Thank you!
