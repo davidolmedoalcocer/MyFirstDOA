@@ -1,43 +1,423 @@
-INFORMACIÓN ADICIONAL CONFIRMADA MEDIANTE LOS COMENTARIOS ORIGINALES DEL PR #393
+Actúa como Senior Software Engineer y revisor técnico independiente del PBI AB#498940 — Support Product Versions in Template Management, PR #393.
 
-Eli:
+Repositorio: /workspaces/dev-portal
+Rama: pbi/498940_support-product-versions-in-template-management
 
-4861884345: eliminar las dos pruebas redundantes que crean 101 registros para comprobar paginación.
+# 1. OBJETIVO
 
-4861884359: eliminar las pruebas API que reproducían la lógica de herencia del frontend y conservar pruebas sobre el comportamiento real del servidor.
+Antes de crear el commit de las correcciones solicitadas por Eli y Peter, necesitamos una auditoría independiente de la implementación completa.
 
-4861884374: consolidar addSettingToTemplate, eliminar consultas duplicadas de TemplateProductBuilds entre changeBuild, removeBuild y pinnedBuilds, y permitir customerId en createProduct.
+Se modificaron aproximadamente 69 archivos respecto a HEAD y 77 respecto al merge-base con develop.
 
-4861884383: consolidar los helpers de creación de productos y versiones, así como createConfigurationAndSecret y createSettingOf. Eliminar createPair.
+Necesitamos comprobar que cada modificación está justificada, que reutilizamos implementaciones existentes, que no duplicamos lógica y que no introdujimos complejidad innecesaria ni cambios fuera del alcance.
 
-4861884391: comprobar Source mediante infios-chip, reutilizar TenantSettingsTab.waitForRow mediante un predicado y actualizar la documentación del Page Object.
+No debes asumir que una implementación es correcta simplemente porque sus pruebas pasan.
 
-4861884404: eliminar el aviso de coincidencias entre Settings propios y heredados si no está respaldado por los requisitos.
+# 2. DOCUMENTACIÓN OBLIGATORIA
 
-4861884420: simplificar las consultas y los mecanismos de control de peticiones del store. Eli confirmó posteriormente trasladar la herencia al servidor.
+Revisa:
 
-4861884427: Mariana aprobó el área @templates. Eli solicitó incorporarla a tags.ts, al README y a los seis describes correspondientes.
+- Instrucciones de desarrollo del repositorio.
+- ADR-003, ADR-004 y ADR-005.
+- Documentación de arquitectura aplicable.
+- README y convenciones de pruebas API, UI y unitarias.
+- Implementación existente de Tenant Management, especialmente los cambios del PR #384.
+- Helpers, servicios, componentes y mecanismos compartidos relevantes.
 
-Peter:
+Si alguna fuente no está disponible, declara la limitación. No inventes su contenido.
 
-4861971046: validación de versiones en servidor reutilizando el guard de PR #384. Eli confirmó implementarla dentro del PR actual.
+# 3. DESCRIPCIÓN ORIGINAL DEL PBI
 
-4861971073: resolver Settings heredados mediante funciones del servidor. Eli confirmó implementarlo dentro del PR actual.
+Update Template Management to support Product Versions managed through Product Lifecycle Management.
 
-4861971090: confirmar con Leo que Edit modifica la asociación del Setting, no su definición global. Leo lo confirmó.
+When adding or updating Products within a Template, users shall select from available Product Versions associated with the chosen Product. Template Management shall only allow the use of Released Product Versions, ensuring Templates are based on stable and deployable Product definitions.
 
-4861971101: confirmar con Leo el tratamiento de coincidencias. Leo confirmó conservar una sola definición, la heredada, y eliminar la asociación propia.
+Configurations and Secrets defined within the selected Product Version shall be automatically retrieved and displayed within the Template. These inherited definitions shall be read-only and cannot be modified or removed from the Template.
 
-4861971111: reutilizar TestHelpers.generateProductNames para los productos de las pruebas UI.
+Template-specific Configurations and Secrets shall continue to be supported and managed independently of Product Version definitions.
 
-Estas referencias proceden de los comentarios originales recuperados mediante GitHub CLI. Son resúmenes, no transcripciones literales.
+This functionality establishes Product Versions as the source of truth for Product-related deployment definitions while preserving Template-specific customization capabilities.
 
-No clasifiques @templates como una decisión pendiente de aprobación.
+# 4. BUSINESS RULES ORIGINALES
 
-Evalúa especialmente la reutilización de helpers, las consultas duplicadas, el código sin consumidores de producción y cualquier prueba redundante.
+Product Version Selection:
 
-No confundas la necesidad de crear un commit para cerrar prxref con un defecto de implementación.
+- Product assignment within a Template shall be performed using Product Versions.
+- Only Product Versions with status Released shall be available for selection.
+- Product Versions with status In Development shall not be available for selection.
+- Product Versions with status Deprecated shall not be available for selection.
+- Users may change the selected Product Version only to another Released Product Version.
+- Product Versions already associated with a Template shall continue to be available until changed by the user.
 
-Distingue claramente entre defectos funcionales, problemas de calidad, decisiones pendientes y bloqueos de procedimiento.
+Configurations and Secrets:
 
-No modifiques archivos.
+- Configurations defined within a Product Version shall be automatically loaded into the Template.
+- Secrets defined within a Product Version shall be automatically loaded into the Template.
+- Product Version Configurations shall be displayed as read-only.
+- Product Version Secrets shall be displayed as read-only.
+- Users shall not be able to edit Product Version Configurations from Template Management.
+- Users shall not be able to remove Product Version Configurations from Template Management.
+- Users shall not be able to edit Product Version Secrets from Template Management.
+- Users shall not be able to remove Product Version Secrets from Template Management.
+- Template-specific Configurations shall continue to support create, edit, and remove operations.
+- Template-specific Secrets shall continue to support create, edit, and remove operations.
+- Product Version Configurations and Secrets shall remain distinguishable from Template-specific entries within the user interface.
+- When a Product Version is removed, remove the Configurations and Secrets associated with it.
+- Keep the Configurations and Secrets used by other Product Versions.
+
+# 5. ACCEPTANCE CRITERIA ORIGINALES
+
+AC01. When a user adds a Product to a Template, only Product Versions with status Released are available for selection.
+
+AC02. Product Versions with status In Development are not displayed as selectable options.
+
+AC03. Product Versions with status Deprecated are not displayed as selectable options.
+
+AC04. When a user changes the Product Version associated with a Product in a Template, only Released Product Versions are available for selection.
+
+AC05. When a Product Version is selected, all associated Configurations are loaded into the Template Configurations area.
+
+AC06. When a Product Version is selected, all associated Secrets are loaded into the Template Secrets area.
+
+AC07. Configurations inherited from a Product Version are displayed as read-only.
+
+AC08. Secrets inherited from a Product Version are displayed as read-only.
+
+AC09. Users cannot edit or remove Configurations inherited from a Product Version.
+
+AC10. Users cannot edit or remove Secrets inherited from a Product Version.
+
+AC11. Users can continue to create, edit, and remove Template-specific Configurations.
+
+AC12. Users can continue to create, edit, and remove Template-specific Secrets.
+
+AC13. When a Product Version selection changes, the inherited Configurations and Secrets displayed in the Template are updated to reflect the newly selected Product Version.
+
+AC14. When a Product Version is removed, remove the Configurations and Secrets associated with it, keeping the Configurations and Secrets used by other Product Versions.
+
+# 6. COMENTARIOS ORIGINALES DEL PR #393
+
+Los siguientes textos fueron recuperados directamente de GitHub mediante gh api.
+
+## Eli Kramme
+
+Comentario 4861884345:
+
+Page size and the next link are already covered by ODataPageSize.test.ts and the new Startup tests, so I don't think we need this one or its twin in TemplateProductVersions.test.ts. Both create 101 rows in parallel batches, which ODataPageSize warns can break the next stack start. Can we remove both?
+
+Comentario 4861884359:
+
+The inheritance logic lives in the UI (buildInheritedSettings and the store's watch). These tests only add and remove TemplateProductBuilds rows and then re-run a copy of the frontend query (inheritedQuery), so none of this PR's code runs and the copy can drift from the real query. AC13 and AC14 are already proven by the UI tests and TemplateInheritedSettingsRefresh.spec.ts.
+
+Can we drop this describe and the change-version test, and keep the API suite to what changed on the server?
+
+- The new GetTemplateProducts fields, including after a Deprecate.
+- PATCH TemplateSettings: 409, 422 and the reference recompute.
+- One Postgres check each for the in (...) and product/customerId eq null filters.
+
+Considera que posteriormente Eli confirmó trasladar la lógica de herencia al servidor. Por tanto, evalúa las pruebas API contra la arquitectura actual, no contra la implementación anterior.
+
+Comentario 4861884374:
+
+Can we move this into TemplateDataHelper.ts as addSettingToTemplate, matching the ApiHelpers method, and use it for the raw TemplateSettings creates in TemplateInheritedSettings.test.ts? Two more for the same file:
+
+- changeBuild, removeBuild and pinnedBuilds all repeat the same TemplateProductBuilds lookup.
+- The hand-built customer product in TemplateProductVersions.test.ts could use a customerId option on createProduct, I think.
+
+Comentario 4861884383:
+
+This overlaps ApiHelpers.createReleasedProductWithVersions, which this same PR adds. Can we merge the two into one ApiHelpers method that takes a status per version? Same idea for createConfigurationAndSecret and createSettingOf, which build the same Setting bodies two ways (and createPair can go).
+
+Comentario 4861884391:
+
+Matching on row text is fragile here. The own row's notice contains "Product Version", so expectRowSource(key, 'Product Version') can pass on the own row. Can we assert on the Source infios-chip in the row instead, per the locator order in the UI README?
+
+Two related changes:
+
+- Rather than adding waitForRowOf, make TenantSettingsTab.waitForRow protected and give it a predicate. Then expectRowNotice gets the row and its index from the same read.
+- Update the base class's docs for addButton and rowActionSlots, which still describe read-only tabs.
+
+Comentario 4861884404:
+
+I don't see this notice in the AC, and the code comments call the own/inherited overlap undecided. Did it come out of your test case conversation with Mariana? If so, can we get it into the AC (or link those test cases to the PBI, since none are linked yet) so it's traceable? Otherwise I think we should drop it, which also simplifies TemplateSettingsTab.
+
+Comentario 4861884420:
+
+This adds its own GetTemplateProducts call, plus the request counter, in-flight dedupe, signature and template-id filter. The store already watches productStore.templateProducts, so can we build the sources from that and keep a single "latest request wins" guard? Also, Peter's tenant tabs get their inherited rows from the server (getTenantConfigurations). Was deriving them client-side here a deliberate choice?
+
+Comentario 4861884427:
+
+Mariana is okay with a @templates area. Can we add it to tags.ts and the README's area list, and use it on the six Template* describes (API and UI) instead of @product-versions and @settings?
+
+La aprobación de Mariana está confirmada. No clasifiques @templates como una decisión pendiente.
+
+## Peter Brende
+
+Comentario 4861971046:
+
+Server guard (decision for Eli): for tenants, 498936 added ProductVersionStagingRule.EnsureCanBeStaged (9514ab87). Staging a Deprecated or Removed version returns 422, even though the broader eligibility rules went to AB#510000. TemplateProductBuildService doesn't call it, so a direct API call can still pin a Deprecated or Removed Build to a template, and there's no template counterpart to the tenant test "confirming a version that was deprecated meanwhile shows the server message and stages nothing".
+
+You're following the scope split in my 20 November comment on AB#510000, so this isn't a mistake. But the two screens now behave differently on the server. Eli, should templates get the same guard in this PR (one call in TemplateProductBuildService Create/Update, or a stricter Released-only check), or do we leave all of it to 510000?
+
+Comentario 4861971073:
+
+Where inherited settings are worked out (decision for Eli, likely a follow-up): for tenants, the Configurations and Secrets tabs read server functions (Tenants(id)/GetTenantConfigurations / GetTenantSecrets). Here the store loads GetTemplateProducts, then ProductVersionSettings for those versions. It then merges, deduplicates and splits the rows by placement in TypeScript (buildInheritedSettings).
+
+It works, but the "a template's settings come from its Product Versions" rule then lives only in the UI: an API caller can't get a template's effective settings, and the logic is separate from the tenant one. On 384, Eli asked us to move the equivalent Add-drawer logic to the server. I'd suggest Templates(id)/GetTemplateConfigurations and GetTemplateSecrets to match the tenant ones, probably as a follow-up rather than in this PR. Eli, which do you prefer?
+
+Comentario 4861971090:
+
+What "edit" means (decision for Leo): the AC says template-specific settings "continue to support create, edit, and remove", but before this PR there was no edit; the old comment said only Add and Remove were supported, since a setting's values live on its revisions. This adds Edit as "point this template's row at a different catalog Setting" (this override, the PATCH and the pencil icon).
+
+That's a reasonable reading, but it's new behaviour rather than something that continues. I think Leo should confirm that this is what he means by edit, before it ships.
+
+Comentario 4861971101:
+
+The same setting owned and inherited (decision for Leo): when one of the template's Product Versions also requires a setting the template already holds, both rows show, the template's with this notice. The code comments say what should happen here is "not decided yet".
+
+It needs a decision from Leo before this merges, so we don't ship a temporary behaviour by accident. Options: keep both rows with the notice (as now), block adding a setting a version already gives (the Add picker already excludes those, but a version added later can create the overlap), or drop the template's own row when a version takes over. David, could you raise it with him?
+
+Comentario 4861971111:
+
+Test product names: on #384, Eli asked us to move the new UI tests to TestHelpers.generateProductNames (from #378), and our product helper now takes that name object (3727b4d6). The new template UI tests build names by hand (e2e-tpl-inh-${suffix} and similar), and this helper and createReleasedProductWithVersions take a plain string.
+
+Could they take the generateProductNames object instead, so the template tests follow the same convention? createProduct already accepts it, so the change is small.
+
+# 7. DECISIONES FUNCIONALES Y ARQUITECTÓNICAS CONFIRMADAS
+
+Respuesta original de Eli en Azure DevOps:
+
+I'd like to keep Template management consistent with what we did for Tenants, so I think both belong in this PR:
+
+Server-side version validation: Can we use the same guard that tenants got in PR 384? That seems like the simplest solution and keeps things consistent.
+
+Inherited settings: I think this is going to re-work or eliminate a bunch of the frontend work and its tests, which are a big chunk of the PR. If we're planning on re-working this anyway, we're just putting it into the codebase now to make a big PR to rip it out and replace later.
+
+Respuesta original de Leonardo Santos:
+
+For now that's ok. There will a rework in this UI in 522306 Template Management Rework, which will address most of these situation changes.
+
+We should keep just one definition for it, being the inherited one to be kept. Remove the manually added one. The reason for this is that you can't have more than one Setting with the same definition in a Tenant, therefore the Template should not allow this as well. This is also the behavior expected when adding a Template to a Tenant.
+
+La primera respuesta confirma que Edit modifica la asociación del Setting propio con otro Setting del catálogo, sin modificar la definición global.
+
+La segunda confirma que, ante coincidencias, prevalece el Setting heredado y se elimina la asociación propia.
+
+# 8. AUDITORÍA DEL DIFF COMPLETO
+
+Identifica el merge-base real entre HEAD y origin/develop.
+
+Compara el árbol de trabajo completo contra ese merge-base, incluyendo cambios staged, unstaged y archivos nuevos.
+
+Distingue:
+
+- Implementación original del PR.
+- Correcciones posteriores solicitadas por los revisores.
+- Archivos que regresaron a su estado original.
+- Archivos nuevos, eliminados y renombrados.
+- Cambios de producción.
+- Cambios de pruebas y documentación.
+
+No te limites a git diff HEAD.
+
+Verifica el número real de archivos y líneas modificadas. No aceptes las cifras aproximadas como evidencia.
+
+# 9. CRITERIOS OBLIGATORIOS DE AUDITORÍA
+
+## Necesidad
+
+Justifica individualmente cada archivo modificado mediante un AC, Business Rule, comentario del PR, decisión confirmada o dependencia técnica necesaria.
+
+## Reutilización
+
+Busca implementaciones existentes antes de aceptar cualquier servicio, método, DTO, helper, componente, consulta o prueba nueva.
+
+Comprueba sus consumidores actuales y si era posible reutilizar o extender mecanismos existentes.
+
+## Duplicación
+
+Identifica lógica de negocio, consultas, transformaciones, fixtures, Page Objects, helpers y pruebas que resuelvan innecesariamente el mismo problema.
+
+Presta especial atención a los helpers de creación de productos, versiones y Settings.
+
+## Simplicidad
+
+Detecta abstracciones innecesarias, sobreingeniería, estados redundantes, peticiones adicionales y complejidad accidental.
+
+Comprueba que trasladar la herencia al servidor realmente eliminó la implementación anterior del frontend.
+
+## Arquitectura
+
+Compara Template Management con Tenant Management y PR #384.
+
+Verifica que reutilizamos sus patrones y mecanismos cuando son aplicables.
+
+No exijas implementaciones idénticas cuando sus requisitos sean diferentes.
+
+## Alcance
+
+Identifica modificaciones que no estén justificadas por el PBI o por la retroalimentación recibida.
+
+Comprueba que no existen cambios correspondientes a AB#518931.
+
+## Impacto
+
+Analiza los consumidores existentes de servicios, componentes, helpers, repositorios y mecanismos compartidos.
+
+Identifica posibles regresiones fuera de Template Management.
+
+## Pruebas
+
+Identifica:
+
+- Pruebas innecesariamente duplicadas.
+- Falsos positivos.
+- Selectores frágiles.
+- Mocks que oculten defectos.
+- Pruebas que reproduzcan la implementación en vez de verificar su comportamiento.
+- Fixtures innecesarios.
+- Cobertura eliminada sin justificación.
+- Pruebas que ya no correspondan al código actual.
+
+No recomiendes eliminar pruebas únicamente porque verifican un requisito en diferentes niveles. Evalúa qué evidencia aporta cada una.
+
+## Código muerto
+
+Identifica métodos, ramas, helpers, imports, comentarios y pruebas que quedaron sin propósito después de trasladar la lógica al servidor.
+
+Distingue entre código que quedó sin consumidores debido a este PR y código preexistente ajeno al alcance.
+
+## Decisiones funcionales
+
+Identifica comportamientos introducidos sin autorización explícita.
+
+Distingue entre una decisión funcional que requiere Product Owner, una decisión técnica razonable y una consecuencia necesaria de un requisito confirmado.
+
+No exijas aprobación funcional para cada detalle interno de implementación.
+
+## Comentarios originales
+
+Contrasta los 13 comentarios originales de Eli y Peter con el código actual.
+
+Comprueba individualmente cada subsolicitud.
+
+No declares un comentario completamente atendido si una de sus solicitudes permanece pendiente.
+
+# 10. EVIDENCIA DE VALIDACIÓN EXISTENTE
+
+Las siguientes validaciones ya se realizaron:
+
+- Backend: 1937 exitosas, 0 fallidas, 17 omitidas.
+- Frontend: 1398 pruebas unitarias exitosas.
+- API E2E: 37 exitosas.
+- UI E2E: 25 exitosas.
+- TenantSettingsReadOnly: 3 exitosas.
+- AddProducts de tenantUi: 14 exitosas.
+- pnpm check en e2e: 0 errores, 36 advertencias preexistentes.
+- Compilación completa del backend en Debug: 0 errores.
+- git diff HEAD --check: sin errores.
+- Matriz previa: los 14 Acceptance Criteria cuentan con cobertura automatizada.
+
+Las 25 pruebas UI E2E se ejecutaron después de las correcciones de selección estable y recuperación del drawer.
+
+Las 37 pruebas API E2E se ejecutaron después de consolidar pinnedBuilds en TemplateDataHelper.
+
+No vuelvas a ejecutar estas pruebas. Utiliza las cifras como evidencia proporcionada, no como resultados obtenidos por ti.
+
+# 11. LIMITACIONES Y HALLAZGOS CONOCIDOS
+
+- H1: CreateFromTemplate y CreateFromTenant conservan su comportamiento preexistente de elegibilidad. Ningún AC menciona estas operaciones. Fue reevaluado y reclasificado como riesgo preexistente no bloqueante. Su veredicto es refuted.
+- M1: recuperación de selección incorrecta tras fallos parciales. Corregido mediante identificadores estables y conservación de los productos originalmente seleccionados. Cuenta con pruebas unitarias.
+- M2: comentarios obsoletos sobre validación del servidor. Corregidos.
+- La recuperación específica del drawer ante fallos parciales tiene cobertura unitaria, no E2E.
+- La presentación de coincidencias históricas mediante dos chips no cuenta con aprobación explícita.
+- Las 17 pruebas omitidas requieren una conexión específica a PostgreSQL.
+- La compilación Release con cobertura queda pendiente del CI.
+- El gate prxref está pendiente.
+- Los veredictos de M1 y M2 requieren un commit para poder registrarse como fixed.
+- El CLI de prxref no está instalado y su endpoint no está configurado en el ambiente.
+
+No confundas estas limitaciones con defectos nuevos.
+
+No reabras hallazgos resueltos sin evidencia concreta que contradiga la resolución anterior.
+
+# 12. ENTREGABLE OBLIGATORIO
+
+A. Resumen ejecutivo:
+
+- Veredicto técnico: APPROVED o NEEDS_CHANGES.
+- Número real de archivos modificados.
+- Hallazgos por severidad.
+- Justificación del tamaño del PR.
+- Evaluación de calidad, simplicidad y reutilización.
+
+B. Inventario completo de archivos:
+
+Para cada archivo, sin omitir ninguno:
+
+- Ruta.
+- Motivo del cambio.
+- AC, Business Rule, comentario o decisión que lo justifica.
+- Implementación existente evaluada para reutilización.
+- Consumidores afectados.
+- Clasificación: Necessary, Unnecessary o Requires Justification.
+
+C. Hallazgos concretos:
+
+Para cada hallazgo:
+
+- Severidad.
+- Archivo y líneas.
+- Evidencia verificable.
+- Impacto.
+- Si fue introducido por este PR o es preexistente.
+- Corrección mínima propuesta.
+- Si realmente debe bloquear el commit.
+
+D. Matriz de los 13 comentarios originales:
+
+- Autor.
+- Identificador.
+- Cada solicitud y subsolicitud.
+- Evidencia de implementación.
+- Estado: Addressed, Partially Addressed, Pending o Not Applicable.
+
+E. Decisiones funcionales pendientes:
+
+Explica qué comportamiento necesita confirmación, por qué los requisitos existentes no permiten resolverlo y cuál sería su impacto.
+
+F. Conclusión:
+
+- ¿Está técnicamente justificado modificar esta cantidad de archivos?
+- ¿Existe código innecesario?
+- ¿Existe duplicación evitable?
+- ¿Se reutilizó correctamente la arquitectura existente?
+- ¿Se introdujeron cambios fuera del alcance?
+- ¿Existe alguna corrección indispensable antes del commit?
+- ¿Qué impedimentos son exclusivamente de procedimiento?
+
+# 13. RESTRICCIONES ABSOLUTAS
+
+- No modificar ningún archivo.
+- No implementar correcciones.
+- No ejecutar pruebas.
+- No hacer commit, push ni merge.
+- No modificar ni publicar comentarios en el PR.
+- No instalar herramientas.
+- No alterar los veredictos del gate.
+- No trabajar en AB#518931.
+- No asumir ni inventar requisitos.
+- No tomar decisiones funcionales.
+- No ampliar el alcance.
+- No generar hallazgos basados únicamente en preferencias personales.
+- No recomendar refactorizaciones sin evidencia de su necesidad.
+- No confundir un gate pendiente con un defecto de código.
+- No aprobar automáticamente el código porque las pruebas pasan.
+
+Sé crítico, objetivo e independiente.
+
+Necesitamos una implementación de calidad profesional, mantenible, sencilla y alineada con los estándares del equipo.
+
+No buscamos una aprobación complaciente ni una lista artificial de problemas. Buscamos evidencia verificable que nos permita determinar si estamos preparados para crear el commit.
+
+Responde en español. Conserva los nombres técnicos, referencias y comentarios de código en inglés.
