@@ -1,1 +1,65 @@
-infios-sdlc prxref verify rv-ceee9292bf --fixed --evidence "Updated server-side eligibility comments in productVersionService.ts and TemplateProductTabPanel.vue"
+## Summary
+
+Implements AB#498940 — Support Product Versions in Template Management, including the changes requested during the review of PR #393.
+
+## Changes
+
+- Restricts Product Version selection to Released versions while preserving previously assigned versions that become Deprecated.
+- Reuses the server-side `ProductVersionStagingRule` introduced in PR #384 and validates Released versions and their release Builds when adding or changing Template Products.
+- Resolves inherited Configurations and Secrets on the server, following the existing Tenant Management architecture.
+- Displays inherited Settings as read-only and distinguishes their origin through the Source column.
+- Supports creating, editing, and removing Template-specific Settings without modifying global Setting definitions.
+- Removes Template-specific associations when an assigned Product Version requires the same Setting, following Leo's confirmed decision.
+- Refreshes inherited Settings when Product Versions are added, changed, or removed.
+- Reuses the existing ProductDrawer, shared helpers, and Page Objects.
+
+## Review Feedback
+
+- Consolidated duplicated test helpers and API queries.
+- Removed redundant tests and obsolete frontend logic, preserving relevant coverage.
+- Improved UI test selectors and assertions to prevent false positives.
+- Removed unused ProductDrawer functionality and its associated tests.
+- Corrected selection handling during partial failures.
+- Added the approved `@templates` area tag.
+- Completed an independent technical audit focused on scope, reusability, maintainability, and regression risks.
+
+## Validation
+
+All 14 acceptance criteria have automated test coverage.
+
+Latest local validation results before the final merge from develop:
+
+| Test suite | Passed |
+|---|---:|
+| Backend | 1,937 |
+| Frontend unit tests | 1,369 |
+| API E2E | 35 |
+| Admin UI E2E | 25 |
+| Tenant AddProducts regression | 14 |
+| TenantSettingsReadOnly regression | 3 |
+| **Total** | **3,383** |
+
+- Zero failures in these validation runs.
+- Backend: 17 PostgreSQL-dependent tests skipped.
+- `pnpm check`: zero errors.
+- `git diff --check`: no issues.
+- All 10 GitHub checks passed after resolving the merge conflict with develop.
+
+## Implementation Notes and Follow-up
+
+- Edit and overlapping Settings behavior follow the decisions confirmed by Leo in AB#498940.
+- Existing historical overlapping associations are preserved and displayed in a single row with both sources. Historical data cleanup requires a separate decision.
+- Create From Tenant and Create From Template retain their existing version eligibility behavior. The expected behavior for ineligible versions requires clarification.
+- The broader server-side eligibility query remains within the scope of AB#510000.
+- The obsolete reference to `compareVersions` in ADR-004 remains a documentation follow-up.
+
+## Review Findings
+
+- `rv-b65e355e0a`: Fixed — positive control added to prevent a false-positive UI assertion.
+- `rv-01ba333c1b`: Refuted — pre-existing copy eligibility behavior requiring a functional decision.
+- `rv-fa130e4935`: Fixed — stable product selection and partial failure recovery.
+- `rv-ceee9292bf`: Fixed — updated server-side eligibility documentation.
+
+All recorded reviewer findings have a verdict. The external `prxref` review was not executed because it is disabled in the current team configuration.
+
+AB#498940
