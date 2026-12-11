@@ -1,44 +1,86 @@
-Verifica las correcciones de los dos hallazgos pendientes de AB#518931:
+• Verificación de correcciones AB#518931
+  
+  Veredicto: las correcciones resuelven los dos hallazgos y no he visto duplicaciones, pérdida de cobertura, falsos positivos ni
+  regresiones. Aun así, el review gate falla y no los he podido registrar como resueltos: prxref verify respondió "rv-… was raised on
+  85d54e65f4; commit the fix, then mark it fixed". Todo el trabajo sigue sin commitear y mi rol no puede hacer commit. Mientras el gate
+  falle, la regla del gate exige mantener NEEDS_CHANGES. Ya no queda nada que cambiar en el código.
+  
+  El resultado de las pruebas (362 passed, 29.2 s, --project=api) lo aportó el orquestador; no lo he vuelto a ejecutar.
+  
+  rv-a4aa89cdfb: duplicación de helpers. Resuelto en el código
+  
+  - Helpers eliminados: ya no existen postCluster ni postClusterGroup, ni los imports ApiClient y Cleanup ni el cast as ICluster.
+  - Pruebas de listado: usan los builders. Los de clusters están en Clusters.test.ts:49-53 y los de grupos en ClusterGroups.test.ts:47-51.
+    - toMatchObject({ ...withDesc }) compara el id y todas las propiedades del payload, igual que antes.
+    - Se mantiene la comprobación description ?? null en Clusters.test.ts:63 y ClusterGroups.test.ts:61.
+  
+  - Pruebas de creación: llaman a create directamente y registran la limpieza en la línea siguiente, como en el precedente
+  Tenants.test.ts:25-29. Es lo que pide la sección "Data a test creates without a builder registers its own delete" del README.
+    - Clusters: Clusters.test.ts:17-18 y :33-34.
+    - Grupos: ClusterGroups.test.ts:16-17 y :31-32.
+  
+  - Aserciones: son las mismas que antes. Se comprueba la respuesta del POST (:20, :36), la lectura por clave (:22, :38-40) y que
+  description quede a null.
+  
+  rv-61bdc33e36: organización de pruebas. Resuelto en el código
+  
+  - Archivos eliminados: ClusterErrors.test.ts y ClusterGroupErrors.test.ts ya no aparecen en git status.
+  - Rechazos del POST: están ahora en los describes de creación.
+    - 'Cluster create and read': Clusters.test.ts:70-117, con los casos 422, 409 y 400.
+    - 'Cluster group create and read': ClusterGroups.test.ts:67-80, con el caso 409.
+  
+  - DELETE 404: se añadieron al final de los archivos de borrado, en ClusterDeletes.test.ts:32-39 y ClusterGroupDeletes.test.ts:32-39.
+    - git diff de esos dos archivos solo muestra líneas añadidas: el import de UNKNOWN_ID y la prueba nueva. Las pruebas de develop no
+  cambian.
+  
+  - Recuento: 6 en Clusters, 4 en ClusterGroups, 5 en ClusterUpdates, 5 en ClusterGroupUpdates y 2 en los archivos de borrado. Son las 22
+  pruebas, con los mismos tags y aserciones.
+  - Convenciones: cumple ADR-005 Decisión 2 y el paso 2 de "Writing a test". Cada describe tiene un solo tag de área.
+  - Espacios en blanco: git diff --no-index --check no reporta nada en los dos archivos nuevos que cambiaron.
+  
+  Estado de los tres hallazgos
+  
+  ┌───────────────┬─────────────────────┬──────────────────────────────────┐
+  │ Hallazgo      │ En el código        │ En el review gate                │
+  ├───────────────┼─────────────────────┼──────────────────────────────────┤
+  │ rv-a4aa89cdfb │ Resuelto            │ unverified hasta que haya commit │
+  ├───────────────┼─────────────────────┼──────────────────────────────────┤
+  │ rv-61bdc33e36 │ Resuelto            │ unverified hasta que haya commit │
+  ├───────────────┼─────────────────────┼──────────────────────────────────┤
+  │ rv-4e4261965b │ No requiere cambios │ refuted, se conserva             │
+  └───────────────┴─────────────────────┴──────────────────────────────────┘
+  
+  Review gate: FAIL. El gate indica "no prxref run on this branch yet" y que hay 2 hallazgos sin veredicto. Para cerrarlo:
+  
+  1. El implementador hace commit de los cambios.
+  2. Se ejecuta infios-sdlc prxref verify rv-a4aa89cdfb --fixed --evidence "..." y lo mismo para rv-61bdc33e36. La evidencia puede ser la
+  de este informe.
+  3. Se ejecuta infios-sdlc prxref gate.
+  
+  Limitaciones y decisiones que hay que documentar en el PR
+  
+  - Convención de tags: el PR sigue el precedente del PR #388 (el work item enlazado más antiguo). Falta que Quality elija entre esa
+  convención y la de varios tags del PR #391. Conviene incluir en el PR la matriz de trazabilidad con todas las relaciones de cada TC.
+  - Decisión sobre los archivos de borrado: la frase "ClusterDeletes y ClusterGroupDeletes conservan la implementación de develop"
+  significa ahora "las pruebas existentes no cambian". Se añadieron dos pruebas a esos archivos.
+  - Comentario de cabecera (opcional): el comentario de ClusterDeletes.test.ts:7 y ClusterGroupDeletes.test.ts:7 solo menciona el Bug
+  514636, pero el describe ya incluye también la prueba 404 de 433818.
+  - "Blank" en el TC 423716: las pruebas omiten la propiedad description. Falta confirmar que esa es la interpretación correcta.
+  - Logging: 15 pasos de verificación de logging en 8 TCs no se pueden comprobar con la infraestructura API E2E actual. Hay que decidir el
+  estado de automatización de esos TCs parciales.
+  - Mantenimiento de TCs en ADO:
+    - El 423743 espera 200 y el servicio devuelve 204.
+    - Los títulos de 429701, 434207 y 434208 dicen "(400)", pero sus pasos esperan 422, 409 o 404.
+    - El paso 3 del 451545 dice "PUT" en un TC de PATCH.
+    - El 423815 es obsoleto por AB#514636.
+  
+  - Comentarios de los PR #388, #391, #393 y #394: no los he leído directamente. Los precedentes de tags vienen del informe de sdlc-dev.
+  
+  NEEDS_CHANGES
+ 
+▸ Credits: turn 7.15 • session 37.59 | Time: 50s
 
-**rv-a4aa89cdfb — Duplicación de helpers**
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · medium · ◔ 21%/workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-- Se eliminaron postCluster y postClusterGroup.
-- Las pruebas de listado reutilizan los builders existentes.
-- Las pruebas de creación utilizan directamente el cliente API para verificar la respuesta POST y registran su limpieza.
-- Se conservaron las aserciones originales.
-
-**rv-61bdc33e36 — Organización de pruebas**
-
-- Los rechazos POST se trasladaron a Clusters.test.ts y ClusterGroups.test.ts.
-- Las pruebas DELETE 404 se trasladaron a ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts.
-- Se eliminaron los dos archivos *Errors.test.ts.
-- Las pruebas existentes de develop permanecen intactas.
-- Se conservaron las 22 pruebas nuevas, sus tags y sus aserciones.
-
-**Evidencia de revalidación**
-
-- pnpm check: exitoso.
-- git diff --check: sin hallazgos reportados.
-- Suite completa API E2E ejecutada después de ambas correcciones mediante la tarea oficial E2E: Run Tests de VS Code, con --project=api.
-- Resultado: 362 passed en 29.2 segundos.
-
-Inspecciona el código actual y verifica que las correcciones resuelvan efectivamente ambos hallazgos, sin introducir duplicaciones, pérdida de cobertura, falsos positivos ni regresiones identificables.
-
-Comprueba el cumplimiento de ADR-005 y los README en los cambios realizados.
-
-Si existe evidencia suficiente, registra ambos hallazgos como resueltos en el review gate.
-
-Conserva rv-4e4261965b como refuted.
-
-Presenta:
-
-- Resultado de la verificación de cada hallazgo.
-- Evidencia concreta con archivos y líneas.
-- Estado actualizado de los tres hallazgos.
-- Veredicto final de la revisión.
-- Estado del review gate.
-- Limitaciones y decisiones pendientes que deben documentarse.
-
-No repitas la auditoría completa. No ejecutes nuevamente las pruebas. No modifiques código, no hagas commit ni push.
-
-Detente después de presentar el resultado.
+›  ask a question or describe a task ↵
