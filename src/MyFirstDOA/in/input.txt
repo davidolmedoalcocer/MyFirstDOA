@@ -1,20 +1,101 @@
-Analiza exclusivamente el hallazgo rv-61bdc33e36 de la revisión independiente del PBI AB#518931, relacionado con la organización de las pruebas por comportamiento.
+• Análisis del hallazgo rv-61bdc33e36
+  
+  No modifiqué archivos, no ejecuté pruebas ni cambié tags.
+  
+  Conclusión. La reorganización no es una preferencia aislada del revisor. Aplica la regla literal de ADR-005 Decisión 2, que repite el
+  README, aunque ningún lint ni CI la hace cumplir. Recomiendo hacerla, con tu autorización explícita para tocar los dos archivos de
+  develop. No hace falta consultar antes a Eli ni a Quality.
+  
+  1. Documentación
+  
+  ADR-005, docs/adrs/adr-005-e2e-test-conventions.md
+  - Línea 54: "files group tests by behavior (ProductVersionLifecycle, ProductVersionReleaseLock, …)".
+  - Línea 56: "Decision: add a test to the file whose describe covers its behavior; otherwise create <Area><Behavior>.test.ts with one
+  describe. Never a file per work item: the tag links tests to work items."
+  - Línea 207, Decisión 9: "When an agent finds any other conflict between our docs (the e2e READMEs, this ADR and the e2e steering) and
+  other test guidance, it stops and asks the user…". Esta decisión solo cubre conflictos entre estos documentos y guías externas. Aquí no
+  hay ninguno: ADR y README coinciden.
+  
+  e2e/README.md
+  - Línea 84: "Pick the file. Add the test to the file whose describe covers the behavior you're testing. If none does, create
+  <Area><Behavior>.test.ts… Don't create a file per work item, and don't start from the nearest test."
+  - Línea 116: "Describe names say which behavior the file covers".
+  
+  api/tests/Starter.test.ts:11: "One describe per file, named for the behavior it covers, with one area tag".
+  
+  e2e/api/README.md no dice nada sobre dónde van los escenarios negativos. Solo trata los builders.
+  
+  2. Cómo se organizan los escenarios positivos y negativos
+  
+  El repo ya mezcla creación y rechazos en el mismo archivo:
+  - ProductVersions.test.ts: :86 (409 duplicado), :133 (422) y :139 (400) conviven con las pruebas positivas.
+  - Tenants.test.ts: :139 (404 tras borrar) y :150 (DELETE refuses a missing tenant…) están junto a las pruebas de creación y update.
+  - ProductBuilds.test.ts: tiene 13 rechazos en un solo describe.
+  - Ningún otro archivo se llama *Errors.test.ts ni agrupa por tipo de resultado. Solo los nuestros dos.
+  
+  Los PR de referencia:
+  - #388 (Eli): agrega pruebas nuevas a archivos existentes (ProductBuilds.test.ts y Tenants.test.ts). Crea archivos nuevos solo por área
+  distinta, por ejemplo ClusterQueryOptions y ClusterGroupQueryOptions.
+  - #391 (Oscar): los rechazos de Settings quedaron en SettingsCatalog.test.ts, junto a los casos positivos.
+  - #394 (Eli sobre ClusterDeletes):
+    - "we already split ClusterQueryOptions and ClusterGroupQueryOptions the same way, which matches the <Area><Behavior>.test.ts naming in
+  the e2e README."
+    - "That gives each area one independent success test."
+    - En el review general pidió recortar el archivo "down to one refusal and one successful delete per area".
+  
+  3. ¿Exigencia o preferencia?
+  
+  Es una exigencia textual (Decisión 2 y README:84) con margen de interpretación, sin enforcement automático.
+  
+  - Los 404 de DELETE. ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts tienen describes que cubren el borrado de su entidad. Por la
+  letra de la regla ("add a test to the file whose describe covers its behavior"), el 404 va ahí.
+  - Los rechazos de POST. Entran en el describe Cluster create and read de Clusters.test.ts y en Cluster group create and read de
+  ClusterGroups.test.ts.
+  - Archivos *Errors. Agrupan por tipo de resultado y mezclan dos comportamientos (POST y DELETE). Nada en el repo respalda ese criterio, y
+  un describe aparte rompería "one describe per file" del Starter.
+  
+  4. ¿Hace falta consultar a Eli o a Quality?
+  
+  No, por tres motivos:
+  - Decisión 9 no se activa, porque no hay conflicto entre documentos.
+  - Aplicar una regla vigente no requiere aprobación de quien la mantiene. Añadir pruebas no cambia las existentes.
+  - La puerta real eres tú: tu restricción anterior prohíbe modificar los dos archivos de Deletes. Necesito tu autorización explícita.
+  
+  Fricción menor. Eli pidió en #394 recortar a "one refusal and one successful delete per area". Su comentario apuntaba a la prueba
+  redundante del tenant desplegado, y un 404 es un rechazo distinto del 422. Lo declararía en la descripción del PR en vez de consultarlo
+  antes.
+  
+  5. Comprobaciones de la reorganización
+  
+  - Duplicidad. Ninguna. ClusterDeletes y ClusterGroupDeletes no tienen 404. ReferenceStatus.test.ts:135 solo prueba el 422.
+  - Los 404 en los archivos de Deletes.
+    - Ya importan ClusterErrors y expectODataError. Solo faltaría UNKNOWN_ID.
+    - Se añadirían al final sin tocar las líneas existentes.
+    - El comentario de cabecera (:6, "Bug 514636 …") describe solo el bug. Lo dejaría intacto y pondría un comentario breve sobre la prueba
+  nueva.
+  
+  - Los POST en Clusters.test.ts y ClusterGroups.test.ts.
+    - Añaden imports de ClusterErrors, UNKNOWN_ID, errorMessage, expectODataError y odataString.
+    - Los archivos son nuestros y aún no están registrados.
+  
+  - Qué se conserva. Tags, aserciones y persistencia no cambian. Siguen siendo 22 pruebas. ClusterErrors.test.ts y
+  ClusterGroupErrors.test.ts desaparecen. El tag check no se ve afectado, porque cada describe conserva su área.
+  - Convenciones. No introduce incumplimientos nuevos.
+  
+  6. Recomendación
+  
+  1. Mover los 3 rechazos de POST de cluster a Clusters.test.ts, y el 409 de group a ClusterGroups.test.ts. Sin riesgo: son archivos
+  nuestros.
+  2. Mover el 404 de cada entidad a ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts. Requiere tu autorización para estos dos archivos
+  de develop. Consultar a Eli antes no hace falta.
+  3. Si prefieres no tocar los archivos de develop: mover solo los POST y dejar los dos 404 en archivos *Errors de una prueba cada uno. No
+  lo recomiendo: es un compromiso peor que cualquiera de las dos opciones limpias.
+  
+  Me detengo aquí a la espera de tu decisión.
+ 
+▸ Credits: turn 2.40 • session 49.10 | Time: 57s
 
-El revisor propone trasladar las pruebas de errores POST a Clusters.test.ts y ClusterGroups.test.ts, y las pruebas de DELETE 404 a ClusterDeletes.test.ts y ClusterGroupDeletes.test.ts.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 28%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Antes de autorizar esta modificación:
-
-1. Consulta ADR-005, específicamente las decisiones 2 y 9.
-2. Consulta e2e/README.md y e2e/api/README.md.
-3. Revisa cómo se organizan los escenarios positivos y negativos en los PR recientes de Eli y Oscar, especialmente #388, #391 y #394.
-4. Determina si la reorganización propuesta es una exigencia explícita del repositorio o una preferencia del revisor.
-5. Determina si realmente necesitamos consultar a Eli o Quality, considerando que agregar pruebas a archivos existentes no implica modificar el comportamiento de sus pruebas actuales.
-6. Comprueba que la reorganización no introduzca duplicidades, cambios innecesarios ni nuevos incumplimientos de convenciones.
-
-Presenta las citas textuales de la documentación, sus ubicaciones y una recomendación técnica concreta.
-
-No repitas la revisión completa del PBI.
-
-No modifiques archivos, no ejecutes pruebas, no cambies tags y no hagas commit ni push.
-
-Limita el análisis a este hallazgo y detente después de presentar tu conclusión.
+›  ask a question or describe a task ↵
