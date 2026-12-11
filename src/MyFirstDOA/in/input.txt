@@ -1,236 +1,85 @@
-• Aclaraciones al informe de AB#518931
-  
-  No modifiqué archivos del repo ni ejecuté pruebas. Para el punto 1 leí las relaciones directamente en ADO con az boards work-item show
-  --expand relations, que es de solo lectura. La primera llamada de az instaló la extensión azure-devops en tu perfil local, fuera del
-  repo.
-  
-  1. Relaciones reales de los 17 TC
-  
-  Mi afirmación de que solo 3 TC tenían relaciones era incorrecta. El CSV es un export plano y deduplicado: cada work item relacionado
-  aparece una sola vez, justo debajo del primer TC que lo enlaza. Por eso los demás TC parecían no tener relaciones. Todos los enlaces son
-  de tipo TestedBy-Reverse ("Tests"). No hay relaciones jerárquicas padre/hijo en ninguno de los 17.
-  
-  ┌────────┬────────────────────────┬────────────────────────────────┐
-  │ TC     │ Work items enlazados   │ Tag actual en nuestras pruebas │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423716 │ 416045, 416158, 430106 │ 416045                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423719 │ 416045, 430106         │ 416045                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423737 │ 416045, 416158         │ develop: 514636                │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423739 │ 416045, 416158         │ 416045                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423741 │ 416045                 │ 416045                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423743 │ 416045, 416158         │ develop: 514636                │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423813 │ 416045, 430106         │ 416045                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423814 │ 416045                 │ 416045                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 423815 │ 416045                 │ sin prueba (obsoleto)          │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 429701 │ 416158, 430106, 433818 │ 416158                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 429708 │ 416158, 433818         │ 416158                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 434207 │ 433818                 │ 433818                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 434208 │ 433818                 │ 433818                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 451280 │ 434764                 │ 434764                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 451543 │ 434764                 │ 434764                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 451544 │ 434764                 │ 434764                         │
-  ├────────┼────────────────────────┼────────────────────────────────┤
-  │ 451545 │ 434764                 │ 434764                         │
-  └────────┴────────────────────────┴────────────────────────────────┘
-  
-  Consecuencias
-  - D5 queda retirado. Todos nuestros tags están dentro del conjunto enlazado de su TC. Coinciden con el work item enlazado más antiguo,
-  que es la regla que Eli aplicó en #388. No propongo cambiar ningún tag.
-  - D-1 se reduce a una pregunta: ¿un tag por prueba (el más antiguo enlazado, como en #388) o todos los enlazados (como en #391)? Hoy
-  aplicamos lo primero.
-  - Las pruebas de 416045/416158/430106 no necesitan tags adicionales salvo que Quality elija la segunda regla.
-  
-  2. Distribución correcta de los 17 TC
-  
-  Mi suma anterior contaba dos veces los casos cubiertos por develop. Son dos clasificaciones distintas: quién aporta la cobertura y cuánto
-  del TC se cubre.
-  
-  ┌────────────────────────────────┬─────┬────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Origen de la cobertura         │ N   │ TC                                                                                         │
-  ├────────────────────────────────┼─────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Nueva (nuestros seis archivos) │ 14  │ 423716, 423719, 423739, 423741, 423813, 423814, 429701, 429708, 434207, 434208, 451280,    │
-  │                                │     │ 451543, 451544, 451545                                                                     │
-  ├────────────────────────────────┼─────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Existente en develop           │ 2   │ 423737, 423743                                                                             │
-  ├────────────────────────────────┼─────┼────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Obsoleto, sin prueba           │ 1   │ 423815                                                                                     │
-  └────────────────────────────────┴─────┴────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Nota sobre 423743: su paso de id inválido lo cubre nuestra prueba nueva ClusterGroupErrors.test.ts:29-36. El borrado lo cubre develop.
-  
-  ┌────────────────────────────────────────┬─────┬────────────────────────────────────────────────────────────────┐
-  │ Alcance de la cobertura funcional      │ N   │ TC                                                             │
-  ├────────────────────────────────────────┼─────┼────────────────────────────────────────────────────────────────┤
-  │ Completa (no tiene pasos de log)       │ 8   │ 423719, 423741, 423813, 423814, 451280, 451543, 451544, 451545 │
-  ├────────────────────────────────────────┼─────┼────────────────────────────────────────────────────────────────┤
-  │ Parcial (pasos de log sin automatizar) │ 8   │ 423716, 423737, 423739, 423743, 429701, 429708, 434207, 434208 │
-  ├────────────────────────────────────────┼─────┼────────────────────────────────────────────────────────────────┤
-  │ Obsoleto                               │ 1   │ 423815                                                         │
-  └────────────────────────────────────────┴─────┴────────────────────────────────────────────────────────────────┘
-  
-  Cada TC aparece una vez por tabla: 14+2+1 = 17 y 8+8+1 = 17.
-  
-  3. Pasos de logging según el CSV original
-  
-  Son 15 pasos en 8 TC, como habían identificado. Los números de paso son ordinales dentro de cada TC.
-  
-  ┌────────┬─────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ TC     │ Pasos       │ Resultado esperado                                                                                         │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 423716 │ #6, #7      │ #6: Creating cluster with name {ClusterName} y Successfully created cluster with name {ClusterName}. #7:   │
-  │        │             │ Received request to create cluster with name {ClusterName}                                                 │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 423737 │ #6, #7      │ #6: Deleting cluster with name … y Successfully deleted cluster with name …. #7: Received request to       │
-  │        │             │ delete cluster                                                                                             │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 423739 │ #6, #7      │ Igual que 423716, con "cluster group"                                                                      │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 423743 │ #6, #7, #8  │ Igual que 423737, con "cluster group". #8: Warning: Validation failed for delete cluster group operation   │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 429701 │ #5, #8, #10 │ #5: ClusterGroup does not exist. #8: A cluster with this Name already exists in this ClusterGroup. #10:    │
-  │        │             │ Validation failed for action Post in Clusters: 'Repo Path' must not be empty                               │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 429708 │ #5          │ A cluster group with this Name already exists.                                                             │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 434207 │ #4          │ Cluster not found.                                                                                         │
-  ├────────┼─────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 434208 │ #4          │ ClusterGroup not found.                                                                                    │
-  └────────┴─────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Esos pasos contienen 19 mensajes de log esperados.
-  
-  Diferencias con mi informe anterior. Escribí "3 pasos" para 423716 y 423737, y "4" para 429701. Ahí confundí pasos con mensajes. 423716
-  tiene 2 pasos con 3 mensajes, y 423737 igual. 429701 tiene 3 pasos con 3 mensajes. Los totales correctos son 15 pasos y 19 mensajes.
-  
-  4. Eliminar las pruebas de lectura por clave
-  
-  Voy a eliminar Clusters.test.ts:86-97 y ClusterGroups.test.ts:110-123.
-  
-  TC 423813. Pide GET por id de un cluster existente, 200 y las propiedades Id, ClusterGroupId, Name, Description y RepoPath.
-  - Clusters.test.ts:44-45 lee con get(created.id) y valida { id, ...payload }: las cinco propiedades, con descripción.
-  - Clusters.test.ts:59-61 hace lo mismo sin descripción y exige null.
-  - El 200 lo comprueba el cliente en cada llamada.
-  
-  TC 423814. Pide el ClusterGroup "with the Id specified", 200.
-  - ClusterGroups.test.ts:51-52 y 64-66 leen por clave y comparan id y el resto de propiedades.
-  
-  ¿Algún requisito necesita distinguir entre dos registros? No.
-  - Ambos TC hablan de un registro ("the cluster", "the ClusterGroup").
-  - La prueba que se elimina creaba dos registros para comprobar que la clave elige el correcto. Esa verificación ya la hace
-  toMatchObject({ id: created.id, … }), porque un id distinto fallaría.
-  - Los pasos con varios registros son "List" (423719, 423741) y "listado tras crear" (423716 paso 8). Los cubren los tests de lista, que
-  crean dos registros y validan cada uno.
-  
-  Límite que ya existía. Con filas sin descripción, withDescription trata "omitido" igual que null. Eso aplica igual al test que se
-  elimina.
-  
-  5. D4: cambios exactos en los builders
-  
-  No hace falta devolver el payload completo. El cambio mínimo es aditivo.
-  
-  ┌──────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────┐
-  │ Archivo                                      │ Cambio                                                                             │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ data/clusters/ClusterDataHelper.ts           │ createCluster acepta description?: string. Se añade al body solo si viene.         │
-  │                                              │ TestCluster gana repoPath: string y description?: string.                          │
-  ├──────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┤
-  │ data/clusterGroups/ClusterGroupDataHelper.ts │ createClusterGroup acepta description?: string. TestClusterGroup gana              │
-  │                                              │ description?: string.                                                              │
-  └──────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────────┘
-  
-  - No cambia generateClusterPayload ni generateClusterGroupPayload. Los usa quien llama directamente, y la descripción se añade en el
-  builder.
-  - Las pruebas de update necesitan repoPath (para PUT y para comprobar que se conserva) y description. name, clusterGroupId y
-  environmentType ya se devuelven.
-  - Consumidores actuales de createCluster o createClusterGroup: ClusterDeletes, ClusterGroupDeletes, ClusterQueryOptions,
-  ClusterGroupQueryOptions, ReferenceStatus, Tenants.test, TenantDataHelper y, por este, todo lo que use createTenant. Todos usan id, name
-  o clusterGroupId.
-  - Los campos nuevos son aditivos. Nadie construye TestCluster ni TestClusterGroup, y los llamadores existentes no pasan la opción nueva.
-  No hay cambio de contrato para ellos.
-  - Los helpers postCluster y postClusterGroup de las pruebas de creación se quedan, porque necesitan el cuerpo de la respuesta POST (TC
-  423716, "cluster added displayed").
-  - Se eliminan createClusterWithDescription y createClusterGroupWithDescription de los archivos de update. withDescription queda de un
-  solo uso por archivo: se queda local o se inlinea, sin moverla a un archivo compartido.
-  
-  6. M2 queda retirado
-  
-  Mi justificación para M2 era que la FK o la validación hacen imposible el fallo hoy. Es el tipo de razonamiento que ustedes descartan, y
-  tienen razón. Cada comprobación detecta una regresión plausible:
-  
-  ┌────────────────────────────────────────────┬─────────────────────────────────────────────┬──────────────────────────────────────┐
-  │ Aserción                                   │ Qué regresión detecta                       │ Decisión                             │
-  ├────────────────────────────────────────────┼─────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ ClusterErrors.test.ts:24 (count 0 tras     │ Se persiste una fila aunque se responda     │ Conservar                            │
-  │ 422)                                       │ 422, por ejemplo si cambia la FK o el orden │                                      │
-  │                                            │ de validación                               │                                      │
-  ├────────────────────────────────────────────┼─────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ ClusterErrors.test.ts:40-42 (count 1 tras  │ Se crea el duplicado                        │ Conservar                            │
-  │ 409)                                       │                                             │                                      │
-  ├────────────────────────────────────────────┼─────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ ClusterErrors.test.ts:56 (count 0 tras     │ La validación pasa a ejecutarse después de  │ Conservar                            │
-  │ 400)                                       │ guardar                                     │                                      │
-  ├────────────────────────────────────────────┼─────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ ClusterErrors.test.ts:61,66 y              │ Un DELETE con id desconocido borra otra     │ Conservar. Es la más cara (3         │
-  │ ClusterGroupErrors.test.ts:30,35 (existing │ fila                                        │ requests por prueba), pero detecta   │
-  │ sigue en 1 tras el 404)                    │                                             │ una regresión real.                  │
-  ├────────────────────────────────────────────┼─────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ ClusterGroupErrors.test.ts:25 (count 1     │ Se crea el duplicado                        │ Conservar                            │
-  │ tras 409)                                  │                                             │                                      │
-  └────────────────────────────────────────────┴─────────────────────────────────────────────┴──────────────────────────────────────┘
-  
-  Ninguna se elimina.
-  
-  7. Plan definitivo y mínimo
-  
-  Los tags no cambian.
-  
-  Archivos que modificaría
-  1. e2e/api/utils/ExpectedErrors.ts: ampliar ClusterErrors con los mensajes de grupo inexistente, nombre duplicado de cluster, cluster no
-  encontrado, nombre duplicado de group, group no encontrado y repoPath obligatorio (D1).
-  2. e2e/shared/client/types.ts: añadir ICluster e IClusterGroup (D2).
-  3. e2e/api/data/clusters/ClusterDataHelper.ts y e2e/api/data/clusterGroups/ClusterGroupDataHelper.ts: los cambios aditivos del punto 5
-  (D4).
-  4. Los seis archivos de pruebas:
-    - Usar ExpectedErrors en lugar de las constantes locales y el texto inline.
-    - Usar ICluster e IClusterGroup en lugar de las cuatro interfaces locales.
-    - Usar los builders en los archivos de update.
-  
-  Pruebas que eliminaría (27 → 22)
-  - ClusterGroups.test.ts:70-82: las 3 pruebas de EnvironmentType (D3).
-  - Clusters.test.ts:86-97 y ClusterGroups.test.ts:110-123: las 2 pruebas de lectura por clave (M1).
-  
-  Decisiones que necesitan autorización
-  1. Tocar los cuatro archivos compartidos: ExpectedErrors.ts, types.ts y los dos *DataHelper.ts.
-  2. Eliminar las 3 pruebas de EnvironmentType. Son decisión de alcance: ningún TC las pide.
-    - Las pruebas de update y de lista ya cubren el ciclo guardar y leer de Production y Configuration.
-    - Después de eliminar la lectura por clave, Configuration leído por clave solo queda cubierto por EligibleProductVersions.test.ts. Dime
-  si prefieres conservar alguna.
-  
-  3. Eliminar las 2 pruebas de lectura por clave.
-  4. Regla de tag para Quality: un tag por prueba (el más antiguo) o todos los enlazados. Hasta que respondan, no toco tags.
-  5. Con Quality, sin cambios de código: marcar como "Automated" los TC cubiertos al fusionar, y actualizar o retirar los TC obsoletos que
-  listé en D-2. 423815 queda retirado, no automatizado.
-  
-  Espero tu aprobación antes de implementar.
- 
-▸ Credits: turn 6.46 • session 27.34 | Time: 2m 10s
+Autorizo continuar con las correcciones del PBI AB#518931 conforme al último informe y a las siguientes restricciones.
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 22%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+El objetivo no es reducir artificialmente la cantidad de pruebas ni refactorizar por refactorizar. El objetivo es cumplir los requisitos originales con una implementación sencilla, mantenible, sin duplicaciones innecesarias y consistente con las expectativas de Eli y Peter.
 
-›  ask a question or describe a task ↵
+**1. Mensajes de error**
+
+- Reutiliza y extiende ClusterErrors en ExpectedErrors.ts.
+- Elimina las constantes locales duplicadas y los mensajes inline correspondientes.
+- Reutiliza los mecanismos existentes de validación de errores.
+- No cambies los mensajes esperados para ocultar defectos ni debilites las aserciones.
+
+**2. Tipos compartidos**
+
+- Añade ICluster e IClusterGroup en e2e/shared/client/types.ts siguiendo las convenciones existentes.
+- Sustituye las cuatro interfaces locales duplicadas.
+- Verifica que las propiedades y su nulabilidad correspondan al contrato real de la API.
+
+**3. Reutilización de builders**
+
+- Extiende createCluster y createClusterGroup con la opción description.
+- Añade únicamente las propiedades de retorno necesarias para las pruebas de actualización.
+- Conserva la compatibilidad con todos los consumidores existentes.
+- No cambies los generadores de payloads ni devuelvas objetos adicionales innecesariamente.
+- Elimina createClusterWithDescription y createClusterGroupWithDescription.
+- Simplifica las copias de withDescription sin introducir una abstracción compartida innecesaria.
+- Conserva los mecanismos necesarios para verificar directamente el cuerpo de las respuestas POST.
+
+**4. Eliminar pruebas fuera del alcance y redundantes**
+
+Autorizo eliminar exclusivamente las siguientes cinco pruebas nuevas, siempre que durante la implementación confirmes que no se pierde cobertura requerida:
+
+- Las tres pruebas adicionales de EnvironmentType de ClusterGroups.test.ts.
+- La prueba redundante de lectura por clave de Clusters.test.ts.
+- La prueba redundante de lectura por clave de ClusterGroups.test.ts.
+
+Comprueba que las pruebas restantes satisfacen los requisitos de los TC 423813 y 423814.
+
+No elimines pruebas existentes en develop.
+
+**5. Restricciones obligatorias**
+
+- Conserva los tags actuales.
+- Conserva todas las comprobaciones de persistencia y ausencia de cambios.
+- No modifiques ClusterDeletes.test.ts ni ClusterGroupDeletes.test.ts.
+- No reorganices archivos innecesariamente.
+- No modifiques código de producción.
+- No amplíes el alcance.
+- No introduzcas nuevas decisiones funcionales.
+- No cambies los estados de los Test Cases en Azure DevOps.
+- No elimines el stash de respaldo.
+- No hagas commit ni push.
+
+Los únicos archivos autorizados para modificación son nuestros seis archivos nuevos de pruebas y los cuatro archivos compartidos identificados en tu último informe: ExpectedErrors.ts, types.ts, ClusterDataHelper.ts y ClusterGroupDataHelper.ts.
+
+Si descubres que necesitas modificar otro archivo o tomar una decisión no autorizada, detente y presenta la evidencia.
+
+**6. Validación de las correcciones**
+
+Una vez implementadas:
+
+- Revisa el diff completo, incluyendo los archivos nuevos no registrados en Git.
+- Comprueba que no introdujiste duplicaciones, código muerto ni cambios fuera del alcance.
+- Verifica la compatibilidad de los builders con sus consumidores existentes.
+- Ejecuta git diff --check.
+- Ejecuta pnpm check.
+
+Todavía no ejecutes la suite API E2E. La realizaremos en la siguiente fase sobre el ambiente de testing actualizado.
+
+**7. Informe de implementación**
+
+Presenta:
+
+- Archivos modificados y justificación individual.
+- Helpers y tipos duplicados eliminados.
+- Infraestructura existente reutilizada.
+- Pruebas eliminadas y evidencia de que se conserva la cobertura.
+- Cantidad final de pruebas nuevas.
+- Resultados reales de las validaciones ejecutadas.
+- Matriz actualizada de los 17 Test Cases, incluyendo pruebas existentes, pruebas nuevas, excepciones de logging y el caso obsoleto.
+- Decisiones pendientes de confirmación con Quality.
+- Cualquier riesgo o limitación identificada.
+
+No declares terminada la implementación ni completamente validado el PBI.
+
+Después de entregar el informe, detente y espera nuestra evaluación.
