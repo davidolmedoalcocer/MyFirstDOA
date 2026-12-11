@@ -1,1 +1,62 @@
-git --no-pager show HEAD:e2e/api/tests/ClusterDeletes.test.ts && git --no-pager show HEAD:e2e/api/tests/ClusterGroupDeletes.test.ts
+node ➜ /workspaces/dev-portal (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright) $ git --no-pager show HEAD:e2e/api/tests/ClusterDeletes.test.ts && git --no-pager show HEAD:e2e/api/tests/ClusterGroupDeletes.test.ts
+import { expect } from '@playwright/test'
+import { test } from '../fixtures/ApiRequestFixture'
+import { createCluster, createTenant } from '../data'
+import { ClusterErrors, expectODataError } from '../utils/ExpectedErrors'
+
+/** Bug 514636: a cluster can only be deleted when it has no tenants. Neither the service nor the database cascades the delete. */
+test.describe('Cluster deletes', { tag: '@clusters' }, () => {
+  test(
+    'deleting a cluster that has tenants is refused and deletes nothing',
+    { tag: '@pbi-514636' },
+    async ({ api, cleanup }) => {
+      const cluster = await createCluster(api, cleanup)
+      const tenant = await createTenant(api, cleanup, { clusterId: cluster.id })
+
+      const refused = await api.entity('Clusters').delete(cluster.id, { expectedStatus: 422 })
+      await expectODataError(refused, '422', ClusterErrors.clusterHasTenants(cluster.name))
+
+      await api.entity('Clusters').get(cluster.id)
+      await api.entity('Tenants').get(tenant.id)
+    },
+  )
+
+  test('an empty cluster can be deleted', { tag: '@pbi-514636' }, async ({ api, cleanup }) => {
+    const cluster = await createCluster(api, cleanup)
+
+    await api.entity('Clusters').delete(cluster.id)
+
+    expect(await api.entity('Clusters').count(`id eq ${cluster.id}`)).toBe(0)
+  })
+})
+import { expect } from '@playwright/test'
+import { test } from '../fixtures/ApiRequestFixture'
+import { createCluster, createClusterGroup } from '../data'
+import { ClusterErrors, expectODataError } from '../utils/ExpectedErrors'
+
+/** Bug 514636: a cluster group can only be deleted when it has no clusters. Neither the service nor the database cascades the delete. */
+test.describe('Cluster group deletes', { tag: '@cluster-groups' }, () => {
+  test(
+    'deleting a cluster group that has clusters is refused and deletes nothing',
+    { tag: '@pbi-514636' },
+    async ({ api, cleanup }) => {
+      const group = await createClusterGroup(api, cleanup)
+      const cluster = await createCluster(api, cleanup, { clusterGroupId: group.id })
+
+      const refused = await api.entity('ClusterGroups').delete(group.id, { expectedStatus: 422 })
+      await expectODataError(refused, '422', ClusterErrors.clusterGroupHasClusters(group.name))
+
+      await api.entity('ClusterGroups').get(group.id)
+      await api.entity('Clusters').get(cluster.id)
+    },
+  )
+
+  test('an empty cluster group can be deleted', { tag: '@pbi-514636' }, async ({ api, cleanup }) => {
+    const group = await createClusterGroup(api, cleanup)
+
+    await api.entity('ClusterGroups').delete(group.id)
+
+    expect(await api.entity('ClusterGroups').count(`id eq ${group.id}`)).toBe(0)
+  })
+})
+node ➜ /workspaces/dev-portal (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright) $ 
