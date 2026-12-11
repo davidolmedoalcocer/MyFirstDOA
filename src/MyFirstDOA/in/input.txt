@@ -1,91 +1,50 @@
-import { expect } from '@playwright/test'
-import type { ICluster } from '../../shared/client'
-import { test } from '../fixtures/ApiRequestFixture'
-import { createCluster } from '../data'
-import { randomSuffix } from '../utils'
+import type { ApiClient, EnvironmentType } from '../../../shared/client'
+import type { Cleanup } from '../../../shared/CleanupFixture'
+import { randomSuffix } from '../../utils/Random'
+import { createClusterGroup } from '../clusterGroups/ClusterGroupDataHelper'
 
-// Each test starts from a cluster that has a description, so it can tell a property that was kept from one that was cleared.
-test.describe('Cluster updates', { tag: '@clusters' }, () => {
-  test('PATCH changes the name and keeps the other properties', { tag: '@pbi-434764' }, async ({ api, cleanup }) => {
-    const clusters = api.entity<ICluster>('Clusters')
-    const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
-    const name = `e2e-cluster-${randomSuffix()}`
+/** A cluster created by {@link createCluster}. */
+export interface TestCluster {
+  id: string
+  name: string
+  clusterGroupId: string
+  repoPath: string
+  description?: string
+}
 
-    await clusters.update(cluster.id, { name })
+/** Generates the body of a cluster POST with a unique name and repo path. */
+export function generateClusterPayload(clusterGroupId: string) {
+  const suffix = randomSuffix()
+  return {
+    clusterGroupId,
+    name: `e2e-cluster-${suffix}`,
+    repoPath: `/e2e/${suffix}`,
+  }
+}
 
-    const stored = await (await clusters.get(cluster.id)).json()
-    expect(stored).toMatchObject({ ...cluster, name })
-  })
-
-  test(
-    'PATCH changes the name and the description and keeps the group and repo path',
-    { tag: '@pbi-434764' },
-    async ({ api, cleanup }) => {
-      const clusters = api.entity<ICluster>('Clusters')
-      const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
-      const changes = { name: `e2e-cluster-${randomSuffix()}`, description: `e2e description ${randomSuffix()}` }
-
-      await clusters.update(cluster.id, changes)
-
-      const stored = await (await clusters.get(cluster.id)).json()
-      expect(stored).toMatchObject({ ...cluster, ...changes })
-    },
-  )
-
-  test(
-    'PATCH changes the repo path and keeps the other properties',
-    { tag: '@pbi-434764' },
-    async ({ api, cleanup }) => {
-      const clusters = api.entity<ICluster>('Clusters')
-      const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
-      const repoPath = `/e2e/${randomSuffix()}`
-
-      await clusters.update(cluster.id, { repoPath })
-
-      const stored = await (await clusters.get(cluster.id)).json()
-      expect(stored).toMatchObject({ ...cluster, repoPath })
-    },
-  )
-
-  test(
-    'PUT replaces the name and clears the description it leaves out',
-    { tag: '@pbi-434764' },
-    async ({ api, cleanup }) => {
-      const clusters = api.entity<ICluster>('Clusters')
-      const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
-      const name = `e2e-cluster-${randomSuffix()}`
-
-      // A PUT carries every required property: clusterGroupId, name and repoPath. Only the description is left out.
-      await clusters.replace(cluster.id, {
-        clusterGroupId: cluster.clusterGroupId,
-        name,
-        repoPath: cluster.repoPath,
-      })
-
-      const stored = await (await clusters.get(cluster.id)).json()
-      expect(stored).toMatchObject({
-        id: cluster.id,
-        clusterGroupId: cluster.clusterGroupId,
-        name,
-        repoPath: cluster.repoPath,
-      })
-      expect(stored.description ?? null).toBeNull()
-    },
-  )
-
-  test('PUT replaces the name, the description and the repo path', { tag: '@pbi-434764' }, async ({ api, cleanup }) => {
-    const clusters = api.entity<ICluster>('Clusters')
-    const cluster = await createCluster(api, cleanup, { description: `e2e description ${randomSuffix()}` })
-    const replacement = {
-      clusterGroupId: cluster.clusterGroupId,
-      name: `e2e-cluster-${randomSuffix()}`,
-      description: `e2e description ${randomSuffix()}`,
-      repoPath: `/e2e/${randomSuffix()}`,
-    }
-
-    await clusters.replace(cluster.id, replacement)
-
-    const stored = await (await clusters.get(cluster.id)).json()
-    expect(stored).toMatchObject({ id: cluster.id, ...replacement })
-  })
-})
+/**
+ * Creates a cluster and registers its delete with `cleanup`. A test may delete it itself, so the
+ * delete accepts 404.
+ * @param api - The API client.
+ * @param cleanup - The `cleanup` fixture.
+ * @param options.clusterGroupId - The group to create it in. Defaults to a new cluster group.
+ * @param options.environmentType - The environment of the new cluster group; ignored when `clusterGroupId` is given.
+ *   Defaults to `Test`.
+ * @param options.description - Its description. Without one the property is left out of the body, as a client that
+ *   never sets it would.
+ */
+export async function createCluster(
+  api: ApiClient,
+  cleanup: Cleanup,
+  options: { clusterGroupId?: string; environmentType?: EnvironmentType; description?: string } = {},
+): Promise<TestCluster> {
+  const clusterGroupId =
+    options.clusterGroupId ?? (await createClusterGroup(api, cleanup, { environmentType: options.environmentType })).id
+  const payload = {
+    ...generateClusterPayload(clusterGroupId),
+    ...(options.description === undefined ? {} : { description: options.description }),
+  }
+  const { id } = await (await api.entity('Clusters').create(payload)).json()
+  cleanup.delete('Clusters', id)
+  return { id, ...payload }
+}
