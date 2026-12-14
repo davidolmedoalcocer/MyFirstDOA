@@ -1,45 +1,5 @@
-• Falta el número de línea de la aserción de cabeceras de la pestaña Builds, que es la única comprobación de UI relacionada. La busco para citarla exacta.
-    ▸ 1 step · ran 1 command                                                                                                                           0.0s
+Ya lo revisé. Sí creé una prueba para validar que Product Version no contiene el atributo Docker Image Tag, pero es a nivel API.
 
-• Conclusión: la cobertura es indirecta. No hay ninguna prueba de UI que valide que el formulario de Product Version no muestra el campo Docker Image Tag.
-  La única prueba que afirma la ausencia de dockerImageTag está a nivel API, no de interfaz.
-  
-  Lo que sí existe
-  
-  - Prueba explícita (solo API): e2e/api/tests/ProductVersions.test.ts, test 'a ProductVersion has no dockerImageTag, which stays on its Builds' (líneas
-  317–333, tag @pbi-494910). La aserción clave está en la línea 331: expect(stored).not.toHaveProperty('dockerImageTag'), sobre la entidad ProductVersion
-  devuelta por OData. Comprueba que el atributo no está en el modelo de datos, no lo que se pinta en pantalla. Cita ADR-004 (decisiones 2 y 7), que deja el
-  override opcional en el Build.
-  - Origen: la prueba es de nuestro PBI. git log -S "a ProductVersion has no dockerImageTag" no encuentra ningún commit anterior al PR, y el diff del PR
-  #382 añade 22 líneas a ese archivo (commit e7c6e6dc, AB#494910).
-  
-  Lo que no existe
-  
-  - UI de Product Version: sharedUIComponents/src/components/ProductVersionDrawer.vue solo tiene los campos Version, Arguments y el selector de origen
-  (líneas 16–46). Ni en la base del PR (28a43701^1) ni en el árbol actual aparece texto "Docker" ni "Image Tag" en sharedUIComponents/src ni en e2e/ui. El
-  campo nunca se pintó en esa pantalla, y el PR no toca ProductVersionDrawer.vue.
-  - Pruebas de UI sobre Docker: e2e/ui/tests/adminUi/ProductVersionBuilds.test.ts no contiene ninguna mención a docker. El spec
-  ProductVersionDrawer.spec.ts no tiene ninguna aserción sobre Docker.
-  
-  Cobertura indirecta más cercana
-  
-  - e2e/ui/tests/adminUi/ProductVersionBuilds.test.ts:65 comprueba buildsColumnHeaders contra ['Timestamp', 'Version Tag']. Es una igualdad exacta de
-  cabeceras, así que una columna Docker en la pestaña de Builds haría fallar la prueba. Esto cubre la pestaña Builds, no el formulario de Product Version.
-  - sharedUIComponents/src/components/__tests__/ProductVersionDrawer.spec.ts:52 tiene it('has no Arguments field'). Es una aserción de ausencia, pero sobre
-  Arguments (AB#494906, anterior a nuestro PBI). No cubre Docker Image Tag.
-  
-  Límites de esta lectura
-  
-  No ejecuté ninguna suite, como pediste. La conclusión se basa en la búsqueda de texto y en el diff de git. No revisé ProductVersionDrawer.vue línea a
-  línea más allá de sus campos y labels.
-  
-  Recomendación para Quality: el criterio "the Product Version UI no longer shows a Docker Image Tag field" no tiene prueba de UI explícita. Si quieren una
-  aserción directa, haría falta un test en ProductVersionDrawer.spec.ts o en ProductVersionBuilds.test.ts que compruebe que no hay ningún campo con label
-  Docker Image Tag. Ese test no existe hoy, y yo no lo he creado.
- 
-▸ Credits: turn 0.14 • session 0.14 | Time: 49s
+Está en e2e/api/tests/ProductVersions.test.ts, líneas 317-333, con el nombre "a ProductVersion has no dockerImageTag, which stays on its Builds".
 
-───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc · claude-haiku-5.5 · thinking · medium · ◔ 5%              /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
-
-›  ask a question or describe a task ↵
+El campo ya estaba ausente de la UI antes de mi implementación, por lo que no agregué una prueba específica para validar su ausencia en pantalla.
