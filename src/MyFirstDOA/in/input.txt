@@ -1,8 +1,22 @@
-**What's up:**
-Completed AB#498940, addressed Eli's and Peter's review feedback, and finalized all planned validations. PR #393 was approved and merged into develop. The PBI was moved to QA Ready, and the Quality team was notified. Leo also confirmed that historical data cleanup can be deferred to AB#522306.
+Necesito verificar la cobertura de un criterio de aceptación del PBI AB#494910 (PR #382, ya integrado en develop):
 
-**Top Priority:**
-Resume work on AB#518931 — Automate manual Clusters API test cases in Playwright, and follow up with Kendall on the remaining scope of AB#510000.
+"The Product Version UI no longer shows a Docker Image Tag field."
 
-**Blockers:**
-No blockers.
+Quality necesita saber si existe una prueba automatizada que valide específicamente este comportamiento.
+
+Revisa las pruebas unitarias y E2E existentes, así como los cambios introducidos por el PR #382.
+
+Determina:
+
+- Si existe una prueba que valide explícitamente la ausencia del campo Docker Image Tag en la interfaz de Product Version.
+- Si dicha prueba fue creada en nuestro PBI o ya existía anteriormente.
+- Nombre exacto de la prueba, ruta del archivo, número de línea y aserción correspondiente.
+- Si la cobertura es explícita, indirecta o inexistente.
+
+Considera que Docker Image Tag sigue siendo un atributo opcional de Product Build conforme al ADR-004.
+
+Realiza únicamente una investigación de lectura. No cambies de rama, no modifiques archivos, no generes pruebas, no hagas commits y no ejecutes suites de pruebas.
+
+No asumas ni inventes resultados. Sustenta tu conclusión con evidencia del código.
+
+Responde en español.
