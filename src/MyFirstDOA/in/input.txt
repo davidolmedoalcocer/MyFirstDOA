@@ -1,50 +1,8 @@
-import type { ApiClient, EnvironmentType } from '../../../shared/client'
-import type { Cleanup } from '../../../shared/CleanupFixture'
-import { randomSuffix } from '../../utils/Random'
-import { createClusterGroup } from '../clusterGroups/ClusterGroupDataHelper'
+**What's up:**
+Completed AB#498940, addressed Eli's and Peter's review feedback, and finalized all planned validations. PR #393 was approved and merged into develop. The PBI was moved to QA Ready, and the Quality team was notified. Leo also confirmed that historical data cleanup can be deferred to AB#522306.
 
-/** A cluster created by {@link createCluster}. */
-export interface TestCluster {
-  id: string
-  name: string
-  clusterGroupId: string
-  repoPath: string
-  description?: string
-}
+**Top Priority:**
+Resume work on AB#518931 — Automate manual Clusters API test cases in Playwright, and follow up with Kendall on the remaining scope of AB#510000.
 
-/** Generates the body of a cluster POST with a unique name and repo path. */
-export function generateClusterPayload(clusterGroupId: string) {
-  const suffix = randomSuffix()
-  return {
-    clusterGroupId,
-    name: `e2e-cluster-${suffix}`,
-    repoPath: `/e2e/${suffix}`,
-  }
-}
-
-/**
- * Creates a cluster and registers its delete with `cleanup`. A test may delete it itself, so the
- * delete accepts 404.
- * @param api - The API client.
- * @param cleanup - The `cleanup` fixture.
- * @param options.clusterGroupId - The group to create it in. Defaults to a new cluster group.
- * @param options.environmentType - The environment of the new cluster group; ignored when `clusterGroupId` is given.
- *   Defaults to `Test`.
- * @param options.description - Its description. Without one the property is left out of the body, as a client that
- *   never sets it would.
- */
-export async function createCluster(
-  api: ApiClient,
-  cleanup: Cleanup,
-  options: { clusterGroupId?: string; environmentType?: EnvironmentType; description?: string } = {},
-): Promise<TestCluster> {
-  const clusterGroupId =
-    options.clusterGroupId ?? (await createClusterGroup(api, cleanup, { environmentType: options.environmentType })).id
-  const payload = {
-    ...generateClusterPayload(clusterGroupId),
-    ...(options.description === undefined ? {} : { description: options.description }),
-  }
-  const { id } = await (await api.entity('Clusters').create(payload)).json()
-  cleanup.delete('Clusters', id)
-  return { id, ...payload }
-}
+**Blockers:**
+No blockers.
