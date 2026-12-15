@@ -1,1 +1,282 @@
-code /tmp/pr518931/pr-body.md
+Work item: [AB#518931](https://highjumpvso.visualstudio.com/7b6e8494-8e75-452c-9ccc-42e41089871c/_workitems/edit/518931)
+
+# Automate manual Clusters API test cases in Playwright
+
+AB\#518931
+
+The shared e2e code gains what the new Cluster and Cluster Group API tests need: the service's error messages, the entity types and a description option on the two builders\. The 22 new tests that use them are mapped to their Test Cases in the traceability section below\. No production code changes\.
+
+## At a glance
+
+**A · Target:** develop · [85d54e65f](https://github.com/infios-tools/dev-portal/commit/85d54e65f49f6e6bf8ad7a8c4a7f8b91fe8941ce)  
+**B · Source:** PR \(not opened yet\) · [7f011d9dc](https://github.com/infios-tools/dev-portal/commit/7f011d9dc673af41f323601d1fa89c90cf355539)
+
+Merge base 85d54e65\. develop is now at ee90f43a, with no file overlap  
+pbi/518931\_automate\-manual\-clusters\-api\-test\-cases\-in\-playwright · 7f011d9d
+
+| Behavior | A · Before | B · After |
+| :--- | :--- | :--- |
+| **createCluster with a description**<br>🔄 **Changed →** | The builder takes no description\. A cluster it creates has none, and it returns id, name and clusterGroupId\. | The builder takes an optional description and sends it only when given\. It also returns repoPath and description\. |
+| **createClusterGroup with a description**<br>🔄 **Changed →** | The builder takes no description and returns id, name and environmentType\. | The builder takes an optional description, sent only when given, and returns it too\. |
+| **Existing builder callers**<br>🟢 **Preserved =** | ClusterDeletes, ClusterGroupDeletes, ClusterQueryOptions, ClusterGroupQueryOptions, ReferenceStatus, Tenants and createTenant read id, name or clusterGroupId\. | The same callers read the same fields\. The new properties are additive and no caller passes the new option\. |
+| **Cluster and cluster group error messages**<br>🔄 **Changed →** | ClusterErrors holds only the two delete\-guard messages from bug 514636\. | ClusterErrors also holds the missing group, duplicate name, not found and empty repo path messages the new tests assert, so one place changes when the service wording changes\. |
+| **Entity types**<br>🔄 **Changed →** | types\.ts has no cluster or cluster group type\. | ICluster and IClusterGroup type the request and response bodies, with description as the only optional property\. |
+| **Service behavior**<br>🟢 **Preserved =** | The service answers as it does today\. | Nothing in devPortalService changes\. |
+
+## Shared E2E test infrastructure
+
+Exact source is preserved inside each language-tagged fence. File links open the pinned commit at the displayed line range; GitHub fences do not display line-number gutters.
+
+<details>
+<summary>createCluster and createClusterGroup take a description</summary>
+
+Each builder adds description to the POST body only when the test passes one, so a client that never sets it is still represented\. The return value spreads the sent payload, which adds repoPath and description for the update tests and keeps the fields existing callers read\.
+
+**[e2e/api/data/clusters/ClusterDataHelper\.ts · L6–L13](https://github.com/infios-tools/dev-portal/blob/7f011d9dc673af41f323601d1fa89c90cf355539/e2e/api/data/clusters/ClusterDataHelper.ts#L6-L13)**
+
+```typescript
+/** A cluster created by {@link createCluster}. */
+export interface TestCluster {
+  id: string
+  name: string
+  clusterGroupId: string
+  repoPath: string
+  description?: string
+}
+```
+
+**[e2e/api/data/clusters/ClusterDataHelper\.ts · L25–L50](https://github.com/infios-tools/dev-portal/blob/7f011d9dc673af41f323601d1fa89c90cf355539/e2e/api/data/clusters/ClusterDataHelper.ts#L25-L50)**
+
+```typescript
+/**
+ * Creates a cluster and registers its delete with `cleanup`. A test may delete it itself, so the
+ * delete accepts 404.
+ * @param api - The API client.
+ * @param cleanup - The `cleanup` fixture.
+ * @param options.clusterGroupId - The group to create it in. Defaults to a new cluster group.
+ * @param options.environmentType - The environment of the new cluster group; ignored when `clusterGroupId` is given.
+ *   Defaults to `Test`.
+ * @param options.description - Its description. Without one the property is left out of the body, as a client that
+ *   never sets it would.
+ */
+export async function createCluster(
+  api: ApiClient,
+  cleanup: Cleanup,
+  options: { clusterGroupId?: string; environmentType?: EnvironmentType; description?: string } = {},
+): Promise<TestCluster> {
+  const clusterGroupId =
+    options.clusterGroupId ?? (await createClusterGroup(api, cleanup, { environmentType: options.environmentType })).id
+  const payload = {
+    ...generateClusterPayload(clusterGroupId),
+    ...(options.description === undefined ? {} : { description: options.description }),
+  }
+  const { id } = await (await api.entity('Clusters').create(payload)).json()
+  cleanup.delete('Clusters', id)
+  return { id, ...payload }
+}
+```
+
+**[e2e/api/data/clusterGroups/ClusterGroupDataHelper\.ts · L21–L42](https://github.com/infios-tools/dev-portal/blob/7f011d9dc673af41f323601d1fa89c90cf355539/e2e/api/data/clusterGroups/ClusterGroupDataHelper.ts#L21-L42)**
+
+```typescript
+/**
+ * Creates a cluster group and registers its delete with `cleanup`. A test may delete it itself, so
+ * the delete accepts 404.
+ * @param api - The API client.
+ * @param cleanup - The `cleanup` fixture.
+ * @param options.environmentType - Its environment. Defaults to `Test`.
+ * @param options.description - Its description. Without one the property is left out of the body, as a client that
+ *   never sets it would.
+ */
+export async function createClusterGroup(
+  api: ApiClient,
+  cleanup: Cleanup,
+  options: { environmentType?: EnvironmentType; description?: string } = {},
+): Promise<TestClusterGroup> {
+  const payload = {
+    ...generateClusterGroupPayload(options.environmentType),
+    ...(options.description === undefined ? {} : { description: options.description }),
+  }
+  const { id } = await (await api.entity('ClusterGroups').create(payload)).json()
+  cleanup.delete('ClusterGroups', id)
+  return { id, ...payload }
+}
+```
+
+</details>
+
+<details>
+<summary>ClusterErrors holds every message the cluster tests assert</summary>
+
+The messages are copied from ClusterService, ClusterGroupService and AddClusterDtoValidator, next to the existing delete\-guard messages, as ExpectedErrors\.ts does for the other entities\.
+
+**[e2e/api/utils/ExpectedErrors\.ts · L180–L213](https://github.com/infios-tools/dev-portal/blob/7f011d9dc673af41f323601d1fa89c90cf355539/e2e/api/utils/ExpectedErrors.ts#L180-L213)**
+
+```typescript
+/**
+ * The service's cluster and cluster group messages (bug 514636 and the Clusters API Test Cases), copied from
+ * ClusterService, ClusterGroupService and AddClusterDtoValidator. Change them here when the service's wording changes.
+ */
+export const ClusterErrors = {
+  /** ClusterService.ValidateDelete: a cluster delete while any tenant is on the cluster. */
+  clusterHasTenants: (clusterName: string) =>
+    `Cluster ${clusterName} has tenants. Remove them before deleting the cluster.`,
+
+  /** ClusterGroupService.ValidateDelete: a cluster group delete while any cluster is in the group. */
+  clusterGroupHasClusters: (groupName: string) =>
+    `Cluster group ${groupName} has clusters. Remove them before deleting the cluster group.`,
+
+  /** ClusterService.ValidateCreate: a cluster posted into a cluster group that doesn't exist. */
+  clusterGroupMissing: 'ClusterGroup does not exist.',
+
+  /** ClusterService.ValidateCreate: a cluster whose Name is already taken in its cluster group. */
+  duplicateName: 'A cluster with this Name already exists in this ClusterGroup.',
+
+  /** ClusterService.ValidateDelete: a cluster delete with an id that doesn't exist. */
+  notFound: 'Cluster not found.',
+
+  /** ClusterGroupService.ValidateCreateClusterGroupAsync: a cluster group whose Name is already taken. */
+  clusterGroupDuplicateName: 'A cluster group with this Name already exists.',
+
+  /** ClusterGroupService.ValidateDelete: a cluster group delete with an id that doesn't exist. */
+  clusterGroupNotFound: 'ClusterGroup not found.',
+
+  /**
+   * AddClusterDtoValidator: an empty RepoPath, with FluentValidation's default wording. The 400 body is the OData
+   * envelope, so match it as part of the message with `errorMessage`.
+   */
+  repoPathRequired: "'Repo Path' must not be empty",
+} as const
+```
+
+</details>
+
+<details>
+<summary>ICluster and IClusterGroup</summary>
+
+Shared types replace the row interfaces the tests would otherwise declare in each file\.
+
+**[e2e/shared/client/types\.ts · L45–L60](https://github.com/infios-tools/dev-portal/blob/7f011d9dc673af41f323601d1fa89c90cf355539/e2e/shared/client/types.ts#L45-L60)**
+
+```typescript
+/** A cluster group: the environment level its clusters belong to. `description` is the only optional property. */
+export interface IClusterGroup {
+  id: string
+  name: string
+  description?: string | null
+  environmentType: EnvironmentType
+}
+
+/** A cluster, which belongs to a cluster group. `description` is the only optional property. */
+export interface ICluster {
+  id: string
+  clusterGroupId: string
+  name: string
+  description?: string | null
+  repoPath: string
+}
+```
+
+</details>
+
+## Scope and implications
+
+### Test sources are not shown
+
+The renderer excludes test files by default\. The tests are in Clusters\.test\.ts, ClusterGroups\.test\.ts, ClusterUpdates\.test\.ts and ClusterGroupUpdates\.test\.ts \(new\), and ClusterDeletes\.test\.ts and ClusterGroupDeletes\.test\.ts \(one added test each\)\. The Test Case traceability section maps each one to its Test Case\.
+
+### Branch position
+
+develop moved from 85d54e65 to ee90f43a after the branch was cut\. The new commits change only UI and product\-management files, none of them in this diff, and a trial merge reports no conflicts\.
+
+---
+
+**Evidence boundary:** This walkthrough explains the shared code from the diff\. It is not runtime evidence: the test results are in the Validation section\. The 22 tests are not rendered here because test sources are excluded by default\.
+
+Pinned comparison: [85d54e65f → 7f011d9dc](https://github.com/infios-tools/dev-portal/compare/85d54e65f49f6e6bf8ad7a8c4a7f8b91fe8941ce...7f011d9dc673af41f323601d1fa89c90cf355539). The comparison link shows the PR delta; before/after claims must use the two pinned revisions directly.
+
+## Summary
+
+Automates the manual Clusters and Cluster Groups API Test Cases of the DT Core Test Cases plan (suite 423580, 17 cases) in `e2e/api`, following ADR-005. 22 new API tests cover 14 Test Cases. 2 Test Cases (423737, 423743) are covered by existing `develop` tests, and both are among the 8 Test Cases with logging exceptions. 1 (423815) is obsolete. No production code changes. The decisions, the logging exceptions and the Test Case discrepancies are also recorded in the Discussion of AB#518931; this description summarizes them.
+
+## Scope
+
+| File | Change |
+| --- | --- |
+| `e2e/api/tests/Clusters.test.ts` (new) | 6 tests: create with and without description, list, and the three POST rejections |
+| `e2e/api/tests/ClusterGroups.test.ts` (new) | 4 tests: create with and without description, list, and the duplicate-name 409 |
+| `e2e/api/tests/ClusterUpdates.test.ts` (new) | 5 tests: PATCH ×3, PUT ×2 |
+| `e2e/api/tests/ClusterGroupUpdates.test.ts` (new) | 5 tests: PATCH ×3, PUT ×2 |
+| `e2e/api/tests/ClusterDeletes.test.ts` | +1 test (DELETE 404). Existing tests untouched. |
+| `e2e/api/tests/ClusterGroupDeletes.test.ts` | +1 test (DELETE 404). Existing tests untouched. |
+| `e2e/api/utils/ExpectedErrors.ts`, `e2e/shared/client/types.ts`, `e2e/api/data/clusters/ClusterDataHelper.ts`, `e2e/api/data/clusterGroups/ClusterGroupDataHelper.ts` | Shared messages, types and the builder `description` option (see the walkthrough) |
+
+The `@clusters` and `@cluster-groups` area tags already exist, so `tags.ts` and the README are unchanged. Tests are organized by behavior (ADR-005 Decision 2): the POST rejections sit in the create describes and the 404 deletes in the delete describes.
+
+## Test Case traceability
+
+Related work items are the "Tests" links read from ADO.
+
+| Test Case | Related work items | Covered by | Not automated |
+| --- | --- | --- | --- |
+| 423716 Add Cluster (POST) | 416045, 416158, 430106 | `Clusters.test.ts` (create with/without description) | Log steps 6, 7 |
+| 423719 List Clusters | 416045, 430106 | `Clusters.test.ts` (list) | None |
+| 423737 Remove Cluster | 416045, 416158 | `ClusterDeletes.test.ts` (existing, `@pbi-514636`) | Log steps 6, 7 |
+| 423739 Add ClusterGroup (POST) | 416045, 416158 | `ClusterGroups.test.ts` (create with/without description) | Log steps 6, 7 |
+| 423741 List ClusterGroups | 416045 | `ClusterGroups.test.ts` (list) | None |
+| 423743 Remove ClusterGroup | 416045, 416158 | `ClusterGroupDeletes.test.ts` (existing delete; new 404 for the invalid id) | Log steps 6, 7, 8 |
+| 423813 Get Cluster by id | 416045, 430106 | `Clusters.test.ts` (read by key in the two create tests) | None |
+| 423814 Get ClusterGroup by id | 416045 | `ClusterGroups.test.ts` (read by key in the two create tests) | None |
+| 423815 Delete ClusterGroup with clusters | 416045 | Obsolete, see below | n/a |
+| 429701 Validate POST Cluster failures | 416158, 430106, 433818 | `Clusters.test.ts` (422, 409, 400) | Log steps 5, 8, 10 |
+| 429708 Validate POST ClusterGroup failures | 416158, 433818 | `ClusterGroups.test.ts` (409) | Log step 5 |
+| 434207 Validate DELETE Cluster failure | 433818 | `ClusterDeletes.test.ts` (404) | Log step 4 |
+| 434208 Validate DELETE ClusterGroup failure | 433818 | `ClusterGroupDeletes.test.ts` (404) | Log step 4 |
+| 451280 PATCH Cluster | 434764 | `ClusterUpdates.test.ts` (PATCH ×3) | No logging steps. Interpretation of the `repoPath` step pending confirmation: the Test Case gives no expected result, so the test checks that `repoPath` changes and the other properties are kept |
+| 451543 PUT Cluster | 434764 | `ClusterUpdates.test.ts` (PUT ×2) | None |
+| 451544 PUT ClusterGroup | 434764 | `ClusterGroupUpdates.test.ts` (PUT ×2) | None |
+| 451545 PATCH ClusterGroup | 434764 | `ClusterGroupUpdates.test.ts` (PATCH ×3) | None |
+
+Every rejection test checks the status, the error message and that nothing changed in the data (counts, or the untouched record). Five of the six compare the full OData error body (`expectODataError`). The empty `repoPath` test (400) uses `toContain` on the message, `'Repo Path' must not be empty` (FluentValidation's default wording), and does not compare the whole body. Update tests start from a record with a description and read the result back by key, so a kept property is told apart from a cleared one.
+
+## Tag decisions
+
+- Each test carries one `@pbi-<id>`: the oldest work item linked to its Test Case, as in #388. `@pbi-416045` (create and read), `@pbi-416158` (POST rejections), `@pbi-433818` (DELETE 404) and `@pbi-434764` (PUT and PATCH).
+- No `@pbi-518931`, because this PBI adds coverage and no behavior. No `@tc-` tag and no Test Case ID in the code (ADR-005 Decision 1); the IDs are in the matrix above.
+- The existing `@pbi-514636` tests keep their tags.
+- Tagging every linked work item, as #391 did, is an alternative convention. ADR-005 requires the work item whose behavior the test proves and does not require all linked items.
+
+## Not automated: logging steps
+
+15 steps in 8 Test Cases check service and controller log output (listed in the matrix). The HTTP responses do not expose those logs, and the API E2E client has no way to capture or assert them. Covering them needs a different layer, such as unit tests with a logger mock, which is outside this PBI. The 8 include 423737 and 423743, whose delete behavior is covered by existing tests; only their log steps are not automated. The tests for those Test Cases assert the status, the error message and the unchanged data, which proves the behavior and does not replace the log check.
+
+## Obsolete Test Case and discrepancies
+
+- **423815** expects the cluster group delete to succeed and cascade to its clusters. AB#514636 changed that: the delete now returns 422 and deletes nothing. `ClusterGroupDeletes.test.ts` covers the current behavior, so no test is added for the old one. The Test Case needs to be retired or rewritten by its owners.
+- **Discrepancies between the Test Cases and the current API** (full list in the Discussion):
+  - 423743 expects 200 on delete; the endpoint returns 204.
+  - 429701, 434207 and 434208 are titled 400 but expect 422/409/400, 404 and 404.
+  - 423739 lists an `Id` in the POST body and omits the required `environmentType`; 451544 omits `environmentType` in the PUT body.
+  - 451545 names PUT in a PATCH case. 451280 gives no expected result for the `repoPath` PATCH; the test checks that `repoPath` changes and the other properties are kept, and this interpretation is pending confirmation.
+  - 423716: "leave Description blank" is automated as omitting the property. An explicit empty string is not covered and needs confirmation.
+  - Some expected log texts no longer match the current messages.
+
+## Validation
+
+- `pnpm check` in `e2e/`: passed (tsc, ESLint 0 errors, Prettier, tag check of 520 tests).
+- API E2E project: 362 tests passed in 29.2 s, including the 22 new tests.
+- Pre-PR self-check (`pr-check.md`): PASS. `infios-sdlc pr-check --no-pr --base develop` passes: secrets, conflict markers, work item link, TODO/FIXME, skipped tests, test anti-patterns, PR size (473 lines, 10 files) and branch name. The commit contains exactly the 10 files listed under Scope.
+- Independent review (`sdlc-reviewer`): 3 findings, 2 fixed and 1 refuted with evidence.
+  - Fixed: local create helpers replaced by the existing builders and the inline client call.
+  - Fixed: error tests moved into the create and delete describes (ADR-005 Decision 2).
+  - Refuted: tagging every linked work item, since ADR-005 does not require it.
+- PR walkthrough: generated with the `pr-walkthrough` skill (GitHub Markdown) and previewed through GitHub's Markdown API.
+- PRXREF: not applicable. `external_review.enabled` is not set, so `pr-check` skips `prxref-review`. The standalone `infios-sdlc prxref gate` still exits 1 with "no prxref run on this branch yet", because it does not read that setting. The review above is the alternative review.
+- PR evidence: not applicable (no frontend files and no UI acceptance criteria).
+- Runtime A/B: not run. The repo has no pr-ab config (`.infios/pr-ab.json`) and the change only touches tests and their helpers.
+
+## Open items
+
+- Automation Status of the Test Cases in ADO is not updated yet, so the AC "Each automated Test Case is marked Automated in ADO" is still open. Proposal, pending team confirmation: update it after merge. Which Test Cases to mark is also pending, in particular the 8 with logging exceptions (423737 and 423743 among them). This PR does not close the work item.
+- To confirm with Quality: the single-tag rule above, and retiring or updating the Test Cases listed under discrepancies.
+- The 15 logging steps have no automated coverage and no work item that tracks them.
