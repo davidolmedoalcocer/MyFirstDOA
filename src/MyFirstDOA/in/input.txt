@@ -1,82 +1,17 @@
-• PRXREF deshabilitado: procedimiento y autorización para publicar
-  
-  No instalé nada, no cambié configuraciones ni el gate, y no ejecuté pruebas ni hice push. Solo ejecuté comandos de lectura: prxref
-  status, prxref gate y config get.
-  
-  Conclusión. El FAIL de prxref gate no bloquea el flujo: con PRXREF deshabilitado, el procedimiento documentado no exige ninguna
-  ejecución de PRXREF. El gate que sí se aplica al crear el PR lo omite. Para la parte de PRXREF no hace falta autorización adicional.
-  El push y la creación del PR sí requieren tu autorización explícita.
-  
-  Evidencia
-  
-  1. La revisión con PRXREF es condicional a external_review.enabled.
-  - .kiro/steering/pr-check.md:34: "If team-config external_review.enabled (prxref is the reviewer): run the prxref pre-check…".
-  prxref status confirma "disabled in team-config", y config get external_review responde "not configured".
-  - pr-check.md:45: "Not enabled: the reviewer subagent (sdlc-reviewer on Kiro) or a review skill is the review, and steps 5 and 6 do
-  not run."
-  - .kiro/steering/feature.md:35: "with external_review.enabled, prxref is the review…; otherwise a reviewer subagent or review
-  skill".
-  
-  La revisión independiente con sdlc-reviewer ya cumple esa alternativa. Los tres hallazgos aparecen en el gate: dos corregidos y uno
-  refutado con evidencia.
-  
-  2. El FAIL sale de un comando que no mira si PRXREF está habilitado.
-  - .kiro/helpers/prxref-gate.cjs:344 devuelve pass: false con "no prxref run on this branch yet" cuando no hay ejecución registrada.
-  - prxref gate termina con exit 1. El registro del intento que vimos, .claude-flow/prxref/<rama>/attempt.json, solo contiene el error
-  "prxref is not installed" en 7f011d9d. Esa carpeta no está versionada.
-  
-  3. El control que se aplica al crear el PR omite el caso deshabilitado.
-  - .kiro/helpers/gate-checks.cjs:262 y :350 hacen que el estado de PRXREF sea nulo cuando está deshabilitado.
-  - .kiro/helpers/gate-check-rules.cjs:277-278: skip(ctx.prxrefOff || 'external_review is not enabled').
-  - Esa regla (prxref-review) es la que bloquea gh pr create y gh pr ready solo cuando la revisión está habilitada. Ahí la razón de
-  omisión sería team-config external_review.enabled=false.
-  - .kiro/quality-gates/code-review-gate.yaml:53-58: la revisión externa figura con required: false y configurable: true, aplicable
-  "When external_review.enabled".
-  
-  4. Cómo informarlo.
-  - pr-check.md:54: "Only secrets and conflict markers stop the PR; anything else that cannot be met here (CI-only tests, prxref
-  unavailable, an oversized diff the user keeps) is a WARN the PR body states".
-  - pr-check.md:57: el PR se crea "when already authorized, otherwise offer"; el cuerpo lista cada WARN.
-  
-  Tensión en la documentación
-  
-  pr-check.md:54 también dice "FAIL while infios-sdlc prxref gate exits non-zero". Leído solo, ese texto daría FAIL.
-  
-  La resolución más coherente es esta: el mismo paso trata PRXREF no disponible como WARN, la línea 45 dice que no corren los pasos 5
-  y 6, y el hook omite la regla. Por eso lo reportaría como "N/A, revisión externa no habilitada", no como FAIL. Es mi lectura de los
-  textos, no una regla expresa.
-  
-  Autorización
-  
-  - PRXREF: no requiere autorización adicional. No es necesario instalarlo, ni configurar endpoint y modelos, ni exentar el gate.
-  - Push y PR: requieren tu autorización. pr_creation es semi-autonomous (infios-config.md:77) y ahora indicaste explícitamente no
-  hacer push.
-  - Hook de seguridad: bloquea secretos y marcadores de conflicto en push y PR, y pushes a ramas protegidas (infios-sdlc.md:47). Esta
-  rama no es protegida. No ejecuté el chequeo de secretos de pr-check.md:32, así que el resultado me es desconocido hasta que corra el
-  hook.
-  
-  Acción mínima recomendada
-  
-  1. Autorizar el push y la creación del PR.
-  2. Declarar en el cuerpo del PR: "Revisión externa (prxref): no habilitada en team-config, no aplica. Revisión por sdlc-reviewer; 3
-  hallazgos cerrados (2 corregidos, 1 refutado con evidencia)".
-  3. Confirmar la lista de autoverificación de pr-check.md:47-49. Cuando PRXREF no está habilitado, esa lista reemplaza los pasos 5 y
-  6: estándares, TODO/FIXME, complejidad, secretos, manejo de errores, validación de entradas. No tengo evidencia de que se haya
-  recorrido por separado. Con la revisión del sdlc-reviewer y el pnpm check limpio puede estar cubierta, pero eso lo decides tú.
-  
-  Desconocido
-  
-  - docs/PRXREF.md y docs/INSTALL.md, citados por el framework, no están en este repo, así que no pude leerlos.
-  - Ningún archivo del repo menciona PRXREF en CI: la búsqueda no encontró nada fuera de .kiro. Si hay un check de PRXREF en el
-  pipeline remoto, lo desconozco.
-  - Si el equipo exige PRXREF para los PRs de este repo pese a estar deshabilitado, no hay documentación que lo diga.
-  
-  Me detengo aquí.
- 
-▸ Credits: turn 7.45 • session 72.56 | Time: 59s
+Completa exclusivamente la autoverificación previa al PR establecida en pr-check.md para AB#518931, commit 7f011d9d.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 34%                                                                /workspaces/dev-portal ·
-(pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+Utiliza la lista oficial del framework y aprovecha la evidencia de las revisiones y validaciones anteriores.
 
-›  ask a question or describe a task ↵
+Ejecuta únicamente las verificaciones faltantes, especialmente secretos, credenciales, marcadores de conflictos y TODO/FIXME introducidos por nuestro commit.
+
+No repitas la revisión de arquitectura, cobertura, duplicidades ni las pruebas API E2E.
+
+Confirma que el commit contiene exclusivamente los diez archivos autorizados.
+
+Reporta cada verificación como PASS, FAIL o N/A, con evidencia y justificación.
+
+Registra PRXREF como no aplicable debido a external_review.enabled deshabilitado, indicando que la revisión alternativa con sdlc-reviewer fue realizada y sus tres hallazgos están cerrados.
+
+No modifiques código, configuraciones ni gates. No hagas commit, push ni crees el PR.
+
+Responde en español.
