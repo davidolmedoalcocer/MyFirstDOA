@@ -1,26 +1,133 @@
-Necesitamos aclarar exclusivamente el proceso de entrega del PBI AB#518931 antes de realizar el commit.
+• Proceso de entrega de AB#518931: evidencia de #388 y #391
+  
+  No modifiqué archivos, no ejecuté pruebas, no cambié estados en ADO y no hice commit. Lo que cito de ADO lo leí con consultas de solo
+  lectura a work items, revisiones, Discussion y relaciones. De GitHub consulté los PR #388, #391 y #394. Los comentarios de PR salen de
+  gh. Solo revisé campos de los work items. Si el estado de automatización se registra en otro lugar, por ejemplo resultados en un Test
+  Plan, no lo vi.
+  
+  Requisitos explícitos (AB#518931, AC y descripción)
+  
+  El AC de AB#518931 es idéntico en AB#518933 y AB#518930. Dice:
+  - "Cases found stale or not testable through the API are reported on this PBI instead of automated."
+  - "Each automated Test Case is marked Automated in ADO."
+  - "pnpm check and the API E2E run pass."
+  - "The decision on the @pbi-<id> tag for migrated tests is recorded here and applied."
+  - "The decision on the ADO Test Case ID in the automated test is recorded here and applied."
+  
+  La descripción pide además: "If the matching area tag is not in tags.ts… confirm the new tag with Quality". Nosotros no añadimos tags de
+  área, así que esa confirmación no aplica.
+  
+  1. Quién actualizó el Automation Status
+  
+  Observado: no hay evidencia de que alguien lo actualizara. Hoy, 2026-12-15, revisé los 28 Test Cases migrados en #388 (13) y #391 (15).
+  Los 28 siguen con Custom.HJAutomationStatus = "Not Automated", Microsoft.VSTS.TCM.AutomationStatus = "Not Automated" y estado "Design".
+  
+  Las últimas ediciones que registran las revisiones son anteriores o ajenas al estado:
+  - Eli editó 424080, 430494, 462438 y 508943 el 2026-11-09, antes de su PR. El campo de estado no cambió.
+  - Oscar editó los pasos de 495156 (2026-12-09 18:25) y 414432 (2026-12-09 17:53). El estado no cambió.
+  - Yamila Bulich hizo el resto de las últimas ediciones, todas previas a los PR.
+  
+  Ambos PBIs están en "Done".
+  
+  2. Antes o después del merge
+  
+  Observado: ninguna de las dos cosas, porque la actualización no ocurrió. Lo que sí consta es la intención de hacerlo después del merge:
+  - Eli (Discussion de AB#518933, 12-04): "The Test Cases will be marked Automated later."
+  - Oscar (Discussion de AB#518930, 12-08 y 12-09): "After merge Mark the 15 Test Cases Automated." Más tarde: "Remaining: Quality to
+  confirm the @secrets tag, and mark the 15 Test Cases Automated after PR #391 merges."
+  - Descripción de #391: "After merge: mark the 15 Test Cases Automated in ADO."
+  
+  Los PBIs se cerraron poco después del merge:
+  
+  ┌──────────────────┬──────────────┬─────────────┐
+  │ PBI              │ Merge del PR │ Paso a Done │
+  ├──────────────────┼──────────────┼─────────────┤
+  │ AB#518933 (#388) │ 12-08 17:27  │ 12-08 19:55 │
+  ├──────────────────┼──────────────┼─────────────┤
+  │ AB#518930 (#391) │ 12-09 19:52  │ 12-09 19:58 │
+  └──────────────────┴──────────────┴─────────────┘
+  
+  Quién lo ejecutó: Eli movió el suyo y Oscar movió el suyo. Quién debía marcar los Test Cases: desconocido. Ni Eli ni Oscar lo asignan a
+  nadie en su texto. Parecen asumirlo como pendiente.
+  
+  3. Test Cases obsoletos, parciales o no verificables
+  
+  Precedentes observados:
+  - Oscar (Discussion + tabla "Steps not automated as written" en #391):
+    - 495156 paso 4 y 414432 paso 4 estaban desactualizados. Reportó "Test Case updated". Las revisiones muestran que las ediciones las
+  hizo Oscar, mientras que la descripción del PR dice "updated by Quality". No puedo reconciliar ambos textos.
+    - 495158 paso 5, no automatizable (Kong). Pasos 1 a 4 automatizados. Sugiere moverlo a un TC de seguridad manual.
+    - 497462 paso 1: posible bug. Quedó como "needs a decision and probably a Bug". Luego: "Generated secrets aren't in use yet". No hay
+  Bug creado, que yo pueda ver.
+  
+  - Eli (Discussion de #388):
+    - 463100 no automatizado, con la razón (requiere detener la base) y la cobertura unitaria que ya existe.
+    - Pasos escritos contra el modelo actual (430493, 430494, 424076).
+  
+  - Ninguno cambió el estado de un TC obsoleto, parcial o no verificable en ADO. Los parcialmente automatizados (495158 y 497462) siguen en
+  "Not Automated".
+  
+  Nuestra Discussion (12-15) ya hace lo equivalente: 15 pasos de log, TC 423815 obsoleto y las discrepancias.
+  
+  4. Confirmación de Quality
+  
+  - Observado, sobre tags de área. Eli: "Area tags added, confirmed with Quality" (Discussion de #388 y descripción del PR). Oscar pidió
+  confirmar @secrets. No encuentro una confirmación posterior. Es desconocido si ocurrió, y @secrets ya está en tags.ts.
+  - Observado, sobre revisores. #388 fue revisado por Mariana, Kendall y Eli. #391 solo por Eli y Oscar. No hay solicitudes de revisión
+  pendientes en #391.
+  - Sobre "QA Ready". El state machine de PBI (.kiro/integrations/ado/state-machine.yaml) tiene solo New, Approved, Committed, Done y
+  Removed. "QA Ready" existe únicamente para Tasks. Los PBIs de Eli y Oscar pasaron de Committed a Done sin otro estado.
+  - Sin confirmación explícita de Quality. No encontré ninguna para entregar los PR ni para el cierre de los PBIs.
+  
+  5. Documentación oficial
+  
+  - No hay ninguna regla escrita sobre quién marca los TC. En docs, el README de e2e, el README de e2e/api y el steering de e2e, no
+  encontré ninguna mención a Automation Status. La única instrucción es el AC compartido de los tres PBIs.
+  - Contradicción en un skill del framework. .kiro/skills/source-control/pull-requests/SKILL.md:29 dice que, tras el merge, el developer
+  mueve "the Task/PBI to QA Ready". El state machine de PBI no tiene ese estado. Es guía del framework, no una decisión del equipo.
+  - Decisión de ADR-005. El ADR rechaza los tags @tc-<id>, pero no regula el Automation Status.
+  
+  6. Precedentes para entregar con excepciones
+  
+  Observado: #388 y #391 se mergearon y sus PBIs se cerraron con excepciones documentadas solo en la Discussion y la descripción del PR:
+  - Un caso no automatizado, con razón y cobertura alternativa (#388).
+  - Pasos fuera de alcance y un posible bug sin Bug asociado (#391).
+  - Los TC sin marcar como Automated.
+  
+  Eso es un precedente de entrega, pero ninguno de los dos cumplió el AC "Each automated Test Case is marked Automated in ADO" en lo que
+  puedo verificar. No es un precedente que respalde omitirlo. Tampoco encontré cuentas de quién quedó responsable del seguimiento.
+  
+  Recomendaciones
+  
+  Son mías, no reglas del repo.
+  
+  Development, antes de entregar (lo que ya hicimos o corresponde)
+  - Tener el PR con la matriz de trazabilidad de los 17 TC.
+  - Dejar registradas en la Discussion las excepciones y decisiones, como hicieron Eli y Oscar. Ya lo está, incluidos los 15 pasos de log,
+  el TC 423815 y los 9 TC con discrepancias.
+  - Ejecutar la suite E2E y pnpm check, porque el AC lo exige. La suite aún no se ha corrido.
+  - Marcar como Automated los TC cubiertos. Como es un cambio de ADO, hay que decidir cuándo (decisión pendiente más abajo). Los candidatos
+  son 16: los 14 con cobertura nueva y los 2 cubiertos por develop (423737 y 423743). Excluir 423815.
+  
+  Decisiones que requieren confirmación del equipo
+  1. Cuándo y quién marca los TC como Automated. El precedente son 0 de 28, y el AC lo exige. Propongo marcarlos tras el merge, como
+  intentaron Oscar y Eli, y que la marcación se confirme como parte de la entrega para no repetir el hueco.
+  2. Qué marcar: los 8 TC con cobertura completa. Los 8 con pasos de log sin automatizar y los 2 cubiertos por develop (423737 y 423743)
+  quedan a criterio del equipo: se pueden marcar como Automated con la excepción documentada, o dejar en "Not Automated" hasta decidir el
+  mecanismo de logs. No hay precedente que lo resuelva.
+  3. TC 423815, obsoleto: quién lo retira o reescribe, y quién actualiza los TC con discrepancias (423739, 423743, 429701, 434207, 434208,
+  451280, 451544 y 451545, además de los textos de log de 423716 y 423737).
+  4. Confirmación de Quality. El precedente muestra que solo se pidió para tags de área, y ni siquiera hay constancia de la respuesta. Para
+  este PBI no hay tag nuevo, pero la regla de un tag por prueba (el más antiguo) sigue pendiente de Quality.
+  5. Estado final del PBI. No hay "QA Ready" para PBI. Los precedentes pasaron de Committed a Done.
+  6. Seguimiento de los 15 pasos de log. Ningún PBI o Bug los cubre hoy.
+  
+  Información desconocida: si existe un proceso informal de Quality para marcar los TC, si Quality confirmó @secrets, y por qué #388 y #391
+  cerraron sin marcar los TC.
+ 
+▸ Credits: turn 11.07 • session 65.11 | Time: 4m 25s
 
-No revises nuevamente la implementación. No modifiques archivos, no ejecutes pruebas, no cambies estados en Azure DevOps y no hagas commit.
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 32%   /workspaces/dev-portal · (pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Consulta los PR #388 y #391 y sus PBIs asociados, correspondientes a migraciones de Test Cases manuales API realizadas por Eli y Oscar.
-
-Necesitamos determinar con evidencia:
-
-1. Quién actualizó el Automation Status de los Test Cases en Azure DevOps.
-2. Si esa actualización ocurrió antes o después del merge del Pull Request.
-3. Cómo documentaron y gestionaron los Test Cases obsoletos, parcialmente automatizados o no verificables mediante API.
-4. Si solicitaron confirmación de Quality antes de entregar sus Pull Requests o durante la transición a QA Ready.
-5. Si existe documentación oficial del equipo que establezca estas responsabilidades.
-6. Si existen precedentes aplicables para entregar nuestro PBI con las excepciones ya documentadas en Discussion.
-
-Presta especial atención al criterio de aceptación de AB#518931:
-
-"Each automated Test Case is marked Automated in ADO."
-
-Distingue claramente entre requisitos explícitos, precedentes observados y recomendaciones.
-
-Proporciona referencias concretas que respalden cada conclusión. Si no puedes verificar alguna información, declárala como desconocida. No infieras responsabilidades sin evidencia.
-
-Limita tu investigación al proceso de entrega. No repitas auditorías técnicas ni propongas cambios de código.
-
-Al finalizar, presenta qué actividades corresponden a Development antes de entregar el PBI y qué decisiones requieren confirmación del equipo.
+›  ask a question or describe a task ↵
