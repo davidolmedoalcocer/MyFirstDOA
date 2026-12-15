@@ -1,130 +1,26 @@
-**API Test Automation — Decisions, Exceptions and Validation**
+Necesitamos aclarar exclusivamente el proceso de entrega del PBI AB#518931 antes de realizar el commit.
 
-All 17 manual Test Cases were reviewed against the current API implementation, existing automated coverage, and the conventions defined in ADR-005 and the E2E READMEs.
+No revises nuevamente la implementación. No modifiques archivos, no ejecutes pruebas, no cambies estados en Azure DevOps y no hagas commit.
 
-### 1. Area tags
+Consulta los PR #388 y #391 y sus PBIs asociados, correspondientes a migraciones de Test Cases manuales API realizadas por Eli y Oscar.
 
-The `@clusters` and `@cluster-groups` area tags already exist in `tags.ts` and are documented in the E2E README.
+Necesitamos determinar con evidencia:
 
-Both tags were reused. No new area tags or documentation changes were required.
+1. Quién actualizó el Automation Status de los Test Cases en Azure DevOps.
+2. Si esa actualización ocurrió antes o después del merge del Pull Request.
+3. Cómo documentaron y gestionaron los Test Cases obsoletos, parcialmente automatizados o no verificables mediante API.
+4. Si solicitaron confirmación de Quality antes de entregar sus Pull Requests o durante la transición a QA Ready.
+5. Si existe documentación oficial del equipo que establezca estas responsabilidades.
+6. Si existen precedentes aplicables para entregar nuestro PBI con las excepciones ya documentadas en Discussion.
 
-### 2. PBI tag decision
+Presta especial atención al criterio de aceptación de AB#518931:
 
-The automated tests use the oldest related work item ID for their `@pbi` tags, following the migration approach used in PR #388.
+"Each automated Test Case is marked Automated in ADO."
 
-The relationships between the manual Test Cases and their associated work items were verified directly in Azure DevOps.
+Distingue claramente entre requisitos explícitos, precedentes observados y recomendaciones.
 
-The following tags are used for the new automated tests:
+Proporciona referencias concretas que respalden cada conclusión. Si no puedes verificar alguna información, declárala como desconocida. No infieras responsabilidades sin evidencia.
 
-| Tag | Functional coverage |
-|---|---|
-| `@pbi-416045` | Cluster and Cluster Group creation and retrieval |
-| `@pbi-416158` | Cluster and Cluster Group creation error scenarios |
-| `@pbi-433818` | Deletion of nonexistent Clusters and Cluster Groups |
-| `@pbi-434764` | Cluster and Cluster Group PUT and PATCH operations |
+Limita tu investigación al proceso de entrega. No repitas auditorías técnicas ni propongas cambios de código.
 
-Existing deletion tests retain `@pbi-514636` without modification to their original tags.
-
-ADR-005 requires each test to reference the work item whose behavior it verifies but does not explicitly require all related work items to be included as tags.
-
-The complete relationships will be documented in the PR traceability matrix.
-
-### 3. ADO Test Case ID decision
-
-ADO Test Case IDs will not be embedded in the automated test code or introduced as additional `@tc` tags.
-
-Instead, the PR traceability matrix will associate each manual Test Case with its automated coverage, related work items, and any identified exceptions.
-
-This approach maintains traceability without introducing additional tagging conventions or requiring a one-to-one relationship between manual Test Cases and automated tests.
-
-### 4. Logging verification exceptions
-
-The current API E2E infrastructure uses the existing HTTP client to execute API requests and validate response status codes, response bodies, error messages, and persisted data.
-
-Internal service and controller log messages are not exposed through the HTTP responses, and the existing API E2E infrastructure does not provide a mechanism to capture or assert these logs.
-
-Automating these logging assertions would require additional test infrastructure or a separate testing approach, such as service or controller unit tests.
-
-Therefore, the functional API scenarios are covered by automated tests, but the following 15 internal logging verification steps across eight Test Cases remain excluded from API automation.
-
-| Test Case | Step ordinals | Logging verification excluded |
-|---|---|---|
-| 423716 | 6, 7 | Cluster creation, successful creation, and incoming creation request logs |
-| 423737 | 6, 7 | Cluster deletion, successful deletion, and incoming deletion request logs |
-| 423739 | 6, 7 | Cluster Group creation, successful creation, and incoming creation request logs |
-| 423743 | 6, 7, 8 | Cluster Group deletion, successful deletion, incoming deletion request, and validation warning logs |
-| 429701 | 5, 8, 10 | Nonexistent Cluster Group, duplicate Cluster name, and empty Repo Path validation logs |
-| 429708 | 5 | Duplicate Cluster Group name warning |
-| 434207 | 4 | Cluster not found warning |
-| 434208 | 4 | Cluster Group not found warning |
-
-The step numbers above represent ordinal positions in the exported manual Test Case steps.
-
-Where applicable, the automated tests verify the corresponding HTTP error status, error message, and that rejected operations do not introduce unintended data changes. These assertions validate the functional behavior but do not replace internal logging verification.
-
-These exclusions are reported in accordance with the acceptance criterion requiring scenarios that cannot be tested through the API to be documented instead of automated.
-
-### 5. Obsolete Test Case
-
-**TC 423815 — Delete a Cluster Group containing Clusters**
-
-The original Test Case expects successful deletion of a Cluster Group and cascade deletion of its associated Clusters.
-
-This behavior was changed under AB#514636. The current implementation rejects deletion of a Cluster Group containing Clusters with HTTP 422 and preserves the existing records.
-
-The current behavior is already covered by `ClusterGroupDeletes.test.ts`, including verification that neither the Cluster Group nor its associated Cluster is deleted.
-
-No additional test was created for the obsolete cascade deletion behavior.
-
-Recommendation: retire or update TC 423815 to reflect the current API behavior.
-
-### 6. Manual Test Case discrepancies and interpretations
-
-The following discrepancies were identified when comparing the manual instructions with the current API implementation.
-
-| Test Case | Finding and automation approach |
-|---|---|
-| 423716 | The requirement to leave the description blank is currently interpreted as omitting the optional `description` property. An explicit empty string is not covered. Confirmation is required. |
-| 423739 | The server generates the entity ID, and `environmentType` is required by the current API contract. The automated tests use the current request structure. |
-| 423743 | The manual Test Case expects HTTP 200 for successful deletion. The current endpoint returns HTTP 204. The automated coverage validates HTTP 204. |
-| 429701 | The title references HTTP 400, but the documented scenarios cover HTTP 422, 409, and 400. Each corresponding status and error message is validated. |
-| 434207 | The title references HTTP 400, but deletion of a nonexistent Cluster returns HTTP 404. The automated test validates HTTP 404 and the corresponding error message. |
-| 434208 | The title references HTTP 400, but deletion of a nonexistent Cluster Group returns HTTP 404. The automated test validates HTTP 404 and the corresponding error message. |
-| 451280 | The Repo Path PATCH scenario does not specify an expected result. The automated test verifies that Repo Path changes while the remaining properties are preserved. |
-| 451544 | The manual PUT instructions omit the required `environmentType` property. The automated tests include it to comply with the current API contract. |
-| 451545 | The manual instructions reference PUT within a PATCH Test Case. The automated tests execute PATCH and verify partial updates. |
-
-Additionally, some expected logging messages in the manual Test Cases no longer match the messages generated by the current service and controller implementations.
-
-These discrepancies are reported for review and potential maintenance of the manual Test Cases. No production behavior was modified to accommodate outdated manual instructions.
-
-### 7. Implementation and validation results
-
-- 17 manual Test Cases analyzed.
-- 22 new automated API tests implemented.
-- Existing deletion coverage reused rather than duplicated.
-- Tests organized by behavior according to ADR-005.
-- Existing builders, fixtures, shared types, and error validation mechanisms reused or extended where necessary.
-- No production code changes.
-- Independent code review performed, with the identified code corrections implemented and subsequently verified.
-- `pnpm check`: passed.
-- `git diff --check`: no issues reported.
-- Full API E2E suite: 362 passed, zero failures, in 29.2 seconds.
-
-The identified code review corrections have been verified against the current implementation. Formal review gate completion remains pending the implementation commit.
-
-### 8. Clarifications requested from Quality
-
-Please confirm the following:
-
-1. **Automation Status:** Can the eight Test Cases containing internal logging verification steps be marked as `Automated` when their functional API scenarios are covered, or should they remain `Not Automated` until the logging requirements are updated or separately covered?
-
-2. **TC 423716 — Blank description:** Does omitting the optional description satisfy the original requirement, or should an explicit empty string also be tested?
-
-3. **TC 451280 — Repo Path update:** Is the expected behavior to update only Repo Path while preserving all remaining properties, as implemented in the automated test?
-
-4. **PBI tagging convention:** For future migrations involving multiple related work items, should we continue using the oldest related work item ID, as in PR #388, or include all related work item IDs?
-
-5. **Obsolete and outdated Test Cases:** Please confirm how the identified obsolete Test Case and outdated manual instructions should be maintained in Azure DevOps.
-
-The Automation Status of the manual Test Cases has not yet been updated. The applicable statuses will be updated once the remaining coverage interpretations and automation status criteria are confirmed.
+Al finalizar, presenta qué actividades corresponden a Development antes de entregar el PBI y qué decisiones requieren confirmación del equipo.
