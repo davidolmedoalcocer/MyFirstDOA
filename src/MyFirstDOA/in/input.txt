@@ -1,8 +1,20 @@
-**What's up:**
-Completed the implementation and validation of AB#518931 — Automate manual Clusters API test cases in Playwright. All 362 API E2E tests passed. Addressed internal review findings, documented automation decisions and exceptions, and pushed the branch.
+Determina el flujo completo de entrega pendiente de AB#518931, cuyo PR #402 ya está abierto.
 
-**Top Priority:**
-Submit the PR for AB#518931 and follow up on the review process. Confirm how to update the Automation Status of partially automated Test Cases. I also have my one-on-one meeting with Tony today.
+Consulta la documentación oficial del repositorio y verifica cómo se realizaron las entregas de los PR #376, #377, #388, #391 y #393.
 
-**Blockers:**
-No blockers.
+Confirma:
+
+- Vinculación del PR con Azure DevOps.
+- Asignación de revisores, etiquetas y aprobaciones.
+- Development Percent Complete.
+- Controles posteriores a la creación del PR.
+- Automation Status de los Test Cases.
+- Merge, eliminación de rama, estado final del PBI y notificación a Quality.
+
+Distingue requisitos obligatorios, actividades opcionales y decisiones pendientes de confirmación.
+
+Entrega una única secuencia ordenada de todas las actividades restantes, sustentada con referencias concretas.
+
+No asumas, no repitas revisiones técnicas, no ejecutes pruebas ni modifiques nada.
+
+Responde en español, de forma breve y concreta.
