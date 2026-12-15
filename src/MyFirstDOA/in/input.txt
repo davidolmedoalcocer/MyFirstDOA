@@ -1,72 +1,24 @@
-• Registro de hallazgos AB#518931 en el review gate
-  
-  Los dos hallazgos quedaron registrados como fixed, pero el gate sigue en FAIL. La causa ya no son los hallazgos: en esta
-  rama todavía no se ha ejecutado prxref (el chequeo externo previo al PR).
-  
-  Commit verificado
-  
-  - Commit: 7f011d9d, "[AB#518931] Automate manual Clusters API test cases in Playwright", sobre el merge-base 85d54e65.
-  - Árbol de trabajo: limpio (git status vacío).
-  - Archivos: el commit tiene los 10 archivos esperados y no incluye ClusterErrors.test.ts ni ClusterGroupErrors.test.ts.
-  - Contenido: comparé Clusters.test.ts en HEAD con la versión que verifiqué antes, y son iguales. Como el árbol está limpio,
-  el resto de archivos también coincide con lo verificado.
-  
-  Estado de los hallazgos
-  
-  ┌────────────┬──────────────────────┬────────────────────────────────────────────────────────────────────────────────┐
-  │ Hallazgo   │ Estado en el gate    │ Evidencia                                                                      │
-  ├────────────┼──────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
-  │ rv-a4aa89c │ fixed                │ Ya no existen postCluster ni postClusterGroup. Las pruebas de listado usan los │
-  │ dfb        │                      │ builders (Clusters.test.ts:49-53, ClusterGroups.test.ts:47-51). Las de         │
-  │ (duplicaci │                      │ creación llaman a create directamente y registran cleanup.delete               │
-  │ ón de      │                      │ (Clusters.test.ts:17-18, :33-34 y ClusterGroups.test.ts:16-17, :31-32).        │
-  │ helpers)   │                      │                                                                                │
-  ├────────────┼──────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
-  │ rv-61bdc33 │ fixed                │ Los rechazos del POST están en Clusters.test.ts:70-117 y                       │
-  │ e36        │                      │ ClusterGroups.test.ts:67-80. Las pruebas 404 están en                          │
-  │ (organizac │                      │ ClusterDeletes.test.ts:32-39 y ClusterGroupDeletes.test.ts:32-39, y en esos    │
-  │ ión de     │                      │ archivos solo se añadieron líneas. Los archivos *Errors se eliminaron.         │
-  │ pruebas)   │                      │                                                                                │
-  ├────────────┼──────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
-  │ rv-4e42619 │ refuted, se conserva │ Sin cambios.                                                                   │
-  │ 65b (tags  │                      │                                                                                │
-  │ @pbi)      │                      │                                                                                │
-  └────────────┴──────────────────────┴────────────────────────────────────────────────────────────────────────────────┘
-  
-  Resultado del gate
-  
-  gate: FAIL (no prxref run on this branch yet)
-  
-  Ya no hay hallazgos del revisor abiertos ni sin veredicto: el aviso anterior de "N open reviewer finding(s)" ha
-  desaparecido.
-  
-  Causa exacta: falta el prxref check de la fase previa al PR. Esta ronda no lo pedía, así que no lo he ejecutado.
-  
-  Acción necesaria (no la he ejecutado):
-  
-  1. Ejecutar infios-sdlc prxref check --phase pre.
-  2. Si informa hallazgos en rojo, verificar cada uno con infios-sdlc prxref verify <id> --fixed|--refuted|--confirmed
-  --evidence "<archivo:línea>".
-  3. Volver a ejecutar infios-sdlc prxref gate y comprobar que da PASS.
-  
-  Veredicto
-  
-  Los tres hallazgos de la revisión están cerrados: dos como fixed y uno como refuted. Mientras el gate siga en FAIL, el
-  informe debe seguir marcado como NEEDS_CHANGES, aunque no queda ningún cambio de código pendiente.
-  
-  Siguen pendientes de documentar en el PR las decisiones abiertas que ya señalé:
-  
-  - La convención de tags y la matriz de trazabilidad.
-  - La interpretación de "blank" en el TC 423716.
-  - Los 15 pasos de logging que no se pueden automatizar.
-  - El mantenimiento de los TCs en ADO.
-  
-  NEEDS_CHANGES
- 
-▸ Credits: turn 5.63 • session 43.23 | Time: 48s
+Necesitamos completar la entrega de AB#518931.
 
-─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · medium · ◔ 19%                                                    /workspaces/dev-portal ·
-(pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
+El commit 7f011d9d está realizado, las 362 pruebas API pasaron y los tres hallazgos del reviewer están cerrados.
 
-›  ask a question or describe a task ↵
+Sin embargo, infios-sdlc prxref gate devuelve FAIL porque no existe una ejecución de PRXREF en esta rama.
+
+Verificamos lo siguiente:
+
+- PRXREF no está instalado.
+- Está deshabilitado en team-config.
+- Mode: advisory.
+- Fail on: never.
+- Endpoint y modelos no configurados.
+- El comando infios-sdlc prxref check --phase pre --base develop falla porque PRXREF no está instalado.
+
+Consulta la documentación y las reglas del framework SDLC para determinar el procedimiento oficial cuando PRXREF está deshabilitado.
+
+Comprueba si podemos publicar la rama y crear el PR bajo esta configuración o si necesitamos una autorización adicional.
+
+Proporciona evidencia documental y recomienda únicamente la acción mínima necesaria.
+
+No instales herramientas, no modifiques configuraciones, no alteres el gate, no modifiques código, no ejecutes pruebas y no hagas push.
+
+Responde en español.
