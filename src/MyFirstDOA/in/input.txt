@@ -1,29 +1,28 @@
-La rama de AB#518931 ya está publicada en GitHub. El commit es 7f011d9d y la rama destino es develop.
+ Requisitos previos pendientes
+  
+  1. Walkthrough. El diff mide 473 líneas en 10 archivos, sobre el umbral de la forma corta (40 líneas y 5 archivos). Por defecto el
+  cuerpo debería llevar el walkthrough validado de pr-walkthrough, que no generé. La descripción de arriba usa en su lugar una tabla
+  por archivo y la matriz. Confirma que esa sustitución es aceptable, porque el skill dice que se opta por no usarlo con
+  --no-walkthrough o una petición equivalente.
+  2. Evidencia. pr-evidence decide respondió "not applicable: no frontend files and no UI acceptance criteria". No requiere acción y
+  ya consta en la descripción.
+  3. pr-ab. El repo no tiene .infios/pr-ab.json. pr-ab cev --decide omitiría el paso, pero escribe un registro en .claude-flow/ y en
+  el cuerpo, y no lo ejecuté. La línea equivalente ya está en la descripción. No requiere acción.
+  4. Revisores. .github/CODEOWNERS asigna /e2e/ a @infios-tools/neptune-qe. Los 10 archivos están bajo e2e/, así que el PR necesita la
+  revisión del equipo QE. El skill pull-requests pide además 2 aprobaciones de developers. Si hay branch protection, lo desconozco.
+  5. Closes AB#518931. pr_link_pattern lo define, pero cerraría el PBI al hacer merge con el AC de Automation Status abierto. #391 no
+  lo usó. La descripción lleva solo Work item:. Decide si lo añades.
+  6. Vínculo con el work item. Tras crear el PR, enlázalo: infios-sdlc ticket pr 518931 --pr <url> (feature.md paso 7). El PBI queda
+  en Committed hasta el merge (feature.md paso 9: no marcar Done a mano).
+  7. Resultados que no verifiqué. Las 362 pruebas y los 29.2 s son datos que me diste. pnpm check y la autoverificación sí los ejecuté
+  yo, con el resultado que cito.
+  
+  Me detengo aquí.
+ 
+▸ Credits: turn 7.64 • session 84.13 | Time: 1m 28s
 
-Estamos preparando manualmente el Pull Request desde GitHub.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 37%                                                                /workspaces/dev-portal ·
+(pbi/518931_automate-manual-clusters-api-test-cases-in-playwright)
 
-Consulta las convenciones oficiales para Pull Requests, los pasos pendientes de pr-check.md, la plantilla del repositorio si existe y los precedentes de los PR #388 y #391.
-
-Prepara la descripción definitiva del PR en inglés, incluyendo:
-
-- Summary.
-- Alcance de los cambios.
-- Matriz de trazabilidad de los 17 Test Cases, incluyendo los work items relacionados y los archivos de pruebas.
-- Decisiones sobre tags.
-- Excepciones de logging y su justificación técnica.
-- Caso obsoleto y discrepancias de los Test Cases.
-- Validaciones: pnpm check y 362 API E2E tests passed en 29.2 segundos.
-- Revisión independiente: dos hallazgos fixed y uno refuted.
-- Autoverificación oficial previa al PR: PASS.
-- PRXREF: no aplicable por estar deshabilitado.
-- Automation Status pendiente de actualizar.
-
-Verifica también si los pasos de evidencia, pr-ab y walkthrough requieren alguna acción adicional antes de crear el PR.
-
-Evita duplicar innecesariamente la documentación publicada en Discussion de AB#518931.
-
-No inventes resultados, no declares satisfechos los criterios pendientes y no agregues requisitos fuera del alcance.
-
-No modifiques archivos, no ejecutes nuevamente las pruebas, no hagas commit, push ni crees el PR.
-
-Entrega la descripción en Markdown, lista para copiar en GitHub, y señala por separado cualquier requisito previo pendiente.
+›  ask a question or describe a task ↵
