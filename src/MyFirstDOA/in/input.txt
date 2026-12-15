@@ -1,1 +1,29 @@
-git push -u origin pbi/518931_automate-manual-clusters-api-test-cases-in-playwright
+La rama de AB#518931 ya está publicada en GitHub. El commit es 7f011d9d y la rama destino es develop.
+
+Estamos preparando manualmente el Pull Request desde GitHub.
+
+Consulta las convenciones oficiales para Pull Requests, los pasos pendientes de pr-check.md, la plantilla del repositorio si existe y los precedentes de los PR #388 y #391.
+
+Prepara la descripción definitiva del PR en inglés, incluyendo:
+
+- Summary.
+- Alcance de los cambios.
+- Matriz de trazabilidad de los 17 Test Cases, incluyendo los work items relacionados y los archivos de pruebas.
+- Decisiones sobre tags.
+- Excepciones de logging y su justificación técnica.
+- Caso obsoleto y discrepancias de los Test Cases.
+- Validaciones: pnpm check y 362 API E2E tests passed en 29.2 segundos.
+- Revisión independiente: dos hallazgos fixed y uno refuted.
+- Autoverificación oficial previa al PR: PASS.
+- PRXREF: no aplicable por estar deshabilitado.
+- Automation Status pendiente de actualizar.
+
+Verifica también si los pasos de evidencia, pr-ab y walkthrough requieren alguna acción adicional antes de crear el PR.
+
+Evita duplicar innecesariamente la documentación publicada en Discussion de AB#518931.
+
+No inventes resultados, no declares satisfechos los criterios pendientes y no agregues requisitos fuera del alcance.
+
+No modifiques archivos, no ejecutes nuevamente las pruebas, no hagas commit, push ni crees el PR.
+
+Entrega la descripción en Markdown, lista para copiar en GitHub, y señala por separado cualquier requisito previo pendiente.
