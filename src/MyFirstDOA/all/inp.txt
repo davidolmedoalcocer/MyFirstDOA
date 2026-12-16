@@ -1,1 +1,3 @@
-Thanks, Justin! I refreshed my PR, but it is still showing the obsolete pipeline under the required checks. Is there anything I need to do to trigger the new pipeline?
+Thanks, Justin! I can confirm that the PR is now using the DS.Web.TrackGuardPortal-Multi pipeline. However, the build is still failing during NuGet restore because the build agent cannot locate the .NET SDK.
+
+Could you please take a look at this issue as well?
