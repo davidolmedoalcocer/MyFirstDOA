@@ -1,8 +1,5 @@
-**What went well?**
-- I successfully pushed my changes to the repository, getting them ready for deployment to the QA environment.
+Hi Charles, the build validation for my TrackGuardPortal PR is failing because the build agent cannot find the .NET SDK or Visual Studio 2015.
 
-**What didn't go well?**
-- I didn't request Snyk access early enough, and I'm currently experiencing delays because the person responsible for approving access is on vacation.
+I checked the pipeline history and found that it already had .NET SDK compatibility issues in July.
 
-**What can be improved?**
-- Identify and request the necessary permissions and tool access earlier in the development process to minimize delays and avoid potential blockers.
+Could you help me resolve this, or let me know who I should contact for assistance?
