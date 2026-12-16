@@ -1,68 +1,713 @@
-Vamos a trabajar en AB#518928 — Automate manual Tenants API test cases in Playwright.
+• Análisis AB#518928: Test Cases de Tenants y Tenant Product Builds
+  
+  No modifiqué archivos del repo, no hice commits y no toqué ADO. Solo escribí archivos temporales en /tmp. La rama está en c2447d3b,
+  igual que develop en origin, con el árbol limpio.
+  
+  0. Limitaciones
+  
+  - Nombre del CSV: el archivo se llama /tmp/518928/AB518928 -TestCases.csv, con un espacio antes del guion. Contiene 23 Test Cases y
+  214 pasos.
+  - ADO no legible: infios-sdlc workitem get 518928 respondió unknown por falta de credenciales, y no tengo el MCP de ADO. No pude
+  leer la descripción ni los AC del PBI. Tampoco pude leer los PBIs vinculados a cada Test Case ni el estado de las suites.
+  - Feedback de Peter: no lo encontré en los PRs #388, #391, #400 ni #402. Apliqué el que me diste.
+  - Ejecución: no corrí las pruebas contra el stack de Docker. playwright --list sí funciona y muestra 104 tests en 10 archivos bajo
+  @tenants y @products.
+  
+  1. Matriz de trazabilidad
+  
+  Siglas: T = Tenants.test.ts, TPB = TenantProductBuilds.test.ts, PR = ProductReferences.test.ts. Todas están en e2e/api/tests/.
+  
+  Resultado: 8 cubiertos, 7 parciales, 7 sin cobertura y 1 obsoleto.
+  
+  ┌────────┬────────────┬───────────────┬──────────────────────────────┬──────────────────────────────────────────────┬────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                    │ Falta                                        │ Acción     │
+  │        │ ento       │               │                              │                                              │            │
+  ├────────┼────────────┼───────────────┼──────────────────────────────┼──────────────────────────────────────────────┼────────────┤
+  ┌────────┬────────────┬───────────────┬──────────────────────────────┬─────────────────────────────────────────────┬────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                    │ Falta                                       │ Acción     │
+  │        │ ento       │               │                              │                                             │            │
+  ├────────┼────────────┼───────────────┼──────────────────────────────┼─────────────────────────────────────────────┼────────────┤
+  │ 413280 │ POST       │ Cubierto      │ T:16 a created tenant has    │ Logs (pasos 6-7). shortName no se asserta.  │ Ninguna    │
+  │        │ Tenant     │               │ the name, customer and       │ isDevPortal ya no existe (TenantDto.cs)     │ prueba     │
+  │        │            │               │ cluster it was posted with   │                                             │ nueva      │
+  ├────────┼────────────┼───────────────┼──────────────────────────────┼─────────────────────────────────────────────┼────────────┤
+  │ 413281 │ POST       │ Sin cobertura │ Solo unit tests de servicio  │ 422 customer o cluster inexistente. 400     │ Pruebas    │
+  │        │ Tenant:    │               │ (TenantServiceTests.cs:345,  │ customerId vacío. 409 nombre duplicado.     │ nuevas (A) │
+  │        │ validacion │               │ 442, 478)                    │ shortName por cluster. Espacios en          │            │
+  ┌────────┬────────────┬───────────────┬───────────────────────────────────────┬───────────────────────────────────────┬────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                             │ Falta                                 │ Acción     │
+  │        │ ento       │               │                                       │                                       │            │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────────┼───────────────────────────────────────┼────────────┤
+  │ 413280 │ POST       │ Cubierto      │ T:16 a created tenant has the name,   │ Logs (pasos 6-7). shortName no se     │ Ninguna    │
+  │        │ Tenant     │               │ customer and cluster it was posted    │ asserta. isDevPortal ya no existe     │ prueba     │
+  │        │            │               │ with                                  │ (TenantDto.cs)                        │ nueva      │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────────┼───────────────────────────────────────┼────────────┤
+  │ 413281 │ POST       │ Sin cobertura │ Solo unit tests de servicio           │ 422 customer o cluster inexistente.   │ Pruebas    │
+  │        │ Tenant:    │               │ (TenantServiceTests.cs:345, 442, 478) │ 400 customerId vacío. 409 nombre      │ nuevas (A) │
+  │        │ validacion │               │                                       │ duplicado. shortName por cluster.     │            │
+  │        │ es         │               │                                       │ Espacios en shortName                 │            │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────────┼───────────────────────────────────────┼────────────┤
+  │ 414988 │ POST TPB   │ Parcial       │ TPB:33 crea 3 asociaciones y las lee  │ useLatest y tenantId nunca se leen.   │ Prueba     │
+  │        │            │               │ con deployedBuildIds                  │ No existe ITenantProductBuild. Logs   │ nueva (B1) │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────────┼───────────────────────────────────────┼────────────┤
+  │ 414989 │ GET lista  │ Parcial       │ ProductQueryOptions.test.ts:37        │ Estructura tenantId, productBuildId,  │ Se cubre   │
+  │        │ TPB        │               │ ($filter, $orderby, $top, $skip,      │ useLatest                             │ con B1     │
+  │        │            │               │ $select, $count)                      │                                       │            │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────────┼───────────────────────────────────────┼────────────┤
+  │ 414990 │ DELETE TPB │ Parcial       │ Se borra de forma incidental en T:176 │ No se asserta que deje de listarse    │ Prueba     │
+  ┌────────┬────────────┬───────────────┬───────────────────────────────────┬────────────────────────────────────┬───────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                         │ Falta                              │ Acción        │
+  │        │ ento       │               │                                   │                                    │               │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────┼───────────────┤
+  │ 413280 │ POST       │ Cubierto      │ T:16 a created tenant has the     │ Logs (pasos 6-7). shortName no se  │ Ninguna       │
+  │        │ Tenant     │               │ name, customer and cluster it was │ asserta. isDevPortal ya no existe  │ prueba nueva  │
+  │        │            │               │ posted with                       │ (TenantDto.cs)                     │               │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────┼───────────────┤
+  │ 413281 │ POST       │ Sin cobertura │ Solo unit tests de servicio       │ 422 customer o cluster             │ Pruebas       │
+  │        │ Tenant:    │               │ (TenantServiceTests.cs:345, 442,  │ inexistente. 400 customerId vacío. │ nuevas (A)    │
+  │        │ validacion │               │ 478)                              │ 409 nombre duplicado. shortName    │               │
+  │        │ es         │               │                                   │ por cluster. Espacios en shortName │               │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────┼───────────────┤
+  │ 414988 │ POST TPB   │ Parcial       │ TPB:33 crea 3 asociaciones y las  │ useLatest y tenantId nunca se      │ Prueba nueva  │
+  │        │            │               │ lee con deployedBuildIds          │ leen. No existe                    │ (B1)          │
+  │        │            │               │                                   │ ITenantProductBuild. Logs          │               │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────┼───────────────┤
+  │ 414989 │ GET lista  │ Parcial       │ ProductQueryOptions.test.ts:37    │ Estructura tenantId,               │ Se cubre con  │
+  │        │ TPB        │               │ ($filter, $orderby, $top, $skip,  │ productBuildId, useLatest          │ B1            │
+  │        │            │               │ $select, $count)                  │                                    │               │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────┼───────────────┤
+  │ 414990 │ DELETE TPB │ Parcial       │ Se borra de forma incidental en   │ No se asserta que deje de listarse │ Prueba nueva  │
+  │        │            │               │ T:176 y PR:143                    │                                    │ (D1)          │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────┼───────────────┤
+  │ 420792 │ TPB:       │ Sin cobertura │ Producto global en tenants de     │ 422 Product belongs to a different │ Prueba nueva  │
+  │        │ producto   │               │ distintos customers: TPB:33       │ customer than the tenant.. Éxito   │ (B2)          │
+  │        │ de otro    │               │                                   │ con el mismo customer. Logs        │               │
+  │        │ customer   │               │                                   │                                    │               │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────┼───────────────┤
+  │ 421399 │ Borrar     │ Cubierto      │ PR:76-97 a Product and its Build  │ Estado 409 y mensaje del TC        │ Ninguna       │
+  │        │ Product    │               │ cannot be deleted while a tenant  │ obsoletos                          │               │
+  │        │ bloqueado  │               │ uses them (422,                   │                                    │               │
+  │        │            │               │ hasReferences)                  │                                       │              │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────┼───────────────────────────────────────┼──────────────┤
+  │ 423325 │ Borrar     │ Cubierto      │ PR:76-97, líneas 89-90 y 94     │ Log obsoleto                          │ Ninguna      │
+  │        │ ProductBui │               │                                 │                                       │              │
+  │        │ ld         │               │                                 │                                       │              │
+  │        │ bloqueado  │               │                                 │                                       │              │
+  ┌────────┬────────────┬───────────────┬───────────────────────────────────┬──────────────────────────────────────┬──────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                         │ Falta                                │ Acción       │
+  │        │ ento       │               │                                   │                                      │              │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 413280 │ POST       │ Cubierto      │ T:16 a created tenant has the     │ Logs (pasos 6-7). shortName no se    │ Ninguna      │
+  │        │ Tenant     │               │ name, customer and cluster it was │ asserta. isDevPortal ya no existe    │ prueba nueva │
+  │        │            │               │ posted with                       │ (TenantDto.cs)                       │              │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 413281 │ POST       │ Sin cobertura │ Solo unit tests de servicio       │ 422 customer o cluster inexistente.  │ Pruebas      │
+  │        │ Tenant:    │               │ (TenantServiceTests.cs:345, 442,  │ 400 customerId vacío. 409 nombre     │ nuevas (A)   │
+  │        │ validacion │               │ 478)                              │ duplicado. shortName por cluster.    │              │
+  │        │ es         │               │                                   │ Espacios en shortName                │              │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 414988 │ POST TPB   │ Parcial       │ TPB:33 crea 3 asociaciones y las  │ useLatest y tenantId nunca se leen.  │ Prueba nueva │
+  │        │            │               │ lee con deployedBuildIds          │ No existe ITenantProductBuild. Logs  │ (B1)         │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 414989 │ GET lista  │ Parcial       │ ProductQueryOptions.test.ts:37    │ Estructura tenantId, productBuildId, │ Se cubre con │
+  │        │ TPB        │               │ ($filter, $orderby, $top, $skip,  │ useLatest                            │ B1           │
+  │        │            │               │ $select, $count)                  │                                      │              │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 414990 │ DELETE TPB │ Parcial       │ Se borra de forma incidental en   │ No se asserta que deje de listarse   │ Prueba nueva │
+  │        │            │               │ T:176 y PR:143                    │                                      │ (D1)         │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 420792 │ TPB:       │ Sin cobertura │ Producto global en tenants de     │ 422 Product belongs to a different   │ Prueba nueva │
+  │        │ producto   │               │ distintos customers: TPB:33       │ customer than the tenant.. Éxito con │ (B2)         │
+  │        │ de otro    │               │                                   │ el mismo customer. Logs              │              │
+  │        │ customer   │               │                                   │                                      │              │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 421399 │ Borrar     │ Cubierto      │ PR:76-97 a Product and its Build  │ Estado 409 y mensaje del TC          │ Ninguna      │
+  │        │ Product    │               │ cannot be deleted while a tenant  │ obsoletos                            │              │
+  │        │ bloqueado  │               │ uses them (422,                   │                                      │              │
+  │        │            │               │ ProductErrors.inUse, get,         │                                      │              │
+  │        │            │               │ hasReferences)                    │                                      │              │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 423325 │ Borrar     │ Cubierto      │ PR:76-97, líneas 89-90 y 94       │ Log obsoleto                         │ Ninguna      │
+  │        │ ProductBui │               │                                   │                                      │              │
+  │        │ ld         │               │                                   │                                      │              │
+  │        │ bloqueado  │               │                                   │                                      │              │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  │ 423326 │ Borrar     │ Cubierto      │ T:150-177 (422 y mensaje exacto;  │ El paso 7 no se asserta: no hay get  │ Ajuste de 1  │
+  │        │ Tenant     │               │ el delete final de la asociación  │ del tenant tras el 422               │ línea (H,    │
+  │        │ bloqueado  │               │ prueba que sigue existiendo)      │                                      │ pendiente de │
+  │        │            │               │                                   │                                      │ autorización │
+  │        │            │               │                                   │                                      │ )            │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼──────────────────────────────────────┼──────────────┤
+  ┌────────┬────────────┬───────────────┬─────────────────────────────────────┬─────────────────────────────────────┬─────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                           │ Falta                               │ Acción      │
+  │        │ ento       │               │                                     │                                     │             │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 413280 │ POST       │ Cubierto      │ T:16 a created tenant has the name, │ Logs (pasos 6-7). shortName no se   │ Ninguna     │
+  │        │ Tenant     │               │ customer and cluster it was posted  │ asserta. isDevPortal ya no existe   │ prueba      │
+  │        │            │               │ with                                │ (TenantDto.cs)                      │ nueva       │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 413281 │ POST       │ Sin cobertura │ Solo unit tests de servicio         │ 422 customer o cluster inexistente. │ Pruebas     │
+  │        │ Tenant:    │               │ (TenantServiceTests.cs:345, 442,    │ 400 customerId vacío. 409 nombre    │ nuevas (A)  │
+  │        │ validacion │               │ 478)                                │ duplicado. shortName por cluster.   │             │
+  │        │ es         │               │                                     │ Espacios en shortName               │             │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 414988 │ POST TPB   │ Parcial       │ TPB:33 crea 3 asociaciones y las    │ useLatest y tenantId nunca se leen. │ Prueba      │
+  │        │            │               │ lee con deployedBuildIds            │ No existe ITenantProductBuild. Logs │ nueva (B1)  │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 414989 │ GET lista  │ Parcial       │ ProductQueryOptions.test.ts:37      │ Estructura tenantId,                │ Se cubre    │
+  │        │ TPB        │               │ ($filter, $orderby, $top, $skip,    │ productBuildId, useLatest           │ con B1      │
+  │        │            │               │ $select, $count)                    │                                     │             │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 414990 │ DELETE TPB │ Parcial       │ Se borra de forma incidental en     │ No se asserta que deje de listarse  │ Prueba      │
+  │        │            │               │ T:176 y PR:143                      │                                     │ nueva (D1)  │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 420792 │ TPB:       │ Sin cobertura │ Producto global en tenants de       │ 422 Product belongs to a different  │ Prueba      │
+  │        │ producto   │               │ distintos customers: TPB:33         │ customer than the tenant.. Éxito    │ nueva (B2)  │
+  │        │ de otro    │               │                                     │ con el mismo customer. Logs         │             │
+  │        │ customer   │               │                                     │                                     │             │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 421399 │ Borrar     │ Cubierto      │ PR:76-97 a Product and its Build    │ Estado 409 y mensaje del TC         │ Ninguna     │
+  │        │ Product    │               │ cannot be deleted while a tenant    │ obsoletos                           │             │
+  │        │ bloqueado  │               │ uses them (422,                     │                                     │             │
+  │        │            │               │ ProductErrors.inUse, get,           │                                     │             │
+  │        │            │               │ hasReferences)                      │                                     │             │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423325 │ Borrar     │ Cubierto      │ PR:76-97, líneas 89-90 y 94         │ Log obsoleto                        │ Ninguna     │
+  │        │ ProductBui │               │                                     │                                     │             │
+  │        │ ld         │               │                                     │                                     │             │
+  │        │ bloqueado  │               │                                     │                                     │             │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423326 │ Borrar     │ Cubierto      │ T:150-177 (422 y mensaje exacto; el │ El paso 7 no se asserta: no hay get │ Ajuste de 1 │
+  │        │ Tenant     │               │ delete final de la asociación       │ del tenant tras el 422              │ línea (H,   │
+  │        │ bloqueado  │               │ prueba que sigue existiendo)        │                                     │ pendiente   │
+  │        │            │               │                                     │                                     │ de          │
+  │        │            │               │                                     │                                     │ autorizació │
+  │        │            │               │                                     │                                     │ n)          │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423327 │ TPB:       │ Cubierto      │ TPB:33, líneas 54-60 (422           │ TC dice 400 y otro texto            │ Ninguna     │
+  │        │ producto   │               │ productAlreadyOnTenant,             │                                     │             │
+  │        │ duplicado  │               │ deployedBuildIds sin cambio)        │                                     │             │
+  ├────────┼────────────┼───────────────┼─────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423637 │ Borrar     │ Sin cobertura │ Solo cleanup                        │ 422 con Customer cannot be deleted  │ Prueba      │
+  │        │ Customer   │               │                                     │ while it has Tenant and Product     │ nueva (E)   │
+  │        │ bloqueado  │               │                                     │ associations (sin punto final). El  │             │
+  │        │            │               │                                     │ customer y la asociación siguen     │             │
+  ┌────────┬────────────┬───────────────┬────────────────────────────────────┬─────────────────────────────────────┬─────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                          │ Falta                               │ Acción      │
+  │        │ ento       │               │                                    │                                     │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 413280 │ POST       │ Cubierto      │ T:16 a created tenant has the      │ Logs (pasos 6-7). shortName no se   │ Ninguna     │
+  │        │ Tenant     │               │ name, customer and cluster it was  │ asserta. isDevPortal ya no existe   │ prueba      │
+  │        │            │               │ posted with                        │ (TenantDto.cs)                      │ nueva       │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 413281 │ POST       │ Sin cobertura │ Solo unit tests de servicio        │ 422 customer o cluster inexistente. │ Pruebas     │
+  │        │ Tenant:    │               │ (TenantServiceTests.cs:345, 442,   │ 400 customerId vacío. 409 nombre    │ nuevas (A)  │
+  │        │ validacion │               │ 478)                               │ duplicado. shortName por cluster.   │             │
+  │        │ es         │               │                                    │ Espacios en shortName               │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 414988 │ POST TPB   │ Parcial       │ TPB:33 crea 3 asociaciones y las   │ useLatest y tenantId nunca se leen. │ Prueba      │
+  │        │            │               │ lee con deployedBuildIds           │ No existe ITenantProductBuild. Logs │ nueva (B1)  │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 414989 │ GET lista  │ Parcial       │ ProductQueryOptions.test.ts:37     │ Estructura tenantId,                │ Se cubre    │
+  │        │ TPB        │               │ ($filter, $orderby, $top, $skip,   │ productBuildId, useLatest           │ con B1      │
+  │        │            │               │ $select, $count)                   │                                     │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 414990 │ DELETE TPB │ Parcial       │ Se borra de forma incidental en    │ No se asserta que deje de listarse  │ Prueba      │
+  │        │            │               │ T:176 y PR:143                     │                                     │ nueva (D1)  │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 420792 │ TPB:       │ Sin cobertura │ Producto global en tenants de      │ 422 Product belongs to a different  │ Prueba      │
+  │        │ producto   │               │ distintos customers: TPB:33        │ customer than the tenant.. Éxito    │ nueva (B2)  │
+  │        │ de otro    │               │                                    │ con el mismo customer. Logs         │             │
+  │        │ customer   │               │                                    │                                     │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 421399 │ Borrar     │ Cubierto      │ PR:76-97 a Product and its Build   │ Estado 409 y mensaje del TC         │ Ninguna     │
+  │        │ Product    │               │ cannot be deleted while a tenant   │ obsoletos                           │             │
+  │        │ bloqueado  │               │ uses them (422,                    │                                     │             │
+  │        │            │               │ ProductErrors.inUse, get,          │                                     │             │
+  │        │            │               │ hasReferences)                     │                                     │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423325 │ Borrar     │ Cubierto      │ PR:76-97, líneas 89-90 y 94        │ Log obsoleto                        │ Ninguna     │
+  │        │ ProductBui │               │                                    │                                     │             │
+  │        │ ld         │               │                                    │                                     │             │
+  │        │ bloqueado  │               │                                    │                                     │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423326 │ Borrar     │ Cubierto      │ T:150-177 (422 y mensaje exacto;   │ El paso 7 no se asserta: no hay get │ Ajuste de 1 │
+  │        │ Tenant     │               │ el delete final de la asociación   │ del tenant tras el 422              │ línea (H,   │
+  │        │ bloqueado  │               │ prueba que sigue existiendo)       │                                     │ pendiente   │
+  │        │            │               │                                    │                                     │ de          │
+  │        │            │               │                                    │                                     │ autorizació │
+  │        │            │               │                                    │                                     │ n)          │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423327 │ TPB:       │ Cubierto      │ TPB:33, líneas 54-60 (422          │ TC dice 400 y otro texto            │ Ninguna     │
+  │        │ producto   │               │ productAlreadyOnTenant,            │                                     │             │
+  │        │ duplicado  │               │ deployedBuildIds sin cambio)       │                                     │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 423637 │ Borrar     │ Sin cobertura │ Solo cleanup                       │ 422 con Customer cannot be deleted  │ Prueba      │
+  │        │ Customer   │               │                                    │ while it has Tenant and Product     │ nueva (E)   │
+  │        │ bloqueado  │               │                                    │ associations (sin punto final). El  │             │
+  │        │            │               │                                    │ customer y la asociación siguen     │             │
+  │        │            │               │                                    │ existiendo                          │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 424399 │ YAML con   │ Parcial       │ ApiClientActions.test.ts:141-165   │ download=true, nombre               │ Opción en   │
+  │        │ download=t │               │ (nombre y shortName del tenant,    │ deployment-request-{id}.yaml y      │ actions.ts  │
+  │        │ rue        │               │ producto).                         │ tenant id. getRequest               │ y prueba    │
+  │        │            │               │ DeploymentRequestManifest.test.ts: │ (actions.ts:71) no acepta download  │ nueva (G)   │
+  │        │            │               │ 8-41 (config y secrets)            │                                     │             │
+  ├────────┼────────────┼───────────────┼────────────────────────────────────┼─────────────────────────────────────┼─────────────┤
+  │ 424403 │ POST       │ Obsoleto      │ El endpoint no existe:             │ Todo                                │ Ninguna     │
+  │        │ /OData/Ten │               │ TenantDeploymentController.cs solo │                                     │ prueba.     │
+  ┌────────┬────────────┬───────────────┬───────────────────────────────────┬────────────────────────────────────────┬─────────────┐
+  │ ID     │ Comportami │ Cobertura     │ Evidencia                         │ Falta                                  │ Acción      │
+  │        │ ento       │               │                                   │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 413280 │ POST       │ Cubierto      │ T:16 a created tenant has the     │ Logs (pasos 6-7). shortName no se      │ Ninguna     │
+  │        │ Tenant     │               │ name, customer and cluster it was │ asserta. isDevPortal ya no existe      │ prueba      │
+  │        │            │               │ posted with                       │ (TenantDto.cs)                         │ nueva       │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 413281 │ POST       │ Sin cobertura │ Solo unit tests de servicio       │ 422 customer o cluster inexistente.    │ Pruebas     │
+  │        │ Tenant:    │               │ (TenantServiceTests.cs:345, 442,  │ 400 customerId vacío. 409 nombre       │ nuevas (A)  │
+  │        │ validacion │               │ 478)                              │ duplicado. shortName por cluster.      │             │
+  │        │ es         │               │                                   │ Espacios en shortName                  │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 414988 │ POST TPB   │ Parcial       │ TPB:33 crea 3 asociaciones y las  │ useLatest y tenantId nunca se leen. No │ Prueba      │
+  │        │            │               │ lee con deployedBuildIds          │ existe ITenantProductBuild. Logs       │ nueva (B1)  │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 414989 │ GET lista  │ Parcial       │ ProductQueryOptions.test.ts:37    │ Estructura tenantId, productBuildId,   │ Se cubre    │
+  │        │ TPB        │               │ ($filter, $orderby, $top, $skip,  │ useLatest                              │ con B1      │
+  │        │            │               │ $select, $count)                  │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 414990 │ DELETE TPB │ Parcial       │ Se borra de forma incidental en   │ No se asserta que deje de listarse     │ Prueba      │
+  │        │            │               │ T:176 y PR:143                    │                                        │ nueva (D1)  │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 420792 │ TPB:       │ Sin cobertura │ Producto global en tenants de     │ 422 Product belongs to a different     │ Prueba      │
+  │        │ producto   │               │ distintos customers: TPB:33       │ customer than the tenant.. Éxito con   │ nueva (B2)  │
+  │        │ de otro    │               │                                   │ el mismo customer. Logs                │             │
+  │        │ customer   │               │                                   │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 421399 │ Borrar     │ Cubierto      │ PR:76-97 a Product and its Build  │ Estado 409 y mensaje del TC obsoletos  │ Ninguna     │
+  │        │ Product    │               │ cannot be deleted while a tenant  │                                        │             │
+  │        │ bloqueado  │               │ uses them (422,                   │                                        │             │
+  │        │            │               │ ProductErrors.inUse, get,         │                                        │             │
+  │        │            │               │ hasReferences)                    │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 423325 │ Borrar     │ Cubierto      │ PR:76-97, líneas 89-90 y 94       │ Log obsoleto                           │ Ninguna     │
+  │        │ ProductBui │               │                                   │                                        │             │
+  │        │ ld         │               │                                   │                                        │             │
+  │        │ bloqueado  │               │                                   │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 423326 │ Borrar     │ Cubierto      │ T:150-177 (422 y mensaje exacto;  │ El paso 7 no se asserta: no hay get    │ Ajuste de 1 │
+  │        │ Tenant     │               │ el delete final de la asociación  │ del tenant tras el 422                 │ línea (H,   │
+  │        │ bloqueado  │               │ prueba que sigue existiendo)      │                                        │ pendiente   │
+  │        │            │               │                                   │                                        │ de          │
+  │        │            │               │                                   │                                        │ autorizació │
+  │        │            │               │                                   │                                        │ n)          │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 423327 │ TPB:       │ Cubierto      │ TPB:33, líneas 54-60 (422         │ TC dice 400 y otro texto               │ Ninguna     │
+  │        │ producto   │               │ productAlreadyOnTenant,           │                                        │             │
+  │        │ duplicado  │               │ deployedBuildIds sin cambio)      │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 423637 │ Borrar     │ Sin cobertura │ Solo cleanup                      │ 422 con Customer cannot be deleted     │ Prueba      │
+  │        │ Customer   │               │                                   │ while it has Tenant and Product        │ nueva (E)   │
+  │        │ bloqueado  │               │                                   │ associations (sin punto final). El     │             │
+  │        │            │               │                                   │ customer y la asociación siguen        │             │
+  │        │            │               │                                   │ existiendo                             │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 424399 │ YAML con   │ Parcial       │ ApiClientActions.test.ts:141-165  │ download=true, nombre                  │ Opción en   │
+  │        │ download=t │               │ (nombre y shortName del tenant,   │ deployment-request-{id}.yaml y tenant  │ actions.ts  │
+  │        │ rue        │               │ producto).                        │ id. getRequest (actions.ts:71) no      │ y prueba    │
+  │        │            │               │ DeploymentRequestManifest.test.ts │ acepta download                        │ nueva (G)   │
+  │        │            │               │ :8-41 (config y secrets)          │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 424403 │ POST       │ Obsoleto      │ El endpoint no existe:            │ Todo                                   │ Ninguna     │
+  │        │ /OData/Ten │               │ TenantDeploymentController.cs     │                                        │ prueba.     │
+  │        │ antDeploym │               │ solo tiene Submit, MarkApproved,  │                                        │ Reportar a  │
+  │        │ ent        │               │ etc. y GET request/{id}. Lo       │                                        │ Quality     │
+  │        │            │               │ reemplazó el commit 5a740b2a      │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 427320 │ DELETE     │ Cubierto      │ T:139 a deleted tenant returns    │ Logs                                   │ Ninguna     │
+  │        │ Tenant     │               │ 404                               │                                        │             │
+  ├────────┼────────────┼───────────────┼───────────────────────────────────┼────────────────────────────────────────┼─────────────┤
+  │ 427873 │ Mismo      │ Cubierto      │ TPB:33, líneas 47-50              │ Logs                                   │ Ninguna     │
+  │        │ producto   │               │                                   │                                        │             │
+  │        │ en varios  │               │                                   │                                        │             │
+  │        │ tenants    │               │                                   │                                        │             │
+  ┌────────┬────────────┬────────────┬─────────────────────────────────────┬──────────────────────────────────────────┬─────────────┐
+  │ ID     │ Comportami │ Cobertura  │ Evidencia                           │ Falta                                    │ Acción      │
+  │        │ ento       │            │                                     │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 413280 │ POST       │ Cubierto   │ T:16 a created tenant has the name, │ Logs (pasos 6-7). shortName no se        │ Ninguna     │
+  │        │ Tenant     │            │ customer and cluster it was posted  │ asserta. isDevPortal ya no existe        │ prueba      │
+  │        │            │            │ with                                │ (TenantDto.cs)                           │ nueva       │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 413281 │ POST       │ Sin        │ Solo unit tests de servicio         │ 422 customer o cluster inexistente. 400  │ Pruebas     │
+  │        │ Tenant:    │ cobertura  │ (TenantServiceTests.cs:345, 442,    │ customerId vacío. 409 nombre duplicado.  │ nuevas (A)  │
+  │        │ validacion │            │ 478)                                │ shortName por cluster. Espacios en       │             │
+  │        │ es         │            │                                     │ shortName                                │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 414988 │ POST TPB   │ Parcial    │ TPB:33 crea 3 asociaciones y las    │ useLatest y tenantId nunca se leen. No   │ Prueba      │
+  │        │            │            │ lee con deployedBuildIds            │ existe ITenantProductBuild. Logs         │ nueva (B1)  │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 414989 │ GET lista  │ Parcial    │ ProductQueryOptions.test.ts:37      │ Estructura tenantId, productBuildId,     │ Se cubre    │
+  │        │ TPB        │            │ ($filter, $orderby, $top, $skip,    │ useLatest                                │ con B1      │
+  │        │            │            │ $select, $count)                    │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 414990 │ DELETE TPB │ Parcial    │ Se borra de forma incidental en     │ No se asserta que deje de listarse       │ Prueba      │
+  │        │            │            │ T:176 y PR:143                      │                                          │ nueva (D1)  │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 420792 │ TPB:       │ Sin        │ Producto global en tenants de       │ 422 Product belongs to a different       │ Prueba      │
+  │        │ producto   │ cobertura  │ distintos customers: TPB:33         │ customer than the tenant.. Éxito con el  │ nueva (B2)  │
+  │        │ de otro    │            │                                     │ mismo customer. Logs                     │             │
+  │        │ customer   │            │                                     │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 421399 │ Borrar     │ Cubierto   │ PR:76-97 a Product and its Build    │ Estado 409 y mensaje del TC obsoletos    │ Ninguna     │
+  │        │ Product    │            │ cannot be deleted while a tenant    │                                          │             │
+  │        │ bloqueado  │            │ uses them (422,                     │                                          │             │
+  │        │            │            │ ProductErrors.inUse, get,           │                                          │             │
+  │        │            │            │ hasReferences)                      │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 423325 │ Borrar     │ Cubierto   │ PR:76-97, líneas 89-90 y 94         │ Log obsoleto                             │ Ninguna     │
+  │        │ ProductBui │            │                                     │                                          │             │
+  │        │ ld         │            │                                     │                                          │             │
+  │        │ bloqueado  │            │                                     │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 423326 │ Borrar     │ Cubierto   │ T:150-177 (422 y mensaje exacto; el │ El paso 7 no se asserta: no hay get del  │ Ajuste de 1 │
+  │        │ Tenant     │            │ delete final de la asociación       │ tenant tras el 422                       │ línea (H,   │
+  │        │ bloqueado  │            │ prueba que sigue existiendo)        │                                          │ pendiente   │
+  │        │            │            │                                     │                                          │ de          │
+  │        │            │            │                                     │                                          │ autorizació │
+  │        │            │            │                                     │                                          │ n)          │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 423327 │ TPB:       │ Cubierto   │ TPB:33, líneas 54-60 (422           │ TC dice 400 y otro texto                 │ Ninguna     │
+  │        │ producto   │            │ productAlreadyOnTenant,             │                                          │             │
+  │        │ duplicado  │            │ deployedBuildIds sin cambio)        │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 423637 │ Borrar     │ Sin        │ Solo cleanup                        │ 422 con Customer cannot be deleted while │ Prueba      │
+  │        │ Customer   │ cobertura  │                                     │ it has Tenant and Product associations   │ nueva (E)   │
+  │        │ bloqueado  │            │                                     │ (sin punto final). El customer y la      │             │
+  │        │            │            │                                     │ asociación siguen existiendo             │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 424399 │ YAML con   │ Parcial    │ ApiClientActions.test.ts:141-165    │ download=true, nombre                    │ Opción en   │
+  │        │ download=t │            │ (nombre y shortName del tenant,     │ deployment-request-{id}.yaml y tenant    │ actions.ts  │
+  │        │ rue        │            │ producto).                          │ id. getRequest (actions.ts:71) no acepta │ y prueba    │
+  │        │            │            │ DeploymentRequestManifest.test.ts:8 │ download                                 │ nueva (G)   │
+  │        │            │            │ -41 (config y secrets)              │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 424403 │ POST       │ Obsoleto   │ El endpoint no existe:              │ Todo                                     │ Ninguna     │
+  │        │ /OData/Ten │            │ TenantDeploymentController.cs solo  │                                          │ prueba.     │
+  │        │ antDeploym │            │ tiene Submit, MarkApproved, etc. y  │                                          │ Reportar a  │
+  │        │ ent        │            │ GET request/{id}. Lo reemplazó el   │                                          │ Quality     │
+  │        │            │            │ commit 5a740b2a                     │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 427320 │ DELETE     │ Cubierto   │ T:139 a deleted tenant returns 404  │ Logs                                     │ Ninguna     │
+  │        │ Tenant     │            │                                     │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 427873 │ Mismo      │ Cubierto   │ TPB:33, líneas 47-50                │ Logs                                     │ Ninguna     │
+  │        │ producto   │            │                                     │                                          │             │
+  │        │ en varios  │            │                                     │                                          │             │
+  │        │ tenants    │            │                                     │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 429706 │ POST       │ Sin        │ Es el mismo escenario HTTP que      │ Parte HTTP igual a 413281. Logs no       │ Se cubre    │
+  │        │ Tenant:    │ cobertura  │ 413281, con 409 correcto            │ automatizables                           │ con A       │
+  │        │ logs de    │            │                                     │                                          │             │
+  │        │ validación │            │                                     │                                          │             │
+  ├────────┼────────────┼────────────┼─────────────────────────────────────┼──────────────────────────────────────────┼─────────────┤
+  │ 434206 │ POST TPB:  │ Parcial    │ TPB:14 (422 tenant y build          │ Producto de otro customer (B2). TC dice  │ B2          │
+  │        │ logs de    │            │ inexistentes), TPB:33 (duplicado)   │ Product build does not exist., pero el   │             │
+  │        │ validación │            │                                     │ servicio responde Product version does   │             │
+  ┌────────┬────────────┬────────────┬────────────────────────────────────┬────────────────────────────────────────────┬─────────────┐
+  │ ID     │ Comportami │ Cobertura  │ Evidencia                          │ Falta                                      │ Acción      │
+  │        │ ento       │            │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 413280 │ POST       │ Cubierto   │ T:16 a created tenant has the      │ Logs (pasos 6-7). shortName no se asserta. │ Ninguna     │
+  │        │ Tenant     │            │ name, customer and cluster it was  │ isDevPortal ya no existe (TenantDto.cs)    │ prueba      │
+  │        │            │            │ posted with                        │                                            │ nueva       │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 413281 │ POST       │ Sin        │ Solo unit tests de servicio        │ 422 customer o cluster inexistente. 400    │ Pruebas     │
+  │        │ Tenant:    │ cobertura  │ (TenantServiceTests.cs:345, 442,   │ customerId vacío. 409 nombre duplicado.    │ nuevas (A)  │
+  │        │ validacion │            │ 478)                               │ shortName por cluster. Espacios en         │             │
+  │        │ es         │            │                                    │ shortName                                  │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 414988 │ POST TPB   │ Parcial    │ TPB:33 crea 3 asociaciones y las   │ useLatest y tenantId nunca se leen. No     │ Prueba      │
+  │        │            │            │ lee con deployedBuildIds           │ existe ITenantProductBuild. Logs           │ nueva (B1)  │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 414989 │ GET lista  │ Parcial    │ ProductQueryOptions.test.ts:37     │ Estructura tenantId, productBuildId,       │ Se cubre    │
+  │        │ TPB        │            │ ($filter, $orderby, $top, $skip,   │ useLatest                                  │ con B1      │
+  │        │            │            │ $select, $count)                   │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 414990 │ DELETE TPB │ Parcial    │ Se borra de forma incidental en    │ No se asserta que deje de listarse         │ Prueba      │
+  │        │            │            │ T:176 y PR:143                     │                                            │ nueva (D1)  │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 420792 │ TPB:       │ Sin        │ Producto global en tenants de      │ 422 Product belongs to a different         │ Prueba      │
+  │        │ producto   │ cobertura  │ distintos customers: TPB:33        │ customer than the tenant.. Éxito con el    │ nueva (B2)  │
+  │        │ de otro    │            │                                    │ mismo customer. Logs                       │             │
+  │        │ customer   │            │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 421399 │ Borrar     │ Cubierto   │ PR:76-97 a Product and its Build   │ Estado 409 y mensaje del TC obsoletos      │ Ninguna     │
+  │        │ Product    │            │ cannot be deleted while a tenant   │                                            │             │
+  │        │ bloqueado  │            │ uses them (422,                    │                                            │             │
+  │        │            │            │ ProductErrors.inUse, get,          │                                            │             │
+  │        │            │            │ hasReferences)                     │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 423325 │ Borrar     │ Cubierto   │ PR:76-97, líneas 89-90 y 94        │ Log obsoleto                               │ Ninguna     │
+  │        │ ProductBui │            │                                    │                                            │             │
+  │        │ ld         │            │                                    │                                            │             │
+  │        │ bloqueado  │            │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 423326 │ Borrar     │ Cubierto   │ T:150-177 (422 y mensaje exacto;   │ El paso 7 no se asserta: no hay get del    │ Ajuste de 1 │
+  │        │ Tenant     │            │ el delete final de la asociación   │ tenant tras el 422                         │ línea (H,   │
+  │        │ bloqueado  │            │ prueba que sigue existiendo)       │                                            │ pendiente   │
+  │        │            │            │                                    │                                            │ de          │
+  │        │            │            │                                    │                                            │ autorizació │
+  │        │            │            │                                    │                                            │ n)          │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 423327 │ TPB:       │ Cubierto   │ TPB:33, líneas 54-60 (422          │ TC dice 400 y otro texto                   │ Ninguna     │
+  │        │ producto   │            │ productAlreadyOnTenant,            │                                            │             │
+  │        │ duplicado  │            │ deployedBuildIds sin cambio)       │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 423637 │ Borrar     │ Sin        │ Solo cleanup                       │ 422 con Customer cannot be deleted while   │ Prueba      │
+  │        │ Customer   │ cobertura  │                                    │ it has Tenant and Product associations     │ nueva (E)   │
+  │        │ bloqueado  │            │                                    │ (sin punto final). El customer y la        │             │
+  │        │            │            │                                    │ asociación siguen existiendo               │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 424399 │ YAML con   │ Parcial    │ ApiClientActions.test.ts:141-165   │ download=true, nombre                      │ Opción en   │
+  │        │ download=t │            │ (nombre y shortName del tenant,    │ deployment-request-{id}.yaml y tenant id.  │ actions.ts  │
+  │        │ rue        │            │ producto).                         │ getRequest (actions.ts:71) no acepta       │ y prueba    │
+  │        │            │            │ DeploymentRequestManifest.test.ts: │ download                                   │ nueva (G)   │
+  │        │            │            │ 8-41 (config y secrets)            │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 424403 │ POST       │ Obsoleto   │ El endpoint no existe:             │ Todo                                       │ Ninguna     │
+  │        │ /OData/Ten │            │ TenantDeploymentController.cs solo │                                            │ prueba.     │
+  │        │ antDeploym │            │ tiene Submit, MarkApproved, etc. y │                                            │ Reportar a  │
+  │        │ ent        │            │ GET request/{id}. Lo reemplazó el  │                                            │ Quality     │
+  │        │            │            │ commit 5a740b2a                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 427320 │ DELETE     │ Cubierto   │ T:139 a deleted tenant returns 404 │ Logs                                       │ Ninguna     │
+  │        │ Tenant     │            │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 427873 │ Mismo      │ Cubierto   │ TPB:33, líneas 47-50               │ Logs                                       │ Ninguna     │
+  │        │ producto   │            │                                    │                                            │             │
+  │        │ en varios  │            │                                    │                                            │             │
+  │        │ tenants    │            │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 429706 │ POST       │ Sin        │ Es el mismo escenario HTTP que     │ Parte HTTP igual a 413281. Logs no         │ Se cubre    │
+  │        │ Tenant:    │ cobertura  │ 413281, con 409 correcto           │ automatizables                             │ con A       │
+  │        │ logs de    │            │                                    │                                            │             │
+  │        │ validación │            │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 434206 │ POST TPB:  │ Parcial    │ TPB:14 (422 tenant y build         │ Producto de otro customer (B2). TC dice    │ B2          │
+  │        │ logs de    │            │ inexistentes), TPB:33 (duplicado)  │ Product build does not exist., pero el     │             │
+  │        │ validación │            │                                    │ servicio responde Product version does not │             │
+  │        │            │            │                                    │ exist. (TenantProductBuildService.cs:116)  │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 434214 │ DELETE TPB │ Sin        │ Ninguna                            │ 404 Tenant product build not found. (el    │ Prueba      │
+  │        │ inexistent │ cobertura  │                                    │ título del TC dice 400)                    │ nueva (D2)  │
+  │        │ e          │            │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 434216 │ DELETE     │ Cubierto   │ T:150 DELETE refuses a missing     │ Logs                                       │ Ninguna     │
+  │        │ Tenant:    │            │ tenant and a tenant in use (Tenant │                                            │             │
+  │        │ 404 y 422  │            │ not found., línea 160; ...product  │                                            │             │
+  │        │            │            │ associations., línea 173)          │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 451563 │ PATCH      │ Parcial    │ T:69-104 cubre name, shortName y   │ customerId y clusterId. No se verifica que │ Ajuste (F)  │
+  │        │ Tenant     │ (no está   │ ambos                              │ los demás campos queden igual: el bucle de │             │
+  │        │            │ en tu      │                                    │ las líneas 100-102 solo revisa lo enviado  │             │
+  │        │            │ lista)     │                                    │                                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 451564 │ PUT Tenant │ Parcial    │ T:106-137                          │ La línea 116 solo hace toContain('The      │ Ajuste (F)  │
+  │        │            │            │                                    │ ShortName field is required.'). La línea   │             │
+  │        │            │            │                                    │ 119 hace get sin ninguna aserción, así que │             │
+  │        │            │            │                                    │ no prueba que no hubo cambios (riesgo de   │             │
+  │        │            │            │                                    │ falso positivo)                            │             │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 451579 │ PUT TPB    │ Sin        │ Ninguna                            │ 400 por body incompleto. Éxito al cambiar  │ Prueba      │
+  │        │            │ cobertura  │                                    │ useLatest                                  │ nueva (C1)  │
+  ├────────┼────────────┼────────────┼────────────────────────────────────┼────────────────────────────────────────────┼─────────────┤
+  │ 451580 │ PATCH TPB  │ Sin        │ Ninguna                            │ 204, solo cambia useLatest                 │ Prueba      │
+  │        │            │ cobertura  │                                    │                                            │ nueva (C2)  │
+  └────────┴────────────┴────────────┴────────────────────────────────────┴────────────────────────────────────────────┴─────────────┘
+  
+  Sobre los cuatro casos "already Automated": 413280, 427320 y 434216 están cubiertos. 451564 está solo parcialmente cubierto. Además
+  451563 también estaba automatizado antes de la retag de 6e91dcd8, pero no figura en la descripción del PBI.
+  
+  2. Verificaciones de logging
+  
+  - 27 pasos de log en 14 Test Cases. Ningún test puede aserarlos:
+    - El contenedor e2e no tiene socket de Docker ni volumen de logs (docker-compose-testing.yml:140-158).
+    - La nota en ProductReferences.test.ts:23-24 y el PR #402 llegaron a la misma conclusión.
+  
+  - Los textos de varios logs ya no coinciden con el código:
+    - Received request to create tenant with name… pasó a Received request to create entity of type Tenant (TenantsController.cs:43).
+    - Received request to create tenant product build association pasó a ...entity of type TenantProductBuild
+  (BaseModelOdataControllerPost.cs:66).
+    - Validation failed for delete … operation no existe. El controlador registra LogWarning(ex.Message)
+  (BaseModelODataControllerDelete.cs:75,85).
+    - Los logs Warning: <mensaje> de 429706, 434206, 434214 y 434216 sí coinciden con el código.
+  
+  - Precedente de unit test con mock de logger: ClusterGroupsControllerTests.cs:405. Los unit tests de Tenant y TPB mockean ILogger
+  pero no verifican ninguna llamada.
+  
+  3. Infraestructura reutilizable
+  
+  - Builders (e2e/api/data/index.ts):
+    - createTenant, con customer y cluster propios y limpieza vía deleteTenant, que borra primero los TPB (TenantDataHelper.ts:45-87).
+    - createCustomer, createCluster, registerProduct (solo productos globales) y createProduct({customerId})
+  (ProductDataHelper.ts:~132).
+    - createProductVersion, createProductBuild y deployedBuildIds.
+    - generateTenantProductBuildPayload y generateTenantPayload.
+  
+  - Cliente: api.entity(...).create/update/replace/delete/get/values/count, con expectedStatus en cada llamada.
+  - Aserciones: expectODataError, expectFrameworkODataError, TenantProductBuildErrors (ExpectedErrors.ts:~296), ProductErrors y
+  ProductBuildErrors.
+  - Cleanup: el orden tenants → … → products → … → customers ya sirve para todos los casos.
+  - Faltantes menores:
+    - Tipo ITenantProductBuild, que no existe (ITemplateProductBuild en types.ts:238 es el modelo a copiar).
+    - Constantes del mensaje cross-customer, del mensaje Tenant product build not found. y del mensaje de Customer.
+    - Opción download en getRequest. La README exige además un test en ApiClientActions.test.ts para cualquier helper nuevo de
+  actions.ts.
+  
+  - No propongo un builder createTenantProductBuild: hoy se repite create(generateTenantProductBuildPayload(...)) en 3 archivos. Crear
+  el builder sería un refactor fuera de alcance.
+  - Notas para las pruebas nuevas:
+    - La versión del producto debe quedar InDevelopment en las pruebas de borrado bloqueado. Una versión Released responde primero por
+  el bloqueo de release (ProductReferences.test.ts:82).
+    - El producto específico de customer se arma con createProduct({customerId}) + createProductVersion + createProductBuild.
+  RegisterProductBuild no acepta customer.
+  
+  4. Discrepancias, obsoletos y ambiguos
+  
+  - Estados HTTP desactualizados en los TCs:
+    - 413281 pasos 7, 9 y 11 dicen 400, pero el servicio responde 409 (TenantsController.cs:53-57). 429706 sí dice 409, así que ambos
+  TCs se contradicen.
+    - 420792 y 423327 dicen 400, pero responden 422.
+    - 421399, 423325, 423326 y 423637 dicen 409, pero responden 422.
+  
+  - isDevPortal no existe (TenantDto.cs). Afecta 413280, 413281 (pasos 10-11), 429706 (12-14), 451563 y 451564.
+  - 424403 apunta a un endpoint eliminado.
+  - Errores de redacción en los TCs:
+    - 451579 paso 8: "update both name and description" no aplica a TPB.
+    - 451580: la ruta TenantProductBuild({key}) está en singular.
+    - 434206 y 434214: el título dice "(400)" pero son 422 y 404.
+  
+  - Ambiguo, requiere ejecución para confirmar:
+    - 413281 paso 14 (' myshort '): no sé si responde 422 por StringWhitespaceValidationFilter o 400 por NoWhitespace.
+    - 451564 y 451579: el texto completo del 400 depende de cómo se enlazan los campos required.
+  
+  - Duplicados entre suites: 421399 y 423325 repiten lo que PR:76-97 anota como TC 415600, 434211 y 434212. No pude confirmarlo en
+  ADO.
+  - Falso positivo existente: T:119, descrito en la matriz (451564).
+  - Solape con PR abierto #403: su ApiStringWhitespace.test.ts cubre de forma genérica el rechazo de strings con espacios iniciales o
+  finales (TC 473912). Los pasos 12 y 14 de 413281 no deben duplicarse.
+  
+  5. Organización propuesta por comportamiento (ADR-005 Decisión 2)
+  
+  La nueva cobertura se distribuye así:
+  
+  ┌───────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────┬───────────┐
+  │ Comportamiento                │ Archivo y describe                                                               │ Contenido │
+  ├───────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ Rechazos de POST de Tenant    │ Tenants.test.ts, describe anidado POST rejections (precedente:                   │ A         │
+  │                               │ ProductWrites.test.ts:136), o un archivo nuevo                                   │           │
+  ├───────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ Reglas de POST de TPB         │ TenantProductBuilds.test.ts (existente)                                          │ B1, B2    │
+  ├───────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ PUT y PATCH de TPB            │ TenantProductBuildUpdates.test.ts (nuevo, como ClusterUpdates en #402)           │ C1, C2    │
+  ├───────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ DELETE de TPB                 │ TenantProductBuildDeletes.test.ts (nuevo)                                        │ D1, D2    │
+  ├───────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ Borrado de Customer bloqueado │ CustomerDeletes.test.ts (nuevo; precedente ClusterDeletes.test.ts)               │ E         │
+  ├───────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ YAML descargable              │ DeploymentRequestManifest.test.ts (existente)                                    │ G         │
+  ├───────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ Ajustes a tests existentes    │ Tenants.test.ts                                                                  │ F, H      │
+  └───────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────┴───────────┘
+  
+  6. Decisiones que necesitan tu autorización
+  
+  1. Tag @pbi- (ADR-005:36). El ADR dice "el work item cuyo comportamiento prueba". Los precedentes difieren:
+    - #388 y #402 usan el PBI vinculado más antiguo. Esa regla no está escrita en el ADR ni en la README.
+    - #391 usa todos los PBIs vinculados, tras la revisión de Eli. Su comentario dice que lo contrario sería "una conversación con
+  Quality y un cambio del ADR".
+    - La retag 6e91dcd8 ya usó todos los vinculados en los tests existentes: 7 tags en T:18, 2 en T:139, 1 en T:150.
+    - Ninguna usa @pbi-518928. Necesito los PBIs vinculados de ADO para aplicar cualquier regla.
+  
+  2. Trazabilidad del Test Case ID.
+    - ADR-005 rechaza @tc-<id> (línea 48).
+    - #391, #400 y develop usan comentarios // ADO Test Case <id> (TPB:13, 32, 64; PR:51, 77, 101).
+    - #402 y #403 no ponen el ID en el código y usan la matriz del PR.
+    - Opciones: comentario, solo matriz en el PR, o ambos.
+  
+  3. Area tag de las pruebas de TPB. El CSV las ubica en Products, pero TenantProductBuilds.test.ts:12 usa @tenants y
+  ProductQueryOptions.test.ts:7 usa @products. Cada describe lleva un solo tag de área (tags.ts:5-7). Los tags @tenants y @products
+  existen y son válidos.
+  4. Logging. Dejarlos como pasos manuales, o crear unit tests con mock de logger (precedente ClusterGroupsControllerTests.cs:405) en
+  otro PBI, o capturar los logs del stack. Define también si estos TCs pueden marcarse Automated con sus pasos de log sin automatizar.
+  #402 lo dejó pendiente.
+  5. Modificar tests existentes (F: 451563 y 451564; H: 423326), o dejarlos y reportar el hueco.
+  6. TCs obsoletos. 424403 y los estados y mensajes desactualizados necesitan que Quality los retire o actualice.
+  7. Conflictos con PRs abiertos: #402 (ExpectedErrors.ts, types.ts), #403 (tags.ts, ExpectedErrors.ts, README) y #401 (actions.ts,
+  types.ts). Definir el orden de merge.
+  8. Un PR o dividido, por el límite de 500 líneas (ver sección 7).
+  9. Estado de ADR-005: figura como Proposed, pero la README y el steering lo tratan como norma.
+  
+  7. Validación y entrega
+  
+  - En e2e/: pnpm check (tsc, ESLint, Prettier y checkTags.ts). Es el job E2E check de CI.
+  - Pruebas:
+    - Correr los nuevos con --grep @pbi-<id>.
+    - Correr el proyecto api completo con .workspaceScripts/task_e2eRun.sh --project=api.
+    - La verification-gate exige salida real, conteos y 0 fallos, sin palabras tipo "should" o "probably".
+  
+  - Gates:
+    - infios-sdlc pr-check --base develop.
+    - pr-size-guard: máximo 500 líneas, 30 archivos y 1 área (config code_review.max_pr_size).
+    - Escaneo de secretos, y branch-naming.cjs check --flow feature (ya da PASS).
+  
+  - Commits: conventional con [AB#518928] test(e2e): …, como [AB#518933] y [AB#516308].
+  - PR:
+    - Título [AB#518928] {title}. Primera línea del body: Work item: AB#518928.
+    - Secciones: matriz de Test Cases, pasos no automatizados y por qué, Testing, Waived gates y A/B skipped (test-only).
+    - Walkthrough por defecto (pr-check).
+    - Vincular el PR al work item por MCP. Copiar los tags de IA (ai-tested, ai-coded) del PBI al PR como labels.
+    - Decidir si el PR usa Closes AB#518928. #402 explicó por qué no cerraba el work item.
+  
+  - ADO, después del merge y con tu autorización: marcar Automated cada TC cubierto y decidir qué hacer con los TCs obsoletos y los
+  que tienen pasos de log sin automatizar. El PBI tiene autonomy.pr_creation: semi-autonomous.
+  - Revisión: mínimo 1 aprobación. Aplicar el feedback de Eli y Peter.
+  
+  8. Plan de implementación (solo cobertura faltante)
+  
+  Orden propuesto, sin código escrito. Total: unas 11 pruebas nuevas, sin medir su tamaño en líneas.
+  
+  1. Infra mínima:
+    - ITenantProductBuild en types.ts.
+    - Constantes productOfAnotherCustomer y notFound en TenantProductBuildErrors.
+    - Constante de Customer en ExpectedErrors.ts.
+    - Opción download en getRequest y un test en ApiClientActions.test.ts.
+  
+  2. A (413281 y 429706), en un solo conjunto sin duplicar:
+    - 422 customer o cluster inexistente.
+    - 400 customerId vacío.
+    - 409 nombre duplicado por customer.
+    - 201 y 409 de shortName por cluster.
+    - 400 shortName con espacio embebido.
+    - Excluir los pasos de espacios iniciales o finales y isDevPortal.
+  
+  3. B1: TPB creado y listado con tenantId, productBuildId y useLatest.
+  4. B2: producto de otro customer, 422 con mensaje. Éxito con el mismo customer.
+  5. C1 y C2: PUT (400 incompleto, luego éxito) y PATCH (204, el resto sin cambios).
+  6. D1 y D2: DELETE 204 y ausencia en el listado. DELETE de id inexistente, 404 con mensaje.
+  7. E: Customer con tenant y asociación, 422 con mensaje. Customer, tenant y asociación siguen existiendo.
+  8. G: download=true con nombre de archivo y tenant id.
+  9. F y H, solo si autorizas: asertar lo no cambiado en T:69 y T:106, y el get del tenant tras el 422 de T:150.
+  10. Ejecutar pnpm check, las pruebas con --grep y el proyecto api completo.
+  
+  No incluí pruebas para 413280, 421399, 423325, 423327, 427320, 427873, 434216 ni 424403.
+  
+  Me detengo aquí. Espero tus decisiones del punto 6, sobre todo las de tags, trazabilidad y tests existentes, antes de implementar.
+ 
+▸ Credits: turn 29.21 • session 29.21 | Time: 7m 49s
 
-Estamos en el repositorio `/workspaces/dev-portal`, en la rama `pbi/518928_automate-manual-tenants-api-test-cases-in-playwright`, creada desde develop actualizado.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · high · ◔ 23% /workspaces/dev-portal · (pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-Esta actividad es exclusivamente de análisis. No tienes autorización para modificar archivos, implementar código, realizar commits ni cambiar estados en Azure DevOps.
-
-**Objetivo**
-
-Migrar los Test Cases manuales de las suites Tenants (413279) y Tenant Product Builds (421291) del Test Plan 107130 a Playwright en e2e/api.
-
-El archivo con los 23 Test Cases, sus pasos, resultados esperados y estados actuales está en `/tmp/518928/AB518928-TestCases.csv`.
-
-**Discrepancia identificada**
-
-Los 23 casos aparecen como Not Automated en Azure DevOps, aunque la descripción del PBI identifica cuatro como already Automated:
-
-- 413280
-- 427320
-- 434216
-- 451564
-
-Verifica su cobertura real. No presupongas que requieren nuevas pruebas.
-
-**Actividades de análisis**
-
-1. Consulta ADR-005, los README de E2E, `e2e/api/tests/Starter.test.ts`, `e2e/tags.ts` y la documentación aplicable del framework Infios SDLC.
-2. Analiza los 23 Test Cases del CSV, incluyendo cada paso y resultado esperado.
-3. Contrasta los casos con la implementación actual de la API y las pruebas automatizadas existentes.
-4. Identifica la infraestructura reutilizable: builders, fixtures, tipos, cliente API, helpers y cleanup.
-5. Identifica casos completamente cubiertos, parcialmente cubiertos, sin cobertura, obsoletos, ambiguos o no automatizables.
-6. Presta especial atención a las verificaciones de logging y a los cambios recientes relacionados con Product Versions y Product Builds.
-7. Verifica los area tags correspondientes a Products y Tenants.
-8. Investiga los precedentes aplicables a los tags @pbi y la trazabilidad de los ADO Test Case IDs, especialmente PR #388, #391 y #402. No consideres automáticamente autorizadas las decisiones anteriores.
-9. Identifica desde ahora los requisitos de validación y entrega aplicables: gates, commits, PR, walkthrough, checks y actualización de Azure DevOps.
-
-**Retroalimentación de Eli y Peter que debes aplicar**
-
-- Evitar duplicación de código y pruebas.
-- Reutilizar infraestructura existente.
-- No agregar pruebas que no aporten cobertura real.
-- No reproducir lógica de producción dentro de las pruebas.
-- Evitar falsos positivos.
-- Mantener un describe por comportamiento según ADR-005.
-- No introducir mejoras fuera del alcance.
-- No confundir cobertura funcional con automatización completa.
-- No modificar código de producción sin autorización.
-
-**Entregable**
-
-Presenta un reporte conciso que incluya:
-
-- Matriz de trazabilidad de los 23 Test Cases: ID, comportamiento, cobertura existente, evidencia, cobertura faltante y acción propuesta.
-- Infraestructura reutilizable.
-- Discrepancias, casos obsoletos y limitaciones.
-- Propuesta de organización de las pruebas por comportamiento.
-- Decisiones pendientes de autorización, incluyendo tags y trazabilidad.
-- Requisitos de validación y entrega.
-- Plan de implementación limitado estrictamente a la cobertura faltante.
-
-Sustenta los hallazgos con archivos, líneas y nombres de pruebas existentes.
-
-No inventes información, no asumas requisitos y no tomes decisiones funcionales, arquitectónicas o de alcance.
-
-Evita investigaciones redundantes y documentación excesiva. Si alguna referencia no está disponible, repórtalo.
-
-Responde en español. Conserva los nombres técnicos en inglés.
-
-Detente al finalizar el análisis. No comiences la implementación.
+›  ask a question or describe a task ↵
