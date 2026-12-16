@@ -1,6 +1,64 @@
-Goal: Deliver functional improvements to the Dev Portal.
+2026 End of Year Performance Review
+Employee: David Olmedo Alcocer
+
+GOAL 1
+
+Goal:
+Deliver functional improvements to the Dev Portal.
 
 Description:
 - Implemented Product Version Configuration management (AB#494908).
 - Resolved Product Management text overflow (AB#518333).
 - Updated Template Management to support Product Versions (AB#498940), covering 100% of its 14 acceptance criteria.
+
+Add Existing: Empty
+Category: Behavior
+Organization Alignment: 3. Technology (Public)
+Track By: Percent
+Target Percent: 100
+Actual Percent: 100
+Status: Completed
+Completed On: 09/12/2026
+Milestones: Empty
+
+
+GOAL 2
+
+Goal:
+Develop technical knowledge of the Dev Portal architecture.
+
+Description:
+- Configured and validated the local Dev Portal development environment using Docker and Dev Containers.
+- Developed a working understanding of the frontend and backend architecture, development workflows, and testing processes.
+- Adopted Kiro and AI-assisted development workflows in accordance with team practices.
+
+Add Existing: Empty
+Category: Behavior
+Organization Alignment: 3. Technology (Public)
+Track By: Percent
+Target Percent: 100
+Actual Percent: 100
+Status: Completed
+Completed On: 04/11/2026
+Milestones: Empty
+
+
+GOAL 3
+
+Goal:
+Support team collaboration and knowledge sharing.
+
+Description:
+- Assisted Oscar with the configuration of his local development environment.
+- Supported Mariana in learning and using Kiro for development activities.
+- Participated in knowledge-sharing sessions with team members during onboarding.
+
+Add Existing: Empty
+Category: Behavior
+Organization Alignment: 1. People (Public)
+Track By: Percent
+Target Percent: 100
+Actual Percent: 100
+Status: Completed
+Completed On: 18/11/2026
+Milestones: Empty
