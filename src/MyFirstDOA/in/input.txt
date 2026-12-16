@@ -1,1 +1,68 @@
-413280,413281,424399,424403,427320,429706,434216,451563,451564,414988,414989,414990,420792,421399,423325,423326,423327,423637,427873,434206,434214,451579,451580
+Vamos a trabajar en AB#518928 — Automate manual Tenants API test cases in Playwright.
+
+Estamos en el repositorio `/workspaces/dev-portal`, en la rama `pbi/518928_automate-manual-tenants-api-test-cases-in-playwright`, creada desde develop actualizado.
+
+Esta actividad es exclusivamente de análisis. No tienes autorización para modificar archivos, implementar código, realizar commits ni cambiar estados en Azure DevOps.
+
+**Objetivo**
+
+Migrar los Test Cases manuales de las suites Tenants (413279) y Tenant Product Builds (421291) del Test Plan 107130 a Playwright en e2e/api.
+
+El archivo con los 23 Test Cases, sus pasos, resultados esperados y estados actuales está en `/tmp/518928/AB518928-TestCases.csv`.
+
+**Discrepancia identificada**
+
+Los 23 casos aparecen como Not Automated en Azure DevOps, aunque la descripción del PBI identifica cuatro como already Automated:
+
+- 413280
+- 427320
+- 434216
+- 451564
+
+Verifica su cobertura real. No presupongas que requieren nuevas pruebas.
+
+**Actividades de análisis**
+
+1. Consulta ADR-005, los README de E2E, `e2e/api/tests/Starter.test.ts`, `e2e/tags.ts` y la documentación aplicable del framework Infios SDLC.
+2. Analiza los 23 Test Cases del CSV, incluyendo cada paso y resultado esperado.
+3. Contrasta los casos con la implementación actual de la API y las pruebas automatizadas existentes.
+4. Identifica la infraestructura reutilizable: builders, fixtures, tipos, cliente API, helpers y cleanup.
+5. Identifica casos completamente cubiertos, parcialmente cubiertos, sin cobertura, obsoletos, ambiguos o no automatizables.
+6. Presta especial atención a las verificaciones de logging y a los cambios recientes relacionados con Product Versions y Product Builds.
+7. Verifica los area tags correspondientes a Products y Tenants.
+8. Investiga los precedentes aplicables a los tags @pbi y la trazabilidad de los ADO Test Case IDs, especialmente PR #388, #391 y #402. No consideres automáticamente autorizadas las decisiones anteriores.
+9. Identifica desde ahora los requisitos de validación y entrega aplicables: gates, commits, PR, walkthrough, checks y actualización de Azure DevOps.
+
+**Retroalimentación de Eli y Peter que debes aplicar**
+
+- Evitar duplicación de código y pruebas.
+- Reutilizar infraestructura existente.
+- No agregar pruebas que no aporten cobertura real.
+- No reproducir lógica de producción dentro de las pruebas.
+- Evitar falsos positivos.
+- Mantener un describe por comportamiento según ADR-005.
+- No introducir mejoras fuera del alcance.
+- No confundir cobertura funcional con automatización completa.
+- No modificar código de producción sin autorización.
+
+**Entregable**
+
+Presenta un reporte conciso que incluya:
+
+- Matriz de trazabilidad de los 23 Test Cases: ID, comportamiento, cobertura existente, evidencia, cobertura faltante y acción propuesta.
+- Infraestructura reutilizable.
+- Discrepancias, casos obsoletos y limitaciones.
+- Propuesta de organización de las pruebas por comportamiento.
+- Decisiones pendientes de autorización, incluyendo tags y trazabilidad.
+- Requisitos de validación y entrega.
+- Plan de implementación limitado estrictamente a la cobertura faltante.
+
+Sustenta los hallazgos con archivos, líneas y nombres de pruebas existentes.
+
+No inventes información, no asumas requisitos y no tomes decisiones funcionales, arquitectónicas o de alcance.
+
+Evita investigaciones redundantes y documentación excesiva. Si alguna referencia no está disponible, repórtalo.
+
+Responde en español. Conserva los nombres técnicos en inglés.
+
+Detente al finalizar el análisis. No comiences la implementación.
