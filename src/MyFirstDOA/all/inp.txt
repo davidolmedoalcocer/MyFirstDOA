@@ -1,5 +1,11 @@
-Hi Charles, the build validation for my TrackGuardPortal PR is failing because the build agent cannot find the .NET SDK or Visual Studio 2015.
+Hi team, could you please help me with a build validation issue in the DS.Web.TrackGuardPortal repository?
 
-I checked the pipeline history and found that it already had .NET SDK compatibility issues in July.
+The master branch policy is still configured to use the DS.Web.TrackGuardPortal_OBSOLETE pipeline, which is causing the build validation for my PR (#119928) to fail.
 
-Could you help me resolve this, or let me know who I should contact for assistance?
+Charles and I reviewed the available pipelines, and it appears that the Multi pipeline may be the correct one.
+
+Could you please help us confirm the correct pipeline and update the build validation policy?
+
+Please let me know if I need to submit a ServiceNow ticket for this request.
+
+Thank you!
