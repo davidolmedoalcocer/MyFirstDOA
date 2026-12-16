@@ -1,11 +1,1 @@
-Hi team, could you please help me with a build validation issue in the DS.Web.TrackGuardPortal repository?
-
-The master branch policy is still configured to use the DS.Web.TrackGuardPortal_OBSOLETE pipeline, which is causing the build validation for my PR (#119928) to fail.
-
-Charles and I reviewed the available pipelines, and it appears that the Multi pipeline may be the correct one.
-
-Could you please help us confirm the correct pipeline and update the build validation policy?
-
-Please let me know if I need to submit a ServiceNow ticket for this request.
-
-Thank you!
+Thanks, Justin! I refreshed my PR, but it is still showing the obsolete pipeline under the required checks. Is there anything I need to do to trigger the new pipeline?
