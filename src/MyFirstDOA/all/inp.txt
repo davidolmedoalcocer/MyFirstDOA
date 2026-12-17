@@ -1,3 +1,11 @@
-Thanks, Justin! I can confirm that the PR is now using the DS.Web.TrackGuardPortal-Multi pipeline. However, the build is still failing during NuGet restore because the build agent cannot locate the .NET SDK.
+Utiliza snyk_code_scan del MCP de Snyk 
+para analizar el proyecto actual.
 
-Could you please take a look at this issue as well?
+Presenta las vulnerabilidades encontradas, 
+su severidad, archivo, línea y posibles 
+soluciones.
+
+No modifiques archivos ni cambies la 
+autenticación o configuración de Snyk.
+Si necesitas permisos adicionales, detente
+y solicita mi autorización.
