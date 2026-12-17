@@ -1,27 +1,33 @@
-Since joining Infios on October 27, 2026, I achieved the three goals documented for this review period.
+Conserva el análisis realizado. No repitas la investigación ni modifiques archivos.
 
-- Delivered Dev Portal improvements through AB#494908, AB#518333, and AB#498940, covering all 14 acceptance criteria for Template Management.
-- Successfully configured my development environment and developed a working understanding of the Dev Portal architecture, development workflows, and testing processes.
-- Supported team collaboration by assisting Oscar with his development environment and helping Mariana learn and use Kiro.
+Debemos corregir y precisar algunos puntos antes de autorizar la implementación.
 
-These goals reflect the work accomplished during my onboarding and initial months at Infios.
+Primero, el Test Case 451563 sí aparece en la descripción oficial del PBI y no está identificado como already Automated.
 
-------------------------------------
+Los cuatro casos identificados como already Automated son 413280, 427320, 434216 y 451564.
 
-During my initial months at Infios, I focused on delivering quality work, adapting to established engineering practices, and building collaborative relationships.
+Los Acceptance Criteria oficiales son:
 
-- Contributed to Dev Portal functionality and quality through software development and automated testing.
-- Incorporated feedback from code reviews to improve maintainability, avoid unnecessary duplication, and align with team standards.
-- Supported Oscar with his development environment and Mariana with Kiro, promoting knowledge sharing and team collaboration.
+- Every Not Automated Test Case listed is automated in e2e/api/tests, one describe per behavior as ADR-005 Decision 2 says.
+- Test Cases already marked Automated need no work.
+- Cases found stale or not testable through the API are reported on this PBI instead of automated.
+- The new area tag is added to /workspaces/dev-portal/e2e/tags.ts and the README Tags section if it is missing.
+- The decision on the @pbi-\<id> tag for migrated tests is recorded here and applied.
+- The decision on the ADO Test Case ID in the automated test is recorded here and applied.
+- Each automated Test Case is marked Automated in ADO.
+- pnpm check and the API E2E run pass.
 
-I remain committed to continuous learning, quality, collaboration, and contributing to the team's success.
+Con base en estos criterios y aprovechando exclusivamente la investigación ya realizada:
 
----------------------
+1. Corrige la clasificación de cobertura, distinguiendo cobertura funcional, pasos no automatizables y aserciones faltantes.
+2. Revisa si B1 requiere realmente una prueba nueva o si basta extender la existente.
+3. Propón una organización concreta por comportamiento, evitando describes anidados y archivos innecesarios.
+4. No consideres la cobertura de PRs abiertos como cobertura definitiva de develop.
+5. Identifica exactamente qué información necesitamos obtener manualmente de ADO para resolver los tags @pbi.
+6. Distingue los requisitos obligatorios de entrega de las recomendaciones opcionales.
 
-Despite joining Infios in late October 2026, I contributed to meaningful Dev Portal improvements within a short period.
+Entrega únicamente las correcciones, recomendaciones justificadas y decisiones indispensables pendientes.
 
-- Enhanced Product and Template Management capabilities, supporting more consistent product version and configuration management.
-- Improved usability and software quality through defect resolution and automated testing.
-- Supported colleagues with development environment configuration and Kiro adoption, facilitating knowledge sharing within the team.
+No vuelvas a generar la matriz completa de 23 casos. No repitas búsquedas ya realizadas. No implementes código.
 
-These contributions support Infios' strategic priorities related to technology, product quality, and consistent delivery. My work helped move assigned backlog items forward while contributing to team collaboration.
+Responde en español y de manera concisa.
