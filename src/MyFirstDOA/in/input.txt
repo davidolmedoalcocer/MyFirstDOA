@@ -1,41 +1,116 @@
-Las decisiones sobre tags @pbi y Test Case IDs ya fueron autorizadas y registradas en AB#518928.
+• Tags @pbi propuestos por prueba (AB#518928)
+  
+  Las relaciones de ADO que me diste son la fuente. Para decidir cuáles verifica cada prueba, solo tengo el significado de cada PBI
+  según el historial del repo (títulos de merges y commits), no su descripción ni AC en ADO. Marco con (*) los PBIs cuyo alcance es
+  inferido.
+  
+  1. Criterio aplicado
+  
+  - Una prueba lleva el tag de un PBI solo si una de sus aserciones verifica comportamiento de ese PBI.
+  - Un PBI que solo aparece en pasos de preparación de datos no se etiqueta, porque ADR-005 lo excluye. Es el caso de 509997 en 414988
+  y 427873: crear versión y build es setup.
+  - Exclusión de 416158 y 433818 por logging. Sus títulos son "add logging for services and controllers" y "Validation Errors Not
+  Logged; fix notFound message". Las pruebas HTTP no pueden verificar logs, así que la relación existe por los pasos de log, que no se
+  automatizan.
+    - Excepción: 433818 se etiqueta donde la prueba asserta el mensaje de "not found", porque ese es su componente verificable por
+  HTTP. T:150 ya lo hace.
+  
+  - 469271 (espacios iniciales o finales en strings) se excluye. Los pasos que lo verificarían, 413281 pasos 12 y 14, no se
+  automatizan.
+  - 416856 se excluye de las pruebas nuevas, porque no hay evidencia de su alcance. Sigue en T:18.
+  - 509997 también se excluye de 414988: ahí solo participa en el setup.
+  
+  2. Tags por prueba nueva
+  
+  ┌──────────────────────────────────┬─────────────────┬────────────────┬─────────────────┬────────────────────────────────────┐
+  ┌─────────────────────────────────┬────────────────────┬────────────────┬────────────────┬───────────────────────────────────┐
+  │ Prueba                          │ Archivo            │ Test Cases     │ Tags           │ Exclusiones                       │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ A1: customer o cluster          │ TenantCreation.tes │ 413281, 429706 │ @pbi-403289    │ 416046 (es el endpoint de         │
+  │ inexistente devuelve 422        │ t.ts               │                │                │ Customer), 416158, 433818         │
+  │                                 │                    │                │                │ (logging)                         │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ A2: customerId vacío y          │ TenantCreation.tes │ 413281, 429706 │ @pbi-403289,   │ 469271, 416158, 433818            │
+  │ shortName con espacio devuelven │ t.ts               │                │ @pbi-429960(*) │                                   │
+  │ 400                             │                    │                │                │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ A3: nombre duplicado por        │ TenantCreation.tes │ 413281, 429706 │ @pbi-403289    │ 416158, 433818                    │
+  │ customer devuelve 409           │ t.ts               │                │                │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ A4: shortName único por cluster │ TenantCreation.tes │ 413281, 429706 │ @pbi-403289,   │ 416158, 433818                    │
+  │                                 │ t.ts               │                │ @pbi-430108(*) │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ B2: producto de otro customer   │ TenantProductBuild │ 420792, 434206 │ @pbi-413898,   │ 416158, 433818 (el paso           │
+  │ devuelve 422                    │ s.test.ts          │                │ @pbi-416197(*) │ verificable no es "not found")    │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ C1: PUT de TPB (400 incompleto, │ TenantProductBuild │ 451579         │ @pbi-434764    │ Ninguna                           │
+  │ luego éxito)                    │ Updates.test.ts    │                │                │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ C2: PATCH de TPB cambia solo    │ TenantProductBuild │ 451580         │ @pbi-434764    │ Ninguna                           │
+  │ useLatest                       │ Updates.test.ts    │                │                │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ D1: DELETE de TPB devuelve 204  │ TenantProductBuild │ 414990         │ @pbi-403291,   │ 416158 (logs)                     │
+  │ y deja de listarse              │ Deletes.test.ts    │                │ @pbi-416197(*) │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ D2: DELETE de TPB inexistente   │ TenantProductBuild │ 434214         │ @pbi-433818    │ Ninguna                           │
+  │ devuelve 404 con mensaje        │ Deletes.test.ts    │                │                │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ E: borrar Customer con tenant y │ CustomerDeletes.te │ 423637         │ @pbi-416197(*) │ 416158 (logs)                     │
+  │ asociación devuelve 422         │ st.ts              │                │                │                                   │
+  ├─────────────────────────────────┼────────────────────┼────────────────┼────────────────┼───────────────────────────────────┤
+  │ G: download=true entrega        │ DeploymentRequestM │ 424399         │ @pbi-413903    │ Ninguna                           │
+  │ deployment-request-{id}.yaml    │ anifest.test.ts    │                │                │                                   │
+  └─────────────────────────────────┴────────────────────┴────────────────┴────────────────┴───────────────────────────────────┘
+  
+  Sobre 416197: el commit "Bug #423519: [PBI #416197]: Customer deletion returns 500 Internal Server Error instead of 409 Conflict
+  when a…" respalda el tag en E. En B2 y D1 es inferencia: está enlazado a 14 Test Cases de TPB y Customer, y no vi su título.
+  
+  Sobre D2: 433818 es el único PBI enlazado a 434214. Si su AC fuera solo de logging, D2 se quedaría sin tag verificable y habría que
+  decidir.
+  
+  3. Tests existentes y trazabilidad
+  
+  - 413280, 427320, 434216, 451563 y 451564 ya tienen exactamente los tags de sus relaciones. T:18 coincide con las 7 de 413280, T:139
+  con 416158 y 419756, T:150 con 433818 y T:69 y T:106 con 434764.
+  - Incoherencia con el criterio de arriba: T:18 y T:139 llevan 416158 aunque los logs no se verifiquen. Es el precedente de la retag
+  6e91dcd8, y no lo toco: el AC 2 dice que esos casos "need no work".
+  - Cobertura existente sin tag del PBI relacionado:
+    - TPB:33 cubre 423327 y 427873 pero lleva solo @pbi-403291, sin @pbi-426200.
+    - PR:76 cubre 421399 y 423325 pero no lleva @pbi-416197, que es el único PBI de 421399.
+    - T:150 cubre 423326 con @pbi-433818 y sin 416197.
+  
+  - Añadir esos tags sería una edición de tests de otros PRs. No es obligatoria, así que la dejo como recomendación opcional y no la
+  incluyo en el plan.
+  
+  4. Test Case IDs
+  
+  Los IDs van solo en la matriz del PR, sin comentarios // ADO Test Case en el código nuevo. Los tests existentes con esos comentarios
+  (TPB:13, 32, 64; PR:51, 77, 101) no se tocan.
+  
+  5. Decisiones que aún impiden empezar
+  
+  1. Alcance en ADO (verificación rápida). Confirmar con el título o los AC de ADO:
+    - 416197, 429960 y 430108, que están marcados (*).
+    - Que 416158 y 433818 no incluyen comportamiento HTTP (códigos o mensajes) además del logging. Si lo incluyen, se etiquetan las
+  pruebas A, B2, D1 y E, y cambian las exclusiones.
+  
+  2. Área tag de los tests de TPB. Mis pruebas B2, C, D y la de TPB creada en este plan dependen de esto:
+    - @tenants, como TenantProductBuilds.test.ts:12.
+    - @products, como indica el CSV.
+    - Ya fijé @tenants para A y @customers para E.
+  
+  3. Corrección de 451564 (T:116, T:119) y de 423326 (T:150). Tocarlos va contra el AC 2 ("no work"). Si no se tocan, el hueco se
+  reporta en el PBI.
+  4. 413281 pasos 12 y 14 y 424399. Confirmar que se reportan como "no automatizados" (pasos 12 y 14, mientras #403 no esté en
+  develop) y que download=true se automatiza con G aunque ya exista cobertura parcial en ApiClientActions.test.ts:141-165.
+  
+  No son bloqueantes y puedo resolver al implementar: el orden de merge con #401, #402 y #403, la división del PR por tamaño (500
+  líneas) y el marcado Automated en ADO al final.
+ 
+▸ Credits: turn 4.00 • session 40.00 | Time: 2m 7s
 
-Estas son las relaciones Tests verificadas en Azure DevOps:
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 26%                                                                /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-```text
-413280: 403289, 416046, 416158, 416856, 419756, 430108, 430425
-413281: 403289, 416046, 429960, 430108, 469271
-414988: 403291, 416158, 416197, 509997
-414989: 403291, 416197
-414990: 403291, 416158, 416197
-420792: 413898, 416158, 416197
-421399: 416197
-423325: 416158, 416197
-423326: 416158, 416197
-423327: 416158, 416197, 426200
-423637: 416158, 416197
-424399: 413903
-424403: 413903
-427320: 416158, 419756
-427873: 426200, 509997
-429706: 416158, 429960, 433818
-434206: 433818
-434214: 433818
-434216: 433818
-451563: 434764
-451564: 434764
-451579: 434764
-451580: 434764
-```
-
-Los totales fueron comprobados: 23 Test Cases, 50 relaciones y 17 work items relacionados distintos.
-
-Aplica las decisiones autorizadas:
-- Etiquetar los work items vinculados cuyo comportamiento realmente verifica cada prueba, siguiendo ADR-005 y el feedback de Eli en PR #391.
-- Mantener los Test Case IDs en la matriz de trazabilidad del PR, fuera del código nuevo.
-
-Aprovecha el análisis existente. Define los tags propuestos por prueba y justifica cualquier exclusión, especialmente en casos relacionados con logging. No asumas que una relación implica cobertura.
-
-Confirma únicamente las decisiones indispensables que todavía impiden comenzar la implementación. No repitas el análisis general, no modifiques archivos y no implementes código.
-
-Responde en español.
+›  ask a question or describe a task ↵
