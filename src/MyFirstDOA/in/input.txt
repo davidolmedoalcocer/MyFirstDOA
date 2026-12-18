@@ -1,39 +1,84 @@
-Completa tu revisión considerando los requisitos oficiales de AB#518928 que no estaban disponibles anteriormente.
+• Veredicto actualizado: READY para hacer el commit y abrir el PR. No queda ningún defecto de implementación que bloquee. Lo que falta
+  es trabajo administrativo en ADO, la matriz del PR y el pre-check de prxref. No repetí los resultados del orquestador: pnpm check
+  sin errores y 430 pruebas API aprobadas.
+  
+  Hallazgos reevaluados
+  
+  ┌───────────────────────────────┬───────────┬─────────────────────────────────────────────────────────────────────────────────┐
+  │ Hallazgo                      │ Veredicto │ Evidencia                                                                       │
+  ├───────────────────────────────┼───────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ rv-2d1eab42b5: faltan         │ Refutado  │ El AC 6 y la decisión registrada dejan los IDs de los TC en la matriz del PR y  │
+  │ comentarios // ADO Test Case  │           │ fuera del código. Las pruebas nuevas cumplen esa decisión.                      │
+  ├───────────────────────────────┼───────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ rv-7a0e00f4ea: el PUT no      │ Refutado  │ La descripción del PBI marca TC 451564 como ya automatizado, y el AC 2 dice que │
+  │ verifica que el tenant no     │           │ esos casos no requieren trabajo. Tenants.test.ts:115 queda fuera del alcance.   │
+  │ cambió                        │           │                                                                                 │
+  └───────────────────────────────┴───────────┴─────────────────────────────────────────────────────────────────────────────────┘
+  
+  Los dos veredictos quedan registrados en el review gate.
+  
+  TC 424403
+  
+  - El endpoint del caso (POST /OData/TenantDeployment con tenantId y download=false) ya no existe. TenantDeploymentController.cs solo
+  define Submit, MarkApproved, MarkDeployed, MarkFailed, MarkClosed, TakeOwnership, events/{customerId}, test-exception/{type} y
+  request/{requestId} (líneas 15 a 134).
+  - Según el AC 3, el caso es obsoleto: se reporta en el PBI y no se automatiza. En la matriz se puede anotar que la generación del
+  YAML ya la cubren ApiClientActions.test.ts:146 y DeploymentRequestManifest.test.ts:9.
+  - Si la matriz lo diera por automatizado mediante getRequest, pasaría a ser bloqueante. La decisión sobre @pbi exigiría @pbi-413903
+  en ApiClientActions.test.ts:146, que hoy solo lleva @pbi-514217. Recomiendo tratarlo como obsoleto.
+  
+  Estado de los AC
+  
+  ┌──────────────────────────┬─────────────────────────────────────────────────────────────────────────────────┬────────────────┐
+  │ AC                       │ Estado                                                                          │ Tipo           │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 1. Automatizar los TC    │ Cumplido. Cada fichero nuevo tiene un solo describe y se llama                  │ —              │
+  │ Not Automated, un        │ <Area><Behavior>.test.ts (ADR-005:56). Los demás casos se añadieron a describes │                │
+  │ describe por             │ que ya cubrían ese comportamiento.                                              │                │
+  │ comportamiento           │                                                                                 │                │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 2. Los ya automatizados  │ Cumplido. El test DELETE de Tenants.test.ts (434216) recibió aserciones, pero   │ —              │
+  │ no requieren trabajo     │ porque también automatiza TC 423326, que sí está en alcance.                    │                │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 3. Reportar en el PBI    │ Pendiente: TC 424403, los pasos de isDevPortal de 413281, 429706, 451563 y      │ Administrativo │
+  │ los casos obsoletos o no │ 451564 (IsDevPortal ya no existe en devPortalService/src), y los pasos de logs  │                │
+  │ comprobables por API     │ de todos los TC (el contenedor e2e no puede leer los logs).                     │                │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 4. Tag de área nuevo     │ No aplica. Solo se usan @tenants, @customers y @e2e-tooling, que ya existían.   │ —              │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 5. Decisión sobre @pbi   │ Aplicada (ver la revisión anterior), incluido @pbi-433818 en las pruebas de los │ —              │
+  │ registrada y aplicada    │ TC de logging.                                                                  │                │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 6. Decisión sobre los    │ Aplicada en el código. La matriz debe ir en el cuerpo del PR.                   │ Administrativo │
+  │ IDs de TC registrada y   │                                                                                 │                │
+  │ aplicada                 │                                                                                 │                │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 7. Marcar cada TC como   │ Pendiente. Incluye resolver la discrepancia de 413280, 427320, 434216 y 451564, │ Administrativo │
+  │ Automated en ADO         │ que en ADO siguen como Not Automated.                                           │                │
+  ├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┼────────────────┤
+  │ 8. pnpm check y la       │ Cumplido, según el orquestador.                                                 │ —              │
+  │ ejecución API E2E        │                                                                                 │                │
+  └──────────────────────────┴─────────────────────────────────────────────────────────────────────────────────┴────────────────┘
+  
+  Pendientes de proceso antes de abrir el PR
+  
+  - Pre-check de prxref: infios-sdlc prxref check --phase pre no llegó a ejecutarse. Sin --base busca main, que no existe. Con --base
+  origin/develop responde que no hay cambios commiteados. Hay que lanzarlo con --base origin/develop después del commit. Hasta
+  entonces el gate sale como FAIL (no prxref run on this branch yet), y la causa es esa, no el código.
+  
+  Recomendaciones (no bloquean)
+  
+  - TenantProductBuilds.test.ts:19-20: el encabezado sigue diciendo que las pruebas nombran el TC en un comentario. Eso contradice la
+  decisión del AC 6 para la prueba nueva de :121 y conviene ajustarlo.
+  - Siguen en pie las recomendaciones anteriores:
+    - Usar createTenantProductBuild en Tenants.test.ts:175-192 y en TenantProductBuilds.test.ts:55-57.
+    - Reutilizar un solo handle de TenantProductBuilds en TenantProductBuilds.test.ts:62-63.
+    - Pasar a TenantErrors los literales de Tenants.test.ts:172 y :185.
+ 
+▸ Credits: turn 8.50 • session 31.58 | Time: 1m 16s
 
-**Acceptance Criteria originales:**
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◔ 19%                                                               /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-1. Every Not Automated Test Case listed is automated in e2e/api/tests, one describe per behavior as ADR-005 Decision 2 says.
-2. Test Cases already marked Automated need no work.
-3. Cases found stale or not testable through the API are reported on this PBI instead of automated.
-4. The new area tag is added to /workspaces/dev-portal/e2e/tags.ts and the README Tags section if it is missing.
-5. The decision on the @pbi-<id> tag for migrated tests is recorded here and applied.
-6. The decision on the ADO Test Case ID in the automated test is recorded here and applied.
-7. Each automated Test Case is marked Automated in ADO.
-8. pnpm check and the API E2E run pass.
-
-**Test Cases expresamente identificados como already Automated en la descripción del PBI:**
-
-- 413280
-- 427320
-- 434216
-- 451564
-
-Existe una discrepancia documentada: estos cuatro aparecen como Not Automated en ADO, aunque la descripción del PBI los excluye de la implementación.
-
-**Decisiones autorizadas y registradas en la Discussion de AB#518928:**
-
-- Use the @pbi tags corresponding to the linked PBIs whose behavior each test verifies, following ADR-005 Decision 1 and Eli's feedback on PR #391.
-- Keep ADO Test Case IDs in the PR traceability matrix rather than adding them to the automated test code.
-
-**Reevalúa:**
-
-- rv-2d1eab42b5 considerando el AC 6 y la decisión registrada sobre los IDs.
-- rv-7a0e00f4ea considerando la exclusión explícita de 451564 en el AC 2.
-- La discrepancia sobre 424403: endpoint original eliminado frente a posible cobertura funcional equivalente mediante getRequest.
-- El cumplimiento de los criterios restantes, aprovechando la revisión que ya realizaste y distinguiendo los pendientes administrativos de los defectos de implementación.
-
-No repitas la investigación general ni las ejecuciones exitosas. No modifiques código.
-
-Proporciona el veredicto actualizado, identificando únicamente los bloqueantes reales y su evidencia.
-
-Responde en español.
+›  ask a question or describe a task ↵
