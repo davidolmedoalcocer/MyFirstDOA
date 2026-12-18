@@ -1,0 +1,266 @@
+﻿ID,Work Item Type,Title,Assigned To,State,Tags,Description,Acceptance Criteria,Repro Steps
+"403289","Product Backlog Item","Endpoint - Add Tenant","Pamela Quintana <Pamela.Quintana@infios.com>","Done","DEMO READY; Eliot","<div><span style=""display:inline !important;"">As a user admin I want to be able to add a new Tenant for Dev Portal.</span><br> </div><div> </div><div> </div><div> </div><div> </div><div> </div><div> </div><div><br> </div><div>The admin of Dev Portal should be able to select an existing Tenant from Platform and add it to the Dev Portal, linking it to a GitHub organization. For now, as we don't have a UI for it, the endpoint should focus only on adding the Tenant. </div><div><br> </div><div>The endpoint should receive: </div><div> </div><div><ul><li>Tenant short-name (tenant identification, string, unique) </li><li>Tenant name (descriptive name, string) </li><li>GitHub organization id (not full path, just the name, string) </li> </ul><div>The response should be as an error, by verifying the short-name: </div><div><ul><li>If the Tenant is already in the database, the response should be informing that the Tenant already exists. </li><li><strike>If the GitHub organization is invalid, the response should be informing that the GitHub organization is invalid. </strike> </li> </ul> </div> </div><div><ul> </ul> </div>","<div>The process executes according to the description. </div>",
+"403291","Product Backlog Item","Endpoint - Add Product","Pamela Quintana <Pamela.Quintana@infios.com>","Done","Kendall","<div style=""box-sizing:border-box;""><span style=""display:inline !important;"">As a user admin I want to be able to add a product to a Tenant for Dev Portal.</span><br> </div><div style=""box-sizing:border-box;""> </div><div style=""box-sizing:border-box;""> </div><div style=""box-sizing:border-box;""> </div><div style=""box-sizing:border-box;""> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;""><br></span> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;""><div style=""box-sizing:border-box;"">The admin of Dev Portal should be able to add products to Tenants that have been added to the Dev Portal. </div><div style=""box-sizing:border-box;""><br style=""box-sizing:border-box;""> </div><div style=""box-sizing:border-box;"">The endpoint should receive: </div><div style=""box-sizing:border-box;""><ul style=""box-sizing:border-box;padding:0px 0px 0px 40px;""><li style=""box-sizing:border-box;"">Tenant short-name (string) </li><li style=""box-sizing:border-box;"">Product name (string) </li><li style=""box-sizing:border-box;"">Version (string) </li><li style=""box-sizing:border-box;"">Namespace (string) </li><li style=""box-sizing:border-box;"">Use latest (bool, not required, default &quot;false&quot;) </li><li style=""box-sizing:border-box;"">Docker image tag (string, not required) </li> </ul><div>If the Tenant informed doesn't exist in the Dev Portal database, a message should be returned with that information. </div><div>If the Product set to be added already exists, a message should be returned with that information with no data changes. </div> </div></span> </div>","<div><span style=""display:inline !important;"">The process executes according to the description.</span><br> </div>",
+"413898","Product Backlog Item","Dev Portal - Add TenantId to Tenant specific Products","Yamila Bulich <Yamila.Bulich@infios.com>","Done",,"<div>When the user generates an image for database update or API service, this product should be Tenant specific. Therefore, a link to the Tenant should be added to the Product table to be an optional field linking the Tenant to the Product. </div><div><br> </div><div>What needs to be done: </div><div><ul><li>Add a new field in the Product table to link the Tenant to a Product. </li><ul><li>This field should be nullable as it's default value is null. </li> </ul><li>The endpoint to add the Product should consider this new possibility. </li><li>Control the relation table between Tenant and Product to not allow Tenant specific Products to be added to another Tenant. </li> </ul> </div>","<div><ul><li>Users can link a Tenant to a Product via the Dev Portal Service </li> </ul> </div>",
+"413903","Product Backlog Item","Dev Portal - Generate the Tenant YAML file","Pamela Quintana <Pamela.Quintana@infios.com>","Done","CODE REVIEW; DEMO READY; Eli","<div>As an Admin of Dev Portal I want to be able to generate the YAML file for a specific Tenant based on the current data. </div><div><br> </div><div>A new endpoint for the Tenant should be created to generate the YAML file that can be used in a cluster to have the Tenant working with the products and configurations specified. </div><div><br> </div><div>The YAML file should follow the structure defined in the Schema. </div><div><br> </div><div><br> </div>","<div><ul><li><span style=""display:inline !important;"">The result should be the YAML file generated as a response.</span><br> </li> </ul> </div>",
+"416046","Product Backlog Item","Endpoint - Add Customer","Yamila Bulich <Yamila.Bulich@infios.com>","Done",,"<div style=""box-sizing:border-box;""><span style=""display:inline !important;"">As a user of the Tenant portal, I want to be able to lookup reports of deployments based off of a customer's name.&nbsp;&nbsp;</span> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;""><br></span> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;"">In the current deployment files, this is basically handled via the tenant's short-name and name values.&nbsp; We would avoid data duplication and give ourselves metadata enrichment opportunities by modeling this out separately. Additionally, the shared development environments within Infios are handled quite differently from customer/&quot;prod&quot; environments and the separation of models may be useful for this.</span> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;""><br></span> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;"">A Customer represents a named customer who deploys services to our clusters/tenants.</span> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;""></span> </div><div style=""box-sizing:border-box;""><span style=""display:inline !important;""><div style=""box-sizing:border-box;""><br style=""box-sizing:border-box;""> </div><div style=""box-sizing:border-box;"">Customers should have the following properties: </div><div style=""box-sizing:border-box;""><ul style=""box-sizing:border-box;padding:0px 0px 0px 40px;""><li style=""box-sizing:border-box;"">Id (Guid) </li><li style=""box-sizing:border-box;"">ShortName (string) </li><li style=""box-sizing:border-box;"">Name (string) </li><li style=""box-sizing:border-box;"">GitHubOrganization (string) </li> </ul><div>Tenants previously contained most of these properties. They should be updated with the following: </div><div> </div><div><ul><li>Remove </li><ul><li>ShortName </li><li>GitHubOrganization </li> </ul><li>Add </li><ul><li>CustomerId (Guid, Customer.Id) </li> </ul> </ul><div><b>The current Tenants endpoints should be updated accordingly.&nbsp; </b>This involves updates to the work performed in <a href=""https://highjumpvso.visualstudio.com/Development%20Tools/_workitems/edit/413898/"" data-vss-mention=""version:1.0"">#413898</a>&nbsp;so that &quot;tenant-specific products&quot; are now &quot;customer-specific products&quot;. </div> </div> </div></span> </div>","<div><span style=""display:inline !important;"">The process executes according to the description.</span><br> </div>",
+"416158","Product Backlog Item","Dev Portal - Service and controller logging","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Kendall; Yamila","<div>We need a consistent approach to logging in our controller and service implementations.&nbsp; Currently, the loggers injected into these classes are unused, triggering warnings: </div><div><br> </div><div><img src=""https://dev.azure.com/highjumpvso/7b6e8494-8e75-452c-9ccc-42e41089871c/_apis/wit/attachments/486cd0ab-246c-4056-b282-971910239d3c?fileName=Screenshot%202025-12-02%20102628.png"" alt=Image><br> </div><div><br> </div><div>We should use the following rules:<br><ul><li>Services </li><ul><li>Data transforming methods (Create, Delete, Update) should <i>LogInformation</i>&nbsp;that the code is performing an action (i.e., &quot;Creating a cluster with name {ClusterName}&quot;) and <i>LogInformation</i>&nbsp;reporting success if the action succeeds (i.e., &quot;Successfully created cluster {ClusterId} with name {ClusterName}&quot;) </li><li>Thrown errors are handled and logged by the repository layer, and thrown up to the controller through the service so there is no need to duplicate error handling/logging in this layer </li><li>Reads are not necessary to log&nbsp; </li> </ul><li>Controllers </li><ul><li>Data transforming methods (HttpPost, HttpDelete, HttpPatch, HttpPut) should <i>LogInformation</i>&nbsp;that a request was received to perform the operation against the specified resource </li><li>If validation fails, <i>LogWarning</i>&nbsp;that validation failed for the operation and resource </li><li>Do <i>not</i> expose internal identifiers (GUIDs), but instead output Name/Key/human-readable properties as appropriate for the resource </li> </ul> </ul> </div>","<ul style=""box-sizing:border-box;padding:0px 0px 0px 40px;""><li style=""box-sizing:border-box;"">Data transforming methods (Create, Delete, Update) record <i>Information</i>&nbsp;level logs<i> </i>that: </li><ul><li style=""box-sizing:border-box;"">An action is performed (i.e., &quot;Creating a cluster with name {ClusterName}&quot;)&nbsp; </li><li style=""box-sizing:border-box;"">Report success if the action succeeds (i.e., &quot;Successfully created cluster {ClusterId} with name {ClusterName}&quot;) </li> </ul><li style=""box-sizing:border-box;"">Controllers should log that data transforming requests were received to perform the operation against the specified resource </li> </ul>",
+"416197","Product Backlog Item","Dev Portal - Add ProductVersion to Tenant","Yamila Bulich <Yamila.Bulich@infios.com>","Done","DEMO READY; jhonQ; Yamila","<div>As a Tenant admin I want to be able to select from the available products the product to be added to my Tenant. </div><div><br> </div><div>Despite not being developed right now, consider that the UI in the Tenant Portal will provide a list of Products and their available Versions to the user in order to allow them to pick the Products they want to add or remove from the Tenant. For this to work it's necessary to create specific endpoints to add the Product in a specific Version to the Tenant. </div><div><br> </div><div>In this PBI we'll need to: </div><div><ul><li>Create an endpoint to link a ProductVersion to a Tenant with the following data: </li><ul><li>TenantId (Guid) </li><li>ProductVersionId&nbsp; (Guid) </li><li>UseLatest (boolean, default false) </li> </ul> </ul><div>A few rules to consider: </div><div><ul><li>It should not allow duplicate link between Tenant and Product, no matter the Version. </li><ul><li>Example: If there's already a Version of a Product linked to the Tenant, it should block adding another one. </li><li>The response should specify that there's already a Version of the Product added for this Tenant. </li> </ul><li>It should not allow Tenant-specific Products to be added to a different Tenant (<a href=""https://highjumpvso.visualstudio.com/Development%20Tools/_workitems/edit/413898/"" data-vss-mention=""version:1.0"">#413898</a>). </li><li>The deletion of Products, ProductVersions, and Tenants should continue to be blocked if any exist in a relationship in the TenantProductVersion table. </li> </ul> </div> </div><div><ul> </ul> </div>","<div>The endpoint was created, receiving: </div><div><ul><li>TenantId. </li><li>ProductVersionId. </li><li>UseLatest </li> </ul><div>The rules specified in the description have been applied correctly. </div> </div>",
+"426200","Bug","Dev Portal - Add TenantProductVersion does not allow Products for more than one Tenant","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Kendall; Yamila",,,"<p style=""box-sizing:border-box;margin:0cm 0cm 8pt;font-size:11pt;font-family:Calibri, sans-serif;""><b style=""box-sizing:border-box;""><i style=""box-sizing:border-box;"">Description</i></b>: </p><div style=""box-sizing:border-box;margin:0px 0cm 10.6667px;font-size:11pt;font-family:Calibri, sans-serif;"">A Product should be assignable to more than one tenant.&nbsp; Currently, attempting to assign a TenantProductVersion for a ProductVersion that has already been assigned to a Tenant results in the following error:<br><br> </div><blockquote style=""margin:0 0 0 40px;border:none;padding:0px;""><div style=""box-sizing:border-box;margin:0px 0cm 10.6667px;font-size:11pt;font-family:Calibri, sans-serif;""><span>DevPortalService.Api.Controllers.TenantProductVersionsController[0]</span> </div><div style=""box-sizing:border-box;margin:0px 0cm 10.6667px;font-size:11pt;font-family:Calibri, sans-serif;""><span>&nbsp; &nbsp; &nbsp; Validation failed for create tenant product version operation: Another tenant already has a version of this product.</span> </div></blockquote><div style=""box-sizing:border-box;margin:0px 0cm 10.6667px;font-size:11pt;font-family:Calibri, sans-serif;""><b><i>Requirements</i></b><span>:</span> </div><ul style=""box-sizing:border-box;padding:0px 0px 0px 40px;margin-bottom:0cm;""><li style=""box-sizing:border-box;""><i style=""box-sizing:border-box;""><span style=""box-sizing:border-box;color:rgb(89, 89, 89);"">Found in Build</span></i>: </li><li style=""box-sizing:border-box;"">Data setup with one of each of the following entities: </li><ul><li style=""box-sizing:border-box;"">Customer </li><li style=""box-sizing:border-box;"">Product (not assigned to a customer, null <i>CustomerId</i>) </li><li style=""box-sizing:border-box;"">Product version </li><li style=""box-sizing:border-box;"">Tenant </li><li style=""box-sizing:border-box;"">Tenant Product version </li> </ul> </ul><p style=""box-sizing:border-box;margin:0cm 0cm 8pt;font-size:11pt;font-family:Calibri, sans-serif;""><b style=""box-sizing:border-box;""><i style=""box-sizing:border-box;""><br style=""box-sizing:border-box;""></i></b> </p><p style=""box-sizing:border-box;margin:0cm 0cm 8pt;font-size:11pt;font-family:Calibri, sans-serif;""><b style=""box-sizing:border-box;""><i style=""box-sizing:border-box;"">Reproduction Steps</i></b>: </p><div style=""box-sizing:border-box;margin:0px 0cm 10.6667px;font-size:11pt;font-family:Calibri, sans-serif;""><ol style=""box-sizing:border-box;padding-left:40px;font-size:14px;""><li style=""box-sizing:border-box;"">Create a second Tenant </li><li style=""box-sizing:border-box;"">Add the Product Version that has already been deployed to the first Tenant to the newly created Tenant </li> </ol> </div><p style=""box-sizing:border-box;margin:0cm 0cm 8pt;font-size:11pt;font-family:Calibri, sans-serif;""><b style=""box-sizing:border-box;""><i style=""box-sizing:border-box;"">Actual Results</i></b>: </p><p style=""box-sizing:border-box;margin:0cm 0cm 8pt;font-size:11pt;font-family:Calibri, sans-serif;""> </p><ul><li>400 Bad Request response </li><li>Warning log:&nbsp;<span style=""font-family:Calibri, sans-serif;font-size:14.6667px;display:inline !important;"">Validation failed for create tenant product version operation: Another tenant already has a version of this product.</span> </li> </ul><p> </p><p style=""box-sizing:border-box;margin:0cm 0cm 8pt;font-size:11pt;font-family:Calibri, sans-serif;""><b style=""box-sizing:border-box;""><i style=""box-sizing:border-box;"">Expected Results</i></b>: </p><p style=""box-sizing:border-box;margin:0cm 0cm 8pt;font-size:11pt;font-family:Calibri, sans-serif;""><ul><li>201 Created response </li> </ul> </p>"
+"429960","Bug","Input validation failures in POST operations throw unhandled exceptions","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Kendall; Yamila",,,"**_Description_**:
+Two POST validation scenarios are not handled gracefully. Instead of returning a controlled client error response with validation details, the API throws runtime/database exceptions.
+
+**Scenario 1: ProductVersions invalid version format**
+*   **Endpoint:**&nbsp;POST ProductVersions
+*   **Input:**&nbsp;Version not in x.x.x format (for example: string)
+*   **Actual Result:**
+    *   Unhandled exception
+    *   Message indicates invalid version format
+*   **Expected Result:**
+    *   400 Bad Request with clear validation message
+    *   Warning validation log entry (consistent with other validation failures)
+
+![==image_0==.png](https://dev.azure.com/highjumpvso/7b6e8494-8e75-452c-9ccc-42e41089871c/_apis/wit/attachments/fe91ac0e-d7e9-4cc0-9ab3-9c55ba087097?fileName===image_0==.png) 
+
+**Scenario 2: Tenants non-existent clusterId**
+*   **Endpoint:**&nbsp;POST Tenant
+*   **Input:**&nbsp;clusterId that does not exist
+*   **Actual Result:**
+    *   Unhandled exception
+    *   Save operation fails with database-layer error
+*   **Expected Result:**
+    *   Clear validation message indicating invalid/non-existent clusterId
+    *   Warning validation log entry
+![==image_0==.png](https://dev.azure.com/highjumpvso/7b6e8494-8e75-452c-9ccc-42e41089871c/_apis/wit/attachments/1c352d04-8b10-4cf4-b3d3-7122aeeb43e7?fileName===image_0==.png) 
+    "
+"430108","Product Backlog Item","Dev Portal - Refactor Customers.ShortName","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Peter; Yamila","<div>We have misinterpreted the <b>ShortName</b> property currently on the <b>Customers</b> table/entity.&nbsp; This was originally assigned to the <b>Tenants</b>&nbsp;table/entity and was refactored from <b>Tenants</b>&nbsp;to <b>Customers</b>&nbsp;as part of <a href=""https://highjumpvso.visualstudio.com/Development%20Tools/_workitems/edit/416046/"" data-vss-mention=""version:1.0"">#416046</a>. </div><div><br> </div><div>We need to revert <b>ShortName</b>&nbsp;to the <b>Tenants</b>&nbsp;table (the other work done in <a href=""https://highjumpvso.visualstudio.com/Development%20Tools/_workitems/edit/416046/"" data-vss-mention=""version:1.0"">#416046</a>&nbsp;is valid and should stay as it is).&nbsp; Additionally, we need to add a property to the <b>Tenants</b>&nbsp;table that indicates whether a tenant is part of the dev portal or not.&nbsp; This is important because of how we identify our users during log-on. </div><div><br> </div><div>Currently, the <a href=""https://github.com/infios-tools/dev-portal/blob/f7f00edb04dad0a6defda2ffbc39c0596aa70ab9/devPortalService/src/Api/Controllers/UsersController.cs#L31"" target=_blank rel=""noopener noreferrer"">UsersController</a> looks up a <b>Customer</b> by its <b>ShortName</b>.&nbsp; After this refactoring, the UsersController should lookup the Dev Portal tenant by its shortname, meaning that it should return the Tenant record who:<br><ol><li>Has a <b>ShortName</b> matching the <b>publicTenant</b> value extracted from the request headers </li><li>Has the <b>IsDevPortal</b> flag set to true </li> </ol><div>We should put constraints on the creation and modification of tenants to ensure that this combination is unique within the table. </div><br><br> </div>","<ul><li>The Customers table/entity does not contain the ShortName property </li><li>The Tenants table/entity contains the ShortName and IsDevPortal properties </li><li>Logging into the tenantUi and adminUi pages is still successful after changes to UsersController </li><li>New validation rules work correctly </li><ul><li>Can't create a Tenant if ClusterId is not an existing Cluster </li><li>Can't create a Tenant if there is already a Tenant with the same Name belonging to the Customer </li><li>CAN create a Tenant if there is already a Tenant for the Customer with the same ShortName, as long as it belongs to a different Cluster </li><li>Can't create a Tenant if there is already a Tenant with ShortName in the same Cluster </li><li>Can't create a Tenant with IsDevPortal true if there is already another Tenant with the same ShortName where IsDevPortal is true </li> </ul> </ul> ",
+"433818","Bug","[PBI 422646]: Validation Errors Not Logged","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Story Defect",,,"**_Description_**:
+When a create or delete request is rejected due to a validation failure, the error is returned to the caller correctly but is never recorded in the application logs.
+
+
+
+**_Test scenarios_**:
+
+### Clusters — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 1 | Create a cluster with a `ClusterGroupId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 2 | Create a cluster with a name that already exists in the same cluster group | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Clusters — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 3 | Delete a cluster that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Cluster Groups — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 4 | Create a cluster group with a name that already exists | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Cluster Groups — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 5 | Delete a cluster group that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Configurations — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 6 | Create a configuration with a `TenantId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 7 | Create a configuration with a key that is already used by the same tenant | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Configurations — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 8 | Delete a configuration that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Customers — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 9 | Create a customer with a name that already exists | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Customers — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 10 | Delete a customer that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 11 | Delete a customer that still has tenants or products associated | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Products — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 12 | Create a product with a `CustomerId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 13 | Create a product with a name and namespace that already exists | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Products — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 14 | Delete a product that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 15 | Delete a product that is still assigned to a tenant | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Product Versions — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 16 | Create a product version for a `ProductId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 17 | Create a product version that already exists for that product | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Product Versions — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 18 | Delete a product version that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 19 | Delete a product version that is still assigned to a tenant | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Secrets — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 20 | Create a secret with a `TenantId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 21 | Create a secret with a vault key that already exists for the same tenant and vault | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Secrets — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 22 | Delete a secret that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Tenants — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 23 | Create a tenant with a `CustomerId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 24 | Create a tenant with a `ClusterId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 25 | Create a tenant with a name already used by the same customer | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 26 | Create a tenant with a short name already used in the same cluster | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 27 | Create a tenant whose short name is already taken as a dev portal tenant | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Tenant Product Versions — POST
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 28 | Create a tenant product version with a `TenantId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 29 | Create a tenant product version with a `ProductVersionId` that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 30 | Assign a product version to a tenant that already has a version of that product | Request rejected + warning logged | Request rejected, **nothing logged** |
+| 31 | Assign a product version to a tenant that belongs to a different customer | Request rejected + warning logged | Request rejected, **nothing logged** |
+
+### Tenant Product Versions — DELETE
+
+| # | Scenario | Expected | Actual |
+|---|---|---|---|
+| 32 | Delete a tenant product version that does not exist | Request rejected + warning logged | Request rejected, **nothing logged** |"
+"434764","Product Backlog Item","Dev Portal - Add PUT and PATCH support to OData controllers","Pamela Quintana <Pamela.Quintana@infios.com>","Done","DEMO READY; jhonQ","The Dev Portal Service's OData controllers currently support GET (all/by ID), POST, and DELETE operations but lack PUT and PATCH endpoints for updating entities. 
+
+The infrastructure for PUT and PATCH already exists:
+
+* [AllowsODataPutAttribute](https://github.com/infios-tools/dev-portal/blob/7fdc374c2f6e84c58e1080d1fa4f10abfb06aa28/devPortalService/src/Api/Controllers/OData/Attributes/ODataControllerAttribute.cs#L157) and [AllowsODataPatchAttribute](https://github.com/infios-tools/dev-portal/blob/7fdc374c2f6e84c58e1080d1fa4f10abfb06aa28/devPortalService/src/Api/Controllers/OData/Attributes/ODataControllerAttribute.cs#L182) are defined in [ODataControllerAttribute.cs](https://github.com/infios-tools/dev-portal/blob/develop/devPortalService/src/Api/Controllers/OData/Attributes/ODataControllerAttribute.cs)
+
+* [BaseModelODataController](https://github.com/infios-tools/dev-portal/blob/develop/devPortalService/src/Api/Controllers/OData/BaseOdataControllers/BaseModelODataController.cs) constructor has commented-out calls to SetupPut() and SetupPatch(). 
+
+An IUpdateService&lt;TEntity&gt; interface (or equivalent) needs to be wired up, and partial controller classes for Put and Patch need to be created following the same pattern as the existing [BaseModelODataControllerDelete.cs](https://github.com/infios-tools/dev-portal/blob/develop/devPortalService/src/Api/Controllers/OData/BaseOdataControllers/BaseModelODataControllerDelete.cs) and [BaseModelOdataControllerPost.cs](https://github.com/infios-tools/dev-portal/blob/develop/devPortalService/src/Api/Controllers/OData/BaseOdataControllers/BaseModelOdataControllerPost.cs).","A user can:
+
+- [ ] Send a PUT `/OData/{EntitySet}({key})` request with a complete entity body and receive the fully replaced entity in the response with a 200 OK status.
+- [ ] Send a PATCH `/OData/{EntitySet}({key})` request with only the fields they want to change and receive the updated entity in the response with a 200 OK status, without needing to supply the entire entity body.
+- [ ] Receive a 404 Not Found response when attempting to PUT or PATCH an entity that does not exist.
+- [ ] Receive a 403 Forbidden response when attempting to PUT or PATCH an entity they do not have permission to modify.
+- [ ] Receive a 501 Not Implemented response when attempting to PUT or PATCH on a controller that has not been configured to allow that operation.
+- [ ] Update all entity types that currently support POST and DELETE
+  - Clusters
+  - ClusterGroups
+  - Configurations
+  - Customers
+  - Products
+  - ProductVersions
+  - Secrets
+  - Tenants
+  - TenantDeploymentRequests
+  - TenantDeploymentRequestConfigs
+  - TenantDeploymentRequestProductVersions
+  - TenantDeploymentRequestSecrets
+  - TenantProductVersions
+- [ ] Use standard OData query options ($select, $expand) on the response returned from PUT and PATCH operations, consistent with existing GET behavior.",
+"469271","Bug","Leading/trailing spaces in text fields bypass uniqueness validations","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Dev Portal; Peter; Yamila",,,"**_Description_**:
+Several text fields across the Admin Portal accept leading and/or trailing spaces without trimming them. This allows users to bypass uniqueness validations by adding spaces before or after values, creating duplicate entries that appear identical in the UI (since the UI doesn't render the extra spaces) but are stored as distinct records in the database.
+
+**_Reproduction Steps_**:
+
+1. Open Admin UI and select a customer with an existing tenant (example: tenant named 'Alpha')
+1. Click 'Add Tenant' &gt; 'New Tenant'
+1. Enter Tenant Name ' Alpha' (with a leading space) and a Short Name, select a Cluster
+1. Click Add Tenant
+1. Observe that no duplicate name validation error is triggered and the tenant is created
+1. Both tenants appear as 'Alpha' in the UI since the space is not rendered
+    
+
+**_Actual Results_**:
+The tenant is created successfully with the leading space. The UI displays both tenants identically, but the database stores the space. The same behavior occurs with:
+
+- Tenant Short Name: Allows spaces (leading, trailing, and in the middle) — should not allow any spaces at all
+- Configuration Key: Allows leading/trailing spaces, bypassing the duplicate key validation
+- Secrets Vault Name Key: Allows leading/trailing spaces, bypassing the duplicate key validation
+- Secrets Environment Value: Allows leading/trailing spaces.
+- Template Name: Allows leading/trailing spaces.
+
+**_Expected Results_**:
+- Tenant Name: Should trim leading and trailing spaces before validation and storage
+- Tenant Short Name: Should not allow any spaces at all (leading, trailing, or middle) — display a validation error if spaces are entered
+- Configuration Key: Should trim leading and trailing spaces before validation and storage
+- Secrets Vault Name Key: Should trim leading and trailing spaces before validation and storage
+- Secrets Environment Value: Should trim leading and trailing spaces before validation and storage
+- Customer Name: Already handles this correctly (trimming is applied before uniqueness check)
+- Template Name: Should trim leading and trailing spaces before validation and storage
+- Service will not allow any string properties with leading or trailing spaces on POST/PUT/PATCH OData requests. This is a global change, so no need to test every single entity. The request will fail.
+- Service will not allow an embedded space in the ShortName of a Tenant on POST/PUT/PATCH"
+"509997","Product Backlog Item","Add ProductVersion as parent of ProductBuild","Yamila Bulich <Yamila.Bulich@infios.com>","Done","ai-estimated; ai-pbi-created; Kendall","Add a new `ProductVersion` entity, one row per Product + Major.Minor.Patch (UI &quot;Version&quot;), as the parent of `ProductBuild` (UI &quot;Build&quot;, renamed in AB#509994). Deployment entities keep pointing at `ProductBuild`, so deployments stay reproducible. See ADR-004 Decisions 2, 3, and 7.
+
+### ProductVersion (new)
+
+| Column | Type | Constraints | Nullable |
+|---|---|---|---|
+| Id | UUID | PK_ProductVersion | No |
+| ProductId | UUID | FK_ProductVersion_Product_ProductId | No |
+| MajorVersion | INT | | No |
+| MinorVersion | INT | | No |
+| PatchVersion | INT | | No |
+
+Unique index `IX_ProductVersion_ProductId_MajorVersion_MinorVersion_PatchVersion`.
+
+### ProductBuild (changes)
+
+| Column | Change |
+|---|---|
+| ProductVersionId | New, UUID, not null, FK_ProductBuild_ProductVersion_ProductVersionId |
+| ProductId | **Dropped**; the Product is reached through `ProductVersion` |
+| MajorVersion, MinorVersion, PatchVersion | **Dropped**; reached through `ProductVersion`. `PrereleaseLabel` stays (Build-level) |
+| RegisteredAt | New, TIMESTAMPTZ, not null, set on create |
+| DockerImageTag | Now nullable |
+
+### Behavior
+
+- **No stored duplicates across a relation.** This covers every value a Build inherits from its parent (`ProductId` and Major/Minor/Patch). Backend references move to `productBuild.ProductVersion.ProductId` and `productBuild.ProductVersion.MajorVersion` etc. There's no read-only `productId` on the Build either: OData serializes entities, so it would need a query projection that costs `$expand` and drifts as columns are added. OData filters move to `productVersion/productId`, and clients read the parent with `$expand=productVersion`. Test fixtures create Builds through a shared builder that creates the parent.
+- **Registration** parses `Version` (existing logic), finds or creates the `ProductVersion` by Major/Minor/Patch, then creates the `ProductBuild`. Concurrent creates of the same parent are handled like the existing product race (`23505`, then re-read).
+- **OData `ProductVersions`** (admin route) supports create, read, update (PATCH), and delete, plus `$expand=productBuilds`. UI &quot;New Version&quot; creates a version with no Builds. The Version string is derived from Major.Minor.Patch and is read-only. Update exists so editable fields can be changed while a version is In Development: Arguments (AB#509995) first, then later fields such as release notes or a description. **Major, Minor, and Patch are immutable**: they must match the images and Helm charts published for the version, so a PATCH that changes them returns 422. AB#509998 locks every edit once a version is Released or Deprecated.
+- **`DockerImageTag`** becomes optional on the `ProductBuild` DTOs and on the registration request and response. A few products (e.g. `infiosbi_ui_deployer`) use it as an override separate from `version`. The manifest omits `docker_image_tag` when it's empty.
+- **Seed data** (including the Zeta Tenant and extra-settings seeds) is updated directly. Greenfield, so no backfill.
+- **Frontend model.** [PR 344](https://github.com/infios-tools/dev-portal/pull/344) (AB#495005) added `productVersionId` and `registeredAt` to the frontend `ProductBuild` as optional. Make them required once this PBI makes them not-null; this touches `ProductTabPanel`, `TemplateProductTabPanel`, and the other `ProductBuild` consumers.
+
+### Documentation
+
+Product Registration docs: `DockerImageTag` is optional, and a ProductVersion is created automatically from the semver portion of `Version`.","- [ ] Registering `0.1.0-20251007.5-manual` when no ProductVersion `0.1.0` exists creates ProductVersion `0.1.0` and a ProductBuild with that Version Tag that references it.
+- [ ] Registering `0.1.0-20251008.1-manual` when ProductVersion `0.1.0` exists adds a new ProductBuild under it, and no second ProductVersion is created.
+- [ ] Two concurrent registrations for a new `0.2.0` result in exactly one ProductVersion `0.2.0` with both ProductBuilds under it.
+- [ ] Creating a ProductBuild whose Major/Minor/Patch don't match its ProductVersion returns 422.
+- [ ] A registration without `DockerImageTag` succeeds, and the generated manifest omits `docker_image_tag` for that product.
+- [ ] An admin can create a ProductVersion with no Builds through OData; it's persisted and returned with an empty `productBuilds` expansion.
+- [ ] Every ProductBuild response reaches its Product through `productVersion` (`$filter=productVersion/productId`, `$expand=productVersion`); ProductBuild carries no `productId`.
+- [ ] The `ProductBuild` table has no `ProductId` column.
+- [ ] A PATCH on an In Development ProductVersion that only changes editable fields is persisted and returned.
+- [ ] A PATCH that changes Major, Minor, or Patch returns 422 and changes nothing.",
