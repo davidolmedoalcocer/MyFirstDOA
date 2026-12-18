@@ -1,0 +1,41 @@
+﻿ID,Work Item Type,Title,Assigned To,State,Tags
+"413280","Test Case","API - Tenants - Add new Tenant (Post)",,"Design","Backend; Regression"
+"403289","Product Backlog Item","Endpoint - Add Tenant","Pamela Quintana <Pamela.Quintana@infios.com>","Done","DEMO READY; Eliot"
+"416046","Product Backlog Item","Endpoint - Add Customer","Yamila Bulich <Yamila.Bulich@infios.com>","Done",
+"416158","Product Backlog Item","Dev Portal - Service and controller logging","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Kendall; Yamila"
+"416856","Product Backlog Item","Dev Portal Catalyst - Add Kong Configuration","Pamela Quintana <Pamela.Quintana@infios.com>","Done","CODE REVIEW; DEMO READY; Eli"
+"419756","Product Backlog Item","Dev Portal - Customer landing page improvements","Pamela Quintana <Pamela.Quintana@infios.com>","Done","DEMO READY; jhonQ"
+"430108","Product Backlog Item","Dev Portal - Refactor Customers.ShortName","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Peter; Yamila"
+"430425","Product Backlog Item","Dev Portal - Customer - Products","Pamela Quintana <Pamela.Quintana@infios.com>","Done","DEMO READY; Eliot"
+"413281","Test Case","API - Tenants - Add new Tenant parameters verification",,"Design",
+"429960","Bug","Input validation failures in POST operations throw unhandled exceptions","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Kendall; Yamila"
+"469271","Bug","Leading/trailing spaces in text fields bypass uniqueness validations","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Dev Portal; Peter; Yamila"
+"414988","Test Case","API - TenantProductBuilds - Add TenantProductBuild association (Post)",,"Design","Backend; Regression"
+"403291","Product Backlog Item","Endpoint - Add Product","Pamela Quintana <Pamela.Quintana@infios.com>","Done","Kendall"
+"416197","Product Backlog Item","Dev Portal - Add ProductVersion to Tenant","Yamila Bulich <Yamila.Bulich@infios.com>","Done","DEMO READY; jhonQ; Yamila"
+"509997","Product Backlog Item","Add ProductVersion as parent of ProductBuild","Yamila Bulich <Yamila.Bulich@infios.com>","Done","ai-estimated; ai-pbi-created; Kendall"
+"414989","Test Case","API - TenantProductBuilds - List TenantProductBuilds associations (Get)",,"Design","Backend; Regression"
+"414990","Test Case","API - TenantProductBuilds - Remove TenantProductBuilds association (Delete)",,"Design","Backend; Regression"
+"420792","Test Case","API - TenantProductBuilds - Validate customer-specific product constraints",,"Design",
+"413898","Product Backlog Item","Dev Portal - Add TenantId to Tenant specific Products","Yamila Bulich <Yamila.Bulich@infios.com>","Done",
+"421399","Test Case","API - TenantProductBuilds - Verify Product deletion is blocked when associations exist",,"Design",
+"423325","Test Case","API - TenantProductBuilds - Verify ProductBuild deletion is blocked when associations exist",,"Design",
+"423326","Test Case","API - TenantProductBuilds - Verify Tenant deletion is blocked when associations exist",,"Design",
+"423327","Test Case","API - TenantProductBuilds - Validate duplicate product prevention",,"Design",
+"426200","Bug","Dev Portal - Add TenantProductVersion does not allow Products for more than one Tenant","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Kendall; Yamila"
+"423637","Test Case","API - TenantProductBuilds - Verify Customer deletion is blocked when associations exist",,"Design",
+"424399","Test Case","API - Tenants - Generate YAML file to Download",,"Design",
+"413903","Product Backlog Item","Dev Portal - Generate the Tenant YAML file","Pamela Quintana <Pamela.Quintana@infios.com>","Done","CODE REVIEW; DEMO READY; Eli"
+"424403","Test Case","API - Tenants - Generate YAML data",,"Design",
+"427320","Test Case","API - Tenants - Delete Tenant (Delete)",,"Design","Backend; Regression"
+"427873","Test Case","API - TenantProductBuilds - Allow same Product to be assigned to multiple Tenants",,"Design",
+"429706","Test Case","API - Tenants - Validate POST validation failure logging (400)",,"Design",
+"433818","Bug","[PBI 422646]: Validation Errors Not Logged","Yamila Bulich <Yamila.Bulich@infios.com>","Done","Story Defect"
+"434206","Test Case","API - TenantProductBuilds - Validate POST validation failure logging (400)",,"Design",
+"434214","Test Case","API - TenantProductBuilds - Validate DELETE validation failure logging (400)",,"Design",
+"434216","Test Case","API - Tenants - Validate DELETE validation failure logging (404, 422)",,"Design",
+"451563","Test Case","API - Tenants - Update information using PATCH",,"Design",
+"434764","Product Backlog Item","Dev Portal - Add PUT and PATCH support to OData controllers","Pamela Quintana <Pamela.Quintana@infios.com>","Done","DEMO READY; jhonQ"
+"451564","Test Case","API - Tenants - Update information using PUT",,"Design",
+"451579","Test Case","API - TenantProductBuilds - Update information using PUT",,"Design",
+"451580","Test Case","API - TenantProductBuilds - Update information using PATCH",,"Design",
