@@ -1,22 +1,11 @@
-Autorizo la ejecución del plan presentado
-bajo las restricciones previamente acordadas.
+Ejecuté Snyk en Visual Studio con la organización
+ngls y reporta 30 alertas. Persisten varias de
+Log Forging.
 
-Realiza la compilación y las pruebas iniciales,
-implementa las correcciones de Log Forging
-confirmadas y ejecuta las validaciones finales,
-incluyendo Snyk.
+Determina por qué los cambios realizados no
+eliminaron las alertas. Compara los resultados
+mediante Snyk MCP si la política corporativa
+lo permite y verifica la configuración del
+análisis.
 
-No modifiques posibles falsos positivos sin
-confirmar que requieren una corrección.
-
-Respeta estrictamente la arquitectura, los
-patrones existentes y el alcance autorizado.
-
-No solicites autorizaciones intermedias salvo
-que identifiques un riesgo funcional, una
-dependencia de DevOps o la necesidad de ampliar
-el alcance.
-
-Al finalizar, presenta los cambios realizados,
-los resultados de las pruebas y la comparación
-de los hallazgos de Snyk.
+No modifiques más código todavía.
