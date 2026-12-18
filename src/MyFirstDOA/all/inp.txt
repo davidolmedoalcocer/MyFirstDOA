@@ -1,1 +1,68 @@
-Utiliza el Data Flow del informe original de Snyk que ya analizaste. Revisa y corrige tu implementación existente sin ampliar el alcance. No modifiques secretos corporativos ni configuraciones. Elimina las cuatro alertas que introdujiste en tus pruebas sin perder cobertura. Respeta las políticas corporativas y no ejecutes nuevos escaneos sin autorización.
+FYI…
+This is the SNOW request needed to add Appsec to all our pipelines.
+
+If you are building and deploying pipeline that does not have appsec , please create this ticket.
+
+Thanks
+
+ 
+ 	 
+	 	Jayati Prasad
+IT Manager
+National General Lender Services
+	 	
+	 	 
+949-636-5561
+	 	 
+jayati.prasad@ngic.com
+
+ 
+ 
+From: Dean, Addison <adebk@allstate.com> 
+Sent: Friday, October 30, 2026 11:08 AM
+To: Prasad, Jayati <jprbq@allstate.com>
+Cc: Dean, Addison <adebk@allstate.com>; Difrancesco, Steven <I826292@allstate.com>
+Subject: RE: Adding AppSecurity in Pipeline
+
+Like so, one ticket for each pipeline:
+
+ 
+
+We may switch to a board in Azure soon, but for now this will suffice.
+
+From: Prasad, Jayati <jprbq@allstate.com> 
+Sent: Friday, October 30, 2026 3:41 AM
+To: Dean, Addison <adebk@allstate.com>
+Subject: Adding AppSecurity in Pipeline
+
+Hi Addison,
+
+I wanted to know SNOW ticket to create for request to add App security in pipeline.
+
+Here is the list of some of the pipelines that does not have it currently.
+
+DS.Web.ProcessMonitorAPI.k8s
+DS.TrackGuard.Logging.k8s
+DS.Core.EnvironmentDetector.k8s
+DS.Web.TrackGuardPortal.k8s
+DS.Console.LossDraftsProcess.k8s
+DS.Console.LossDraftImageExtract.K8s
+DS.Web.ExstreamGatewayApi
+
+
+Thanks
+
+
+ 
+ 	 
+	 	Jayati Prasad
+IT Manager
+National General Lender Services
+	 	
+	 	 
+949-636-5561
+	 	 
+jayati.prasad@ngic.com
+
+ 
+ 
