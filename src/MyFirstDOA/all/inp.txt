@@ -1,11 +1,1 @@
-Utiliza los hallazgos, Data Flow y Fix Analysis
-de Snyk en Visual Studio para corregir las
-vulnerabilidades de Log Forging y las cuatro
-alertas introducidas en tus pruebas.
-
-Respeta la arquitectura y las restricciones
-acordadas. Compila y ejecuta las pruebas.
-
-Yo ejecutaré Snyk en Visual Studio al finalizar.
-No detengas la implementación por no poder
-ejecutar Snyk desde Copilot.
+Utiliza el Data Flow del informe original de Snyk que ya analizaste. Revisa y corrige tu implementación existente sin ampliar el alcance. No modifiques secretos corporativos ni configuraciones. Elimina las cuatro alertas que introdujiste en tus pruebas sin perder cobertura. Respeta las políticas corporativas y no ejecutes nuevos escaneos sin autorización.
