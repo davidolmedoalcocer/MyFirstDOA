@@ -1,1 +1,41 @@
-413280,413281,424399,424403,427320,429706,434216,451563,451564,414988,414989,414990,420792,421399,423325,423326,423327,423637,427873,434206,434214,451579,451580
+Las decisiones sobre tags @pbi y Test Case IDs ya fueron autorizadas y registradas en AB#518928.
+
+Estas son las relaciones Tests verificadas en Azure DevOps:
+
+```text
+413280: 403289, 416046, 416158, 416856, 419756, 430108, 430425
+413281: 403289, 416046, 429960, 430108, 469271
+414988: 403291, 416158, 416197, 509997
+414989: 403291, 416197
+414990: 403291, 416158, 416197
+420792: 413898, 416158, 416197
+421399: 416197
+423325: 416158, 416197
+423326: 416158, 416197
+423327: 416158, 416197, 426200
+423637: 416158, 416197
+424399: 413903
+424403: 413903
+427320: 416158, 419756
+427873: 426200, 509997
+429706: 416158, 429960, 433818
+434206: 433818
+434214: 433818
+434216: 433818
+451563: 434764
+451564: 434764
+451579: 434764
+451580: 434764
+```
+
+Los totales fueron comprobados: 23 Test Cases, 50 relaciones y 17 work items relacionados distintos.
+
+Aplica las decisiones autorizadas:
+- Etiquetar los work items vinculados cuyo comportamiento realmente verifica cada prueba, siguiendo ADR-005 y el feedback de Eli en PR #391.
+- Mantener los Test Case IDs en la matriz de trazabilidad del PR, fuera del código nuevo.
+
+Aprovecha el análisis existente. Define los tags propuestos por prueba y justifica cualquier exclusión, especialmente en casos relacionados con logging. No asumas que una relación implica cobertura.
+
+Confirma únicamente las decisiones indispensables que todavía impiden comenzar la implementación. No repitas el análisis general, no modifiques archivos y no implementes código.
+
+Responde en español.
