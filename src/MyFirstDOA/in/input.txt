@@ -1,4 +1,1 @@
-**Test Automation Decisions**
-
-- Use the `@pbi` tags corresponding to the linked PBIs whose behavior each test verifies, following ADR-005 Decision 1 and Eli's feedback on PR #391.
-- Keep ADO Test Case IDs in the PR traceability matrix rather than adding them to the automated test code.
+413280,413281,424399,424403,427320,429706,434216,451563,451564,414988,414989,414990,420792,421399,423325,423326,423327,423637,427873,434206,434214,451579,451580
