@@ -1,8 +1,4 @@
-What's Up:
-Completed and submitted my 2026 End-of-Year Performance Self-Evaluation in Workday, following Tony's guidance during our one-on-one. Received approval from Kendall for PR #402 (AB#518931), with all 10 CI checks passing. Continued analyzing and implementing the API test automation for AB#518928, following ADR-005 and previous review feedback.
+**Test Automation Decisions**
 
-Top Priority:
-Continue the implementation and validation of AB#518928 — Automate manual Tenants API test cases in Playwright — ensuring reuse of existing test infrastructure and avoiding redundant coverage. Follow up on the remaining Automation Status updates for AB#518931.
-
-Blockers:
-No blockers.
+- Use the `@pbi` tags corresponding to the linked PBIs whose behavior each test verifies, following ADR-005 Decision 1 and Eli's feedback on PR #391.
+- Keep ADO Test Case IDs in the PR traceability matrix rather than adding them to the automated test code.
