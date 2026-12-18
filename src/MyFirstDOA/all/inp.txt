@@ -1,11 +1,30 @@
-Utiliza snyk_code_scan del MCP de Snyk 
-para analizar el proyecto actual.
+Analiza los hallazgos existentes de Snyk y 
+clasifícalos en las siguientes categorías:
 
-Presenta las vulnerabilidades encontradas, 
-su severidad, archivo, línea y posibles 
-soluciones.
+1. Vulnerabilidades que puedo resolver 
+   exclusivamente mediante cambios de código.
+2. Vulnerabilidades que requieren intervención 
+   de DevOps o cambios externos.
+3. Vulnerabilidades cuya corrección podría 
+   afectar el comportamiento de la aplicación.
+4. Posibles falsos positivos, sustentados 
+   con evidencia del código.
 
-No modifiques archivos ni cambies la 
-autenticación o configuración de Snyk.
-Si necesitas permisos adicionales, detente
-y solicita mi autorización.
+Respeta las siguientes restricciones:
+
+- Mantén la arquitectura y los patrones existentes.
+- Reutiliza las implementaciones disponibles.
+- No introduzcas dependencias innecesarias.
+- Conserva el comportamiento funcional.
+- Evita refactorizaciones fuera del alcance.
+- No ignores ni suprimas alertas solamente 
+  para satisfacer Snyk.
+- Identifica las pruebas necesarias para 
+  validar cada corrección.
+
+Para cada vulnerabilidad, presenta la solución 
+propuesta, su justificación y el riesgo de 
+regresión.
+
+No ejecutes otro análisis de Snyk ni modifiques 
+archivos hasta recibir mi autorización.
