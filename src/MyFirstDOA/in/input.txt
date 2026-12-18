@@ -1,16 +1,120 @@
-Ya tienes disponibles los requisitos originales de los 14 work items relacionados en `/tmp/518928/AB518928-WorkItemRequirements.csv`.
+• Correcciones al plan: tags y cobertura de AB#518928
+  
+  Con los requisitos de los 14 PBIs cambian los tags de A, B2 y E, el alcance de B1 y 423326, y los pasos 12 y 14 de 413281 vuelven al
+  plan. Las decisiones autorizadas (tags de PBIs vinculados con comportamiento verificado, IDs de Test Case solo en la matriz del PR)
+  se mantienen.
+  
+  1. Evidencia que corrige la propuesta anterior
+  
+  - 416158 es solo logging: "Information" en servicios y controladores, y "LogWarning" ante validación fallida. Sigue excluido de toda
+  prueba nueva, porque ninguna prueba HTTP verifica logs.
+  - 433818 trata de validaciones no registradas en logs de Clusters, Cluster Groups y Configurations. Ninguno de sus escenarios es de
+  Tenants o TPB, así que dejo de usarlo como tag "de comportamiento".
+  - 429960 es "Tenants non-existent clusterId" en POST. Cubre la validación del cluster, no la de customerId. Corrijo mi suposición
+  anterior de que eran "validator methods".
+  - 430108 exige en su AC:
+    - 422 por cluster inexistente.
+    - Rechazo de nombre duplicado por customer.
+    - Mismo shortName permitido en otro cluster y rechazado en el mismo.
+    - Regla de IsDevPortal.
+  
+  - 469271 exige que shortName no admita espacios (iniciales, finales ni intermedios). También exige un tratamiento de los espacios en
+  name.
+  - 413898 y 416197 piden bloquear productos específicos de un tenant en otro tenant.
+  - 416197 pide además:
+    - UseLatest con valor por defecto false.
+    - Una sola versión por producto y tenant.
+    - Borrado bloqueado de Products, ProductVersions y Tenants con relación.
+  
+  - 509997 solo participa como preparación de datos en 414988 y 427873. Sigue excluido.
+  
+  2. Tags corregidos por prueba
+  
+  ┌─────────────────────────────────────────────┬────────────────────┬──────────────────────────┬───────────────────────────────┐
+  │ Prueba                                      │ Test Cases         │ Tags                     │ Base en los requisitos        │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ A1: cluster inexistente devuelve 422        │ 413281, 429706     │ @pbi-429960, @pbi-430108 │ Escenario 2 de 429960 y AC de │
+  │                                             │                    │                          │ 430108                        │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ A2: customer inexistente devuelve 422 y     │ 413281, 429706     │ @pbi-416046 (ver 4a)     │ Ningún PBI lo enuncia; 416046 │
+  │ customerId vacío devuelve 400               │                    │                          │ introduce CustomerId en       │
+  │                                             │                    │                          │ Tenants                       │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ A3: nombre duplicado por customer devuelve  │ 413281, 429706     │ @pbi-430108              │ AC de 430108                  │
+  │ 409                                         │                    │                          │                               │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ A4: shortName único por cluster y permitido │ 413281, 429706     │ @pbi-403289, @pbi-430108 │ "short-name … unique" y AC de │
+  │ en otro                                     │                    │                          │ 430108                        │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ A5: espacios en shortName (embebidos,       │ 413281 pasos 12-14 │ @pbi-469271              │ Descripción y resultado       │
+  │ iniciales y finales) y en name (iniciales y │                    │                          │ esperado de 469271            │
+  │ finales)                                    │                    │                          │                               │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ B2: producto de otro customer devuelve 422  │ 420792, 434206     │ @pbi-413898, @pbi-416197 │ Ambos lo piden de forma       │
+  │                                             │                    │                          │ explícita                     │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ C1 y C2: PUT y PATCH de TPB                 │ 451579, 451580     │ @pbi-434764              │ Sin cambio                    │
+  ├─────────────────────────────────────────────┼────────────────────┼──────────────────────────┼───────────────────────────────┤
+  │ G: download=true                            │ 424399             │ @pbi-413903              │ Sin cambio                    │
+  └─────────────────────────────────────────────┴────────────────────┴──────────────────────────┴───────────────────────────────┘
+  
+  El tag @pbi-403289 queda solo en A4. Su requisito habla de shortName único y de organización GitHub, no de cluster, customer ni
+  nombre.
+  
+  3. Cambios al plan de implementación
+  
+  1. A (TenantCreation.test.ts):
+    - Pasa a 5 pruebas (A1 a A5).
+    - Los pasos 12 y 14 de 413281 vuelven al plan, sin esperar a #403.
+    - El valor esperado (400 o 422) lo fija la ejecución. Si difiere del Test Case, se reporta como discrepancia del TC.
+    - Los pasos de isDevPortal siguen sin automatizarse: TenantDto no tiene el campo. Hay que reportar que el AC de 430108 menciona
+  una regla que ya no existe.
+  
+  2. B1 (414988 y 414989): no crear prueba nueva. Extender TPB:33.
+    - TPB:33 ya crea asociaciones y las lista, pero solo lee productBuildId.
+    - Cambio: crear una de las asociaciones con useLatest: true (el helper ya acepta el tercer parámetro) y leer las filas con el
+  nuevo tipo ITenantProductBuild. La aserción es {tenantId, productBuildId, useLatest}, con useLatest: false en las demás.
+    - El true evita un falso positivo: con solo false la aserción no distingue "guardado" de "valor por defecto".
+    - El listado completo (414989 pasos 1-4) ya lo cubre ProductQueryOptions.test.ts:37, sin cambio.
+    - Tags de TPB:33: añadir @pbi-416197, que cubre los campos, el valor por defecto y la regla de una versión por producto. Añadir
+  también @pbi-426200, porque ya verifica el mismo producto en varios tenants. Ya lleva @pbi-403291.
+    - Esto cubre también 423327 y 427873 (cuyos vínculos incluyen 416197 y 426200).
+  
+  3. 423326: extender T:150 con un get del tenant tras el 422. Añadir @pbi-416197 ("deletion of … Tenants … blocked"). Ya lleva
+  @pbi-433818.
+  4. 451563: extender T:69 (no es un caso already Automated):
+    - Verificar que los campos no enviados no cambian.
+    - Añadir el escenario con customerId y clusterId, usando createCustomer y createCluster.
+    - Mantiene @pbi-434764.
+  
+  5. Sin cambios: C, D, E y G conservan su ubicación (archivos TenantProductBuildUpdates, TenantProductBuildDeletes, CustomerDeletes y
+  DeploymentRequestManifest). B2 queda en TenantProductBuilds.test.ts. No hay describes anidados.
+  
+  4. Decisiones estrictamente pendientes
+  
+  a. A2 (customerId) y E (Customer). Ningún PBI de los 14 enuncia estas reglas como requisito. 416197 habla de Products,
+  ProductVersions y Tenants, no de Customers. El commit del bug 423519 ("Customer deletion returns 500… [PBI #416197]") es la única
+  evidencia de E. ¿Confirmas @pbi-416046 para A2 y @pbi-416197 para E?
+  
+  b. D1 y D2 (borrado de TPB). Ningún PBI no relacionado con logging pide borrar una asociación ni un 404 para ese borrado. Solo
+  existen los vínculos Tests (D1: 403291, 416197; D2: solo 433818, que es de logging).
+  - Recomiendo seguir el vínculo Tests, como hizo T:150 para 434216.
+  - Hay que aceptar que @pbi-433818 en D2 no atribuye cobertura de logging, y registrarlo en el PR.
+  - La alternativa es no automatizar 434214 y reportarlo como solo verificable por logs.
+  
+  c. 451564 (T:116 y T:119). El AC 2 lo excluye explícitamente. ¿Reportar las aserciones débiles en el PBI, o corregirlas?
+  
+  d. Edición de tests existentes (TPB:33, T:150, T:69): confirmar que se pueden modificar. Si no, la alternativa son pruebas nuevas,
+  con riesgo de duplicación.
+  
+  e. PR:76 (421399, 423325). Cubre el borrado bloqueado de Product y ProductBuild con tags que no incluyen 416197. Como el test itera
+  "tenant" y "Draft", añadir @pbi-416197 atribuiría el tag también a la variante de Draft. Recomiendo no tocarlo y registrar el mapeo
+  en la matriz del PR.
+ 
+▸ Credits: turn 4.51 • session 44.52 | Time: 1m 36s
 
-Corrige exclusivamente la propuesta anterior utilizando esta evidencia.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 28%                                                                /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-Observaciones verificadas:
-
-- 429960 corresponde a clusterId inexistente.
-- 469271 incluye explícitamente espacios dentro del shortName.
-- 430108 incluye cluster inexistente, nombre duplicado y unicidad de shortName por cluster.
-- 423326 no está excluido por el Acceptance Criterion 2.
-- Falta definir cómo completar la cobertura de 414988 y 414989 reutilizando las pruebas existentes.
-- No excluyas pasos por cobertura de PRs abiertos ni atribuyas cobertura de logging a pruebas que solo verifican respuestas HTTP.
-
-Conserva las decisiones autorizadas y devuelve únicamente las correcciones al plan de implementación y las decisiones estrictamente pendientes.
-
-No repitas la investigación general, no asumas requisitos y no modifiques código.
+›  ask a question or describe a task ↵
