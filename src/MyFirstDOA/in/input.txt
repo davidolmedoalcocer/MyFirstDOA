@@ -1,1 +1,1 @@
-AB#518931 has been merged into develop and is ready for QA. The Test Case automation status updates and documented exceptions remain pending.
+AB#518931 has been merged into develop and is ready for QA. Test Case automation status updates remain pending. The automation exceptions are documented in the PBI Discussion and PR #402.
