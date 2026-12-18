@@ -1,10 +1,1 @@
-SWATH: 4
-
-What's Up:
-Received Eli's approval for PR #402 (AB#518931). Completed the implementation and validation of AB#518928 — Automate manual Tenants API test cases in Playwright, with all 430 API tests passing.
-
-Top Priority:
-Merge PR #402 into develop, complete the remaining steps to close AB#518931, create the PR for AB#518928, and select a new PBI to work on.
-
-Blockers:
-No blockers.
+AB#518931 has been merged into develop and is ready for QA. The Test Case automation status updates and documented exceptions remain pending.
