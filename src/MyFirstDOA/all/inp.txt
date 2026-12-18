@@ -1,112 +1,22 @@
-Precisaré los diez flujos candidatos y sus pruebas existentes. En esta fase solo prepararé el plan; la línea base quedará pendiente antes de cualquier cambio.
+Autorizo la ejecución del plan presentado
+bajo las restricciones previamente acordadas.
 
-Read , lines 1 to 235
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor.UnitTests\\PortalControllerTests.cs",
-  "view_range": [
-    1,
-    235
-  ]
-}
+Realiza la compilación y las pruebas iniciales,
+implementa las correcciones de Log Forging
+confirmadas y ejecuta las validaciones finales,
+incluyendo Snyk.
 
-Read , lines 1 to 240
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor.UnitTests\\AuthenticationServiceTests.cs",
-  "view_range": [
-    1,
-    240
-  ]
-}
+No modifiques posibles falsos positivos sin
+confirmar que requieren una corrección.
 
-Read , lines 1 to 180
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor.UnitTests\\SSOServiceTests.cs",
-  "view_range": [
-    1,
-    180
-  ]
-}
+Respeta estrictamente la arquitectura, los
+patrones existentes y el alcance autorizado.
 
-Read , lines 165 to 235
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor\\Common\\Utilities.cs",
-  "view_range": [
-    165,
-    235
-  ]
-}
+No solicites autorizaciones intermedias salvo
+que identifiques un riesgo funcional, una
+dependencia de DevOps o la necesidad de ampliar
+el alcance.
 
-Read , lines 70 to 205
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor\\Controllers\\PortalController.cs",
-  "view_range": [
-    70,
-    205
-  ]
-}
-
-Read , lines 28 to 130
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor\\Business\\SSOService.cs",
-  "view_range": [
-    28,
-    130
-  ]
-}
-
-Find files matching `*.sln*`
-
-Find files matching `**\*.csproj`
-
-Ran terminal command: $p='C:\Users\dolme\AppData\Local\Temp\1797546530522-copilot-tool-output-e172fa9d124e406ab9849285865e41b5.txt'; $r=Get-Content -Raw -LiteralPath $p | ConvertFrom-Json; foreach ($x in $r.issues | Where-Object { $_.id -eq 'csharp/LogForging' }) { $f = @($x.dataflow); $end=$f[$f.Count-1]; 'report={0}; sink={1}:{2}:{3}; flowCount={4}' -f $x.line,(Split-Path $end.filePath -Leaf),($end.flowRange.start.line+1),($end.flowRange.start.character+1),$f.Count }
-
-Search for `class PortalLoginRequest|class AuthenticationRequest|Username \{|Environment ...`
-
-Search for `"Serilog"|"WriteTo"|"outputTemplate"|"formatter"|"Console"|"File"`
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor.UnitTests\\TGPortalBlazor.UnitTests.csproj"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\TrackGuardPortal\\DS.Web.TrackGuardPortal\\TGPortalBlazor\\TGPortalBlazor.csproj"
-}
-
-Ran terminal command: $p='C:\Users\dolme\AppData\Local\Temp\1797546530522-copilot-tool-output-e172fa9d124e406ab9849285865e41b5.txt'; $r=Get-Content -Raw -LiteralPath $p | ConvertFrom-Json; foreach ($x in $r.issues | Where-Object { $_.id -eq 'csharp/LogForging' }) { $f = @($x.dataflow); $end=$f[$f.Count-1]; 'report={0}: {1}' -f $x.line,$x.message; 'flow={0}' -f (($f | ForEach-Object { '{0}:{1}:{2}' -f (Split-Path $_.filePath -Leaf),($_.flowRange.start.line+1),($_.flowRange.start.character+1) }) -join ' -> ') }
-
-## Alcance y evidencia
-
-El informe original contiene **11 alertas de Log Forging en código de aplicación**. La de `PortalController.cs:191` ya usa `EscapeLogValue` y queda fuera de las **10 candidatas**. También quedan fuera las dos alertas ubicadas en pruebas.
-
-Los valores señalados no se escapan en los puntos indicados abajo. Sin embargo, la configuración versionada usa Serilog con `formato JSON`, que mitiga la inyección de saltos de línea en esa salida. Por tanto, las clasifico como **flujos inseguros potenciales**, no como explotación confirmada: desconozco si el formato efectivo o algún consumidor posterior cambia esa protección.
-
-### Los diez flujos
-
-| Alerta Snyk | Origen → destino real | Evaluación y cambio mínimo propuesto | Pruebas |
-|---|---|---|---|
-| `80` | Cuerpo POST: usuario y entorno → log de inicio de sesión. | Sin escape en el destino. Escapar ambos valores **solo al registrarlos**. | A |
-| `82` | Usuario POST → `AuthenticationService.AuthenticateAsync:30`. | Sin escape en ese log. Escapar el usuario en el destino, no antes de llamar al servicio. | A |
-| `86` | Usuario POST → log de fallo de autenticación. | Sin escape en el destino. Escapar el usuario en ese log. | A |
-| `90` | Datos POST → `SSOService.PortalAuthToken:124`. | Sin escape en el log de usuario y aplicación. Escapar ambos valores allí. | A |
-| `94` | Usuario POST → log de fallo al generar token. | Sin escape en el destino. Escapar el usuario en ese log. | A |
-| `98` | Usuario POST → log de éxito. | Sin escape en el destino. Escapar el usuario en ese log. | A |
-| `120` | Parámetro `token` → decodificación → `SSOService.GenerateInteropToken:46`. | Usuario y entorno llegan sin escape al log. Escaparlos allí, conservando los valores originales para generar el token. | B |
-| `143` | Parámetro `token` → lectura y descifrado → `SSOService.ValidateInteropToken:90`. | El usuario descifrado llega sin escape al log. Escaparlo allí; no modificar la validación ni el token. | B |
-| `197` | Parámetro `component` → log de archivo ausente. | `IsSafeName` rechaza controles, pero no contempla explícitamente U+2028/U+2029. Es **posible falso positivo para CR/LF**; propongo reutilizar el escape existente en el log. | C |
-| `203` | Parámetro `component` → log de excepción. | Misma protección parcial que en 197. Escapar el argumento registrado y comprobar también la representación de la excepción, que puede contener la ruta. No cambiaré la respuesta HTTP sin consultarte. | C |
-
-## Plan por bloques
-
-1. **Línea base:** compilar `TGPortal.sln` y ejecutar las pruebas existentes antes de editar. Registrar cualquier fallo previo; si faltan herramientas o paquetes, detenerme e informar.
-2. **Bloque A — login:** corregir las seis alertas de login, reutilizando `EscapeLogValue` con tratamiento explícito de valores nulos. Probar CR/LF y Unicode, las ramas de éxito y fallo, y que autenticación y SSO reciben los valores originales. Mantener mensajes, niveles y contratos.
-3. **Bloque B — interop:** corregir los dos destinos de `SSOService`. Probar generación y validación con valores que requieran escape, conservando formato y comportamiento del token.
-4. **Bloque C — RenderUI:** corregir los dos argumentos de log. Probar archivos ausentes y excepciones con separadores Unicode, además de las respuestas existentes. Verificar si el texto de la excepción exige una decisión adicional sobre el formato de logs.
-5. Tras **cada bloque autorizado**, compilar y ejecutar las pruebas pertinentes. Al final, ejecutar la suite aplicable y **un único análisis Snyk**, comparar los hallazgos por identidad y flujo —no solo por número de línea— e informar alertas persistentes o nuevas sin suprimirlas.
-
-**Riesgo común:** bajo para la funcionalidad, porque no se modificarían datos enviados a servicios; el texto de algunos logs sí cambiaría y podría afectar búsquedas existentes. La integración con SSO real y los consumidores externos de logs solo podrá considerarse validada si están disponibles.
-
-**Fuera de alcance:** hay otros logs similares en los servicios, además de los hallazgos de claves, rutas y cookies ya comunicados. No los modificaré como parte de estos diez.
-
-No he ejecutado la línea base ni modificado archivos. Quedo a la espera de tu autorización explícita para comenzar.
+Al finalizar, presenta los cambios realizados,
+los resultados de las pruebas y la comparación
+de los hallazgos de Snyk.
