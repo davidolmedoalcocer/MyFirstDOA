@@ -1,1 +1,16 @@
-403289,416046,429960,430108,469271,403291,416158,416197,509997,413898,426200,413903,433818,434764
+Ya tienes disponibles los requisitos originales de los 14 work items relacionados en `/tmp/518928/AB518928-WorkItemRequirements.csv`.
+
+Corrige exclusivamente la propuesta anterior utilizando esta evidencia.
+
+Observaciones verificadas:
+
+- 429960 corresponde a clusterId inexistente.
+- 469271 incluye explícitamente espacios dentro del shortName.
+- 430108 incluye cluster inexistente, nombre duplicado y unicidad de shortName por cluster.
+- 423326 no está excluido por el Acceptance Criterion 2.
+- Falta definir cómo completar la cobertura de 414988 y 414989 reutilizando las pruebas existentes.
+- No excluyas pasos por cobertura de PRs abiertos ni atribuyas cobertura de logging a pruebas que solo verifican respuestas HTTP.
+
+Conserva las decisiones autorizadas y devuelve únicamente las correcciones al plan de implementación y las decisiones estrictamente pendientes.
+
+No repitas la investigación general, no asumas requisitos y no modifiques código.
