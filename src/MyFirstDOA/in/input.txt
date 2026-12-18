@@ -1,23 +1,156 @@
-Realiza la revisión independiente final de AB#518928, incluyendo todos los archivos modificados y nuevos sin commit.
+• Veredicto: NEEDS_CHANGES
+  
+  Hay dos bloqueantes. Los dos son de trazabilidad y de aserción y se corrigen con poco código. El resto del cambio es correcto y
+  sigue las convenciones de ADR-005, de Starter.test.ts y de los README de e2e.
+  
+  Los resultados de pruebas vienen del orquestador y no los repetí: pnpm check sin errores y el proyecto api con 430 pruebas
+  aprobadas.
+  
+  Límites de esta revisión. /tmp/518928 solo tiene tres CSV: Test Cases, ítems vinculados y requisitos de esos ítems. No contiene el
+  texto de los AC de AB#518928 ni la matriz de trazabilidad, y en el repo solo aparece una referencia a 518928
+  (ApiClientActions.test.ts:166). Por eso tomé como AC "cada Test Case vinculado queda automatizado o justificado", y no pude
+  contrastar la matriz en sí. Además, el CSV de vínculos no repite los ítems: cada uno aparece una sola vez, después del primer TC que
+  lo vincula. Así que la relación exacta de cada TC con sus PBI no se puede verificar desde ahí.
+  
+  Cobertura de AC (un Test Case por fila)
+  
+  ┌─────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────┬──────────┐
+  │ TC                          │ Qué cubre                                                                          │ Estado   │
+  ├─────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┼──────────┤
+  │ 413280 POST Tenant          │ Tenants.test.ts:17 (ya existía)                                                    │ cubierto │
+  ├─────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┼──────────┤
+  │ 413281 parámetros POST      │ TenantCreation.test.ts:14, 29, 49, 66, 92. Los pasos de isDevPortal son obsoletos: │ cubierto │
+  │                             │ IsDevPortal ya no existe en devPortalService/src                                   │          │
+  ├─────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┼──────────┤
+  │ 414988 POST TPB             │ TenantProductBuilds.test.ts:43                                                     │ cubierto │
+  ├─────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────┼──────────┤
+  ┌────────────────────────┬─────────────────────────────────────────────────────────────────────┬──────────────────────────────┐
+  │ TC                     │ Qué cubre                                                           │ Estado                       │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 413280 POST Tenant     │ Tenants.test.ts:17 (ya existía)                                     │ cubierto                     │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 413281 parámetros POST │ TenantCreation.test.ts:14, 29, 49, 66, 92. Los pasos de isDevPortal │ cubierto                     │
+  │                        │ son obsoletos: IsDevPortal ya no existe en devPortalService/src     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 414988 POST TPB        │ TenantProductBuilds.test.ts:43                                      │ cubierto                     │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 414989 GET TPB         │ TenantProductBuilds.test.ts:62-72 (tenantId, productBuildId,        │ cubierto                     │
+  │                        │ useLatest)                                                          │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 414990 DELETE TPB      │ TenantProductBuildDeletes.test.ts:13                                │ cubierto                     │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 420792 producto de     │ TenantProductBuilds.test.ts:121 y, para productos globales, :43     │ cubierto                     │
+  │ cliente                │                                                                     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 421399 / 423325 borrar │ ProductReferences.test.ts:77 (ya existía, AB#518927)                │ cubierto                     │
+  │ Product/Build en uso   │                                                                     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 423326 / 434216 borrar │ Tenants.test.ts, test DELETE, ahora con tenant y asociación         │ cubierto                     │
+  │ Tenant en uso          │ intactos                                                            │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 423327 / 427873        │ TenantProductBuilds.test.ts:43                                      │ cubierto                     │
+  │ duplicado y            │                                                                     │                              │
+  │ multi-tenant           │                                                                     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 423637 borrar Customer │ CustomerDeletes.test.ts:7                                           │ cubierto                     │
+  │ en uso                 │                                                                     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 424399 descarga YAML   │ ApiClientActions.test.ts:164                                        │ cubierto (ver detalle abajo) │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 424403 YAML de datos   │ ApiClientActions.test.ts:146 (getRequest)                           │ cubierto                     │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 427320 DELETE Tenant   │ Tenants.test.ts, "a deleted tenant returns 404"                     │ cubierto                     │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 429706 logging POST    │ TenantCreation.test.ts:14, 29, 49, 66                               │ cubierto, salvo logs         │
+  │ Tenant                 │                                                                     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 434206 logging POST    │ TenantProductBuilds.test.ts:24, 43, 121                             │ cubierto, salvo logs         │
+  │ TPB                    │                                                                     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 434214 logging DELETE  │ TenantProductBuildDeletes.test.ts (404)                             │ cubierto, salvo logs         │
+  │ TPB                    │                                                                     │                              │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 451563 PATCH Tenant    │ Tenants.test.ts, test PATCH, que ahora comprueba todos los campos   │ cubierto                     │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 451564 PUT Tenant      │ Tenants.test.ts:115: el paso 8 ("no changes") no se verifica        │ parcial                      │
+  ├────────────────────────┼─────────────────────────────────────────────────────────────────────┼──────────────────────────────┤
+  │ 451579 / 451580 PUT y  │ TenantProductBuildUpdates.test.ts                                   │ cubierto                     │
+  │ PATCH TPB              │                                                                     │                              │
+  └────────────────────────┴─────────────────────────────────────────────────────────────────────┴──────────────────────────────┘
+  
+  Ningún TC puede comprobar los logs, porque el contenedor e2e no los lee. Lo documentan los encabezados de los ficheros nuevos, igual
+  que en AB#518927 (ProductBuilds.test.ts:13).
+  
+  Cobertura de 424399. La prueba de descarga comprueba la cabecera content-disposition con el nombre deployment-request-<id>.yaml, y
+  que el YAML trae id, short-name, name y el producto. La config y los secrets no están en sus datos. Aun así quedan cubiertos por
+  composición, por dos razones:
+  - TenantDeploymentController.cs:139-144 envía el mismo string yaml con o sin download.
+  - DeploymentRequestManifest.test.ts:36-39 ya comprueba config y secrets en getRequest, y la prueba nueva exige yaml === getRequest
+  (:181).
+  
+  Ficheros de API tests. Los archivos de prueba tocados son ApiClientActions, TenantProductBuilds, Tenants, TenantCreation,
+  CustomerDeletes, TenantProductBuildDeletes y TenantProductBuildUpdates. Los 430 aprobados del proyecto api los incluyen, según el
+  orquestador. No hay ningún servicio hermano.
+  
+  Bloqueantes
+  
+  1. Las pruebas nuevas no dicen qué Test Case automatizan (rv-2d1eab42b5).
+    - Es la convención de todos los ficheros que automatizan TCs, que llevan // ADO Test Case NNN. El propio encabezado de
+  TenantProductBuilds.test.ts:19-20 la declara.
+    - Ninguna prueba nueva lleva ese comentario:
+      - TenantProductBuilds.test.ts:121
+      - TenantCreation.test.ts
+      - CustomerDeletes.test.ts
+      - TenantProductBuildDeletes.test.ts
+      - TenantProductBuildUpdates.test.ts
+      - ApiClientActions.test.ts:164
+  
+    - Tampoco se actualizaron los comentarios de :23 y :42 (dicen solo 415676 y 415677) para añadir los TCs que ahora cubren: 434206,
+  423327, 427873, 414988 y 414989.
+    - Sin esos comentarios, la relación entre cada prueba y su TC solo existe en la matriz externa, y el código no la refleja.
+    - Comprobación de refutación: la regla está escrita en la cabecera del mismo fichero y la siguen nueve ficheros de AB#518927 y
+  anteriores. El hallazgo se mantiene.
+  
+  2. El paso 8 de TC 451564 no se verifica (Tenants.test.ts:127-128, rv-7a0e00f4ea).
+    - Tras el PUT rechazado, la prueba solo hace await tenants.get(tenantId). Eso comprueba el 200, no que el tenant siga igual,
+  aunque el comentario dice que lo comprueba.
+    - Es un falso positivo de trazabilidad. Además es incoherente con el test PATCH, que se reforzó para eso mismo, y con
+  TenantProductBuildUpdates.test.ts, que sí compara con unchanged.
+    - Solución: comparar con toMatchObject contra { name, shortName, customerId, clusterId } originales.
+  
+  Tags @pbi
+  
+  - @pbi-433818: lo llevan solo las pruebas que automatizan los TCs de logging (429706, 434206, 434214 y 434216). Es coherente con lo
+  ya fusionado en AB#518927 (ProductBuilds.test.ts:148, ProductWrites.test.ts:57) y con ADR-005:36 ("Retagging replaces each Test Case
+  ID with its linked PBI's ID"). La prueba de espacios de 469271 no lo lleva, y está bien.
+  - @pbi-518928 en ApiClientActions.test.ts:166: es correcto. La prueba cubre el helper nuevo downloadRequest, que es tooling e2e
+  (ADR-005:36).
+  - Del resto de tags no encontré ninguna contradicción. Por la limitación del CSV, no pude confirmar cada vínculo TC→PBI uno a uno.
+  
+  Pruebas existentes
+  
+  No se eliminó ni se debilitó ninguna prueba automatizada. Los cambios en Tenants.test.ts (PATCH y DELETE) y en
+  TenantProductBuilds.test.ts:43 añaden aserciones y tags, y mantienen el título y el comportamiento.
+  
+  Recomendaciones (no bloquean)
+  
+  - Reutilizar el builder nuevo createTenantProductBuild, como pidieron Eli y Peter:
+    - En Tenants.test.ts:175-192 todavía se crea la asociación a mano y se borra al final. Ese borrado sobra, porque deleteTenant ya
+  borra las builds desplegadas (TenantDataHelper.ts:46-52).
+    - Lo mismo en TenantProductBuilds.test.ts:55-57.
+  
+  - Handle duplicado: TenantProductBuilds.test.ts:62-63 crea un segundo handle api.entity<ITenantProductBuild>('TenantProductBuilds').
+  Bastaría con tipar el de :48.
+  - Mensajes de error en literales: Tenants.test.ts:172 y :185 comparan con texto fijo. Conviene añadir notFound y hasAssociations a
+  TenantErrors y usar expectODataError, como el resto del cambio.
+  - Diferencia con el TC sin comentar: TC 413281 paso 13 espera 400, y TenantCreation.test.ts:102 comprueba 422. Conviene explicarlo
+  en un comentario, como ya se hace en TenantProductBuilds.test.ts:74.
+  - Tag de 424403: si la matriz asigna TC 424403 a getRequest (ApiClientActions.test.ts:146), esa prueba debería llevar @pbi-413903.
+ 
+▸ Credits: turn 23.07 • session 23.07 | Time: 7m 33s
 
-Verifica el cumplimiento de todos los Acceptance Criteria, ADR-005, Starter.test.ts y las convenciones del repositorio.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◔ 18%                                                               /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-Contrasta la implementación con los Test Cases, sus relaciones y los requisitos de ADO recopilados en /tmp/518928.
-
-Presta especial atención a:
-
-- Feedback previo de Eli y Peter: reutilización de builders y helpers, ausencia de duplicación, aserciones significativas y prevención de falsos positivos.
-- Correspondencia de los tags @pbi con los work items vinculados cuyo comportamiento verifica cada prueba, especialmente @pbi-433818.
-- Cobertura funcional del caso 424399.
-- Preservación de las pruebas previamente automatizadas.
-- Exactitud de la matriz de trazabilidad y justificación de los escenarios obsoletos o no automatizables mediante API.
-
-Considera los resultados obtenidos: pnpm check sin errores y API E2E con 430 pruebas aprobadas.
-
-Reporta únicamente hallazgos sustentados con evidencia, archivo y línea. Distingue los bloqueantes de las recomendaciones opcionales.
-
-No amplíes el alcance, no modifiques archivos, no hagas commits y no repitas validaciones exitosas sin una razón técnica justificada.
-
-Emite un veredicto definitivo: READY o NEEDS_CHANGES para proceder con el commit y Pull Request.
-
-Responde en español.
+›  ask a question or describe a task ↵
