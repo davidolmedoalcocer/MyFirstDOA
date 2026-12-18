@@ -1,15 +1,141 @@
-Realiza la revisión final del git diff de AB#518928 antes del commit.
+• Revisión final del diff de AB#518928
+  
+  Veredicto: READY para commit
+  
+  Encontré tres problemas confirmados y los corregí. Tras las correcciones, pnpm check y el proyecto API completo pasan de nuevo. No
+  hice commit, push, PR ni cambios en ADO.
+  
+  Correcciones aplicadas
+  
+  1. @pbi-433818 en CustomerDeletes.test.ts (TC 423637): quitado.
+    - 423637 enlaza solo a 416158 y 416197.
+    - El Bug 433818 tiene un escenario 11 de Customers, pero ese TC no lo enlaza.
+    - El criterio autorizado exige un work item vinculado al TC. La prueba queda con @pbi-416197.
+  
+  2. Test de downloadRequest en ApiClientActions.test.ts: se agrega @pbi-518928.
+    - ADR-005 Decisión 1 dice que un work item que "adds a test for its own deliverable, such as e2e tooling" añade su tag.
+    - Eli pidió en #391 que el test del helper nuevo conserve el tag propio del PBI.
+    - Ahora lleva @pbi-413903 (comportamiento de la descarga) y @pbi-518928 (helper nuevo).
+  
+  3. Duplicación en código nuevo: nuevo builder createTenantProductBuild.
+    - Cuatro tests repetían el mismo bloque "poner un build en un tenant y leer la fila".
+    - Añadí el builder a TenantProdBuildsDataHelper.ts. Sigue la regla del README: sin cleanup, porque createTenant ya borra los TPB
+  del tenant.
+    - Lo usan TenantProductBuildUpdates, TenantProductBuildDeletes, CustomerDeletes y la prueba B2.
+    - No refactoricé los usos existentes.
+  
+  Resultados tras las correcciones
+  
+  ┌───────────────────────┬─────────────────────────────────────────────────────────────────┐
+  │ Validación            │ Resultado                                                       │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ pnpm check            │ exit 0, 0 errores; Prettier limpio; Tag check passed: 593 tests │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ Proyecto API completo │ 430 passed, 0 failed                                            │
+  └───────────────────────┴─────────────────────────────────────────────────────────────────┘
+  
+  - Las 30 advertencias de ESLint son las mismas que antes del cambio.
+  - La ejecución fue local, contra el servicio compilado desde HEAD (no en CI con la imagen e2e).
+  - El diff es de 7 archivos modificados (+206/−38) y 4 nuevos.
+  
+  Verificaciones pedidas
+  
+  - Tags frente a ADO.
+    - Revisé cada prueba nueva o tocada contra la lista de relaciones. Todos los tags son vínculos de al menos uno de los TCs que la
+  prueba cubre.
+    - La excepción corregida es @pbi-433818 en CustomerDeletes, ya quitado.
+    - @pbi-518928 queda solo en el test del helper.
+    - Excluidos: 416158 (solo logging) y 509997 (solo preparación de datos). Los tags de logging no se atribuyen a ninguna prueba que
+  solo verifique respuestas HTTP.
+  
+  - ADR-005 y la descarga YAML.
+    - El test está en ApiClientActions.test.ts, bajo @e2e-tooling. La README exige ahí un test para cada helper nuevo de actions.ts.
+    - No se duplicó en DeploymentRequestManifest.test.ts.
+    - Los archivos nuevos siguen <Area><Behavior>.test.ts, con un describe por comportamiento, sin anidados. Los títulos son frases
+  sobre comportamiento y test viene del fixture.
+  
+  - 434216 en Tenants.test.ts.
+    - El diff mantiene las dos aserciones originales: 404 con Tenant not found. y 422 con Tenant cannot be deleted while it has
+  product associations.
+    - Mantiene también el borrado final de la asociación y el tag @pbi-433818.
+    - Solo añade get del tenant, deployedBuildIds y el tag @pbi-416197.
+    - El cambio de indentación es de Prettier.
+  
+  - Feedback de Eli y Peter.
+    - Reutilizan createTenant, registerProduct, createCustomer, createCluster, createProduct, createProductVersion,
+  createProductBuild, deployedBuildIds, expectODataError y TenantProductBuildErrors.
+    - Las aserciones comparan campos completos (toMatchObject) y comprueban ausencia o persistencia tras cada rechazo.
+    - useLatest: true en una fila distingue "guardado" de "valor por defecto".
+    - No se agregaron describes duplicados ni tests redundantes. Ninguna prueba de producción cambió.
+  
+  Matriz de trazabilidad corregida
+  
+  El estado distingue la cobertura completa de la parcial. Completa significa sin pasos pendientes. HTTP completa significa que todos
+  los pasos verificables por HTTP están automatizados, pero hay pasos de log que no se pueden verificar. Parcial significa que además
+  falta algún otro paso.
+  
+  ┌───────────────────────────────────────────┬────────────────────────┬────────────────────────────────────────────────┐
+  ┌───────────────────────────────────────────┬────────────────────────────────┬────────────────────────────────────────────────┐
+  │ Estado                                    │ Casos                          │ Origen                                         │
+  ├───────────────────────────────────────────┼────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Completa (5)                              │ 414989                         │ Extendida (más ProductQueryOptions.test.ts:37) │
+  ├───────────────────────────────────────────┼────────────────────────────────┼────────────────────────────────────────────────┤
+  │                                           │ 421399                         │ Reutilizada (ProductReferences.test.ts:76-97)  │
+  ├───────────────────────────────────────────┼────────────────────────────────┼────────────────────────────────────────────────┤
+  │                                           │ 424399                         │ Nueva (downloadRequest)                        │
+  ├───────────────────────────────────────────┼────────────────────────────────┼────────────────────────────────────────────────┤
+  │                                           │ 451579, 451580                 │ Nuevas                                         │
+  ├───────────────────────────────────────────┼────────────────────────────────┼────────────────────────────────────────────────┤
+  ┌─────────────────────────────┬────────────────────────────────┬──────────────────────────────────────────────────────────────┐
+  │ Estado                      │ Casos                          │ Origen                                                       │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │ Completa (5)                │ 414989                         │ Extendida (más ProductQueryOptions.test.ts:37)               │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 421399                         │ Reutilizada (ProductReferences.test.ts:76-97)                │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 424399                         │ Nueva (downloadRequest)                                      │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 451579, 451580                 │ Nuevas                                                       │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │ HTTP completa; logs no      │ 413280, 427320, 434216         │ Already Automated, sin cambios                               │
+  │ automatizados (13)          │                                │                                                              │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 423325, 423327, 427873         │ Reutilizadas                                                 │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 423326                         │ Extendida                                                    │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 414988                         │ Extendida                                                    │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 414990, 420792, 423637, 434214 │ Nuevas                                                       │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 434206                         │ Nueva (B2) + reutilizada                                     │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │ Parcial (4)                 │ 413281                         │ Nueva; pasos de isDevPortal obsoletos                        │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 429706                         │ Nueva; isDevPortal y logs                                    │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 451563                         │ Extendida; paso de isDevPortal                               │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │                             │ 451564                         │ Already Automated, sin tocar; isDevPortal y aserciones       │
+  │                             │                                │ débiles (Tenants.test.ts:116, 119)                           │
+  ├─────────────────────────────┼────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+  │ Obsoleta (1)                │ 424403                         │ Endpoint eliminado; sin prueba                               │
+  └─────────────────────────────┴────────────────────────────────┴──────────────────────────────────────────────────────────────┘
+  
+  Con esta distinción, solo 5 de los 23 casos quedan completamente automatizados. Los 13 con pasos de log dependen de que Quality
+  acepte marcarlos Automated con esos pasos sin cubrir. Esa decisión sigue pendiente (AC 7), igual que registrar 424403 y los pasos
+  obsoletos en el PBI.
+  
+  Reservas para el commit y el PR
+  
+  - La validación fue local. La confirmación en CI (E2E api) queda pendiente después del push.
+  - El cabecero existente de TenantProductBuilds.test.ts dice que los tests nombran su Test Case en un comentario. Los tests nuevos de
+  ese archivo no lo hacen, por la decisión de dejar los IDs solo en la matriz del PR. No lo modifiqué para no ampliar el alcance.
+ 
+▸ Credits: turn 8.32 • session 92.39 | Time: 1m 58s
 
-Verifica especialmente:
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◑ 38%                                                                /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-- La correspondencia de los tags con los vínculos de ADO y los comportamientos realmente verificados. Revisa específicamente @pbi-433818 en CustomerDeletes.test.ts para el TC 423637.
-- El cumplimiento de ADR-005 y la ubicación y área de la prueba de descarga YAML.
-- Que los cambios a Tenants.test.ts preserven la cobertura existente de 434216.
-- El feedback previo de Eli y Peter: reutilización de builders y helpers, ausencia de duplicación, aserciones significativas y prevención de falsos positivos.
-- Que la matriz de trazabilidad distinga cobertura completa, parcial, reutilizada y obsoleta.
-
-No repitas la investigación ya realizada ni amplíes el alcance del PBI. Corrige únicamente problemas confirmados con evidencia. Si modificas código, vuelve a ejecutar pnpm check y el proyecto API completo.
-
-Entrega un veredicto READY o NOT READY para commit, sustentado en evidencia. No hagas commit, push, PR ni modificaciones en ADO todavía.
-
-Responde en español.
+›  ask a question or describe a task ↵
