@@ -1,44 +1,261 @@
-Implementa AB#518928 en una sola ejecución, aprovechando todo el análisis realizado y la evidencia obtenida de Azure DevOps.
+• AB#518928: implementación y validación
+  
+  Implementé la cobertura faltante. pnpm check termina con 0 errores y las 430 pruebas del proyecto API pasan. No hice commits ni PRs,
+  ni toqué ADO ni código de producción. El AC 7 (marcar Automated en ADO) queda pendiente.
+  
+  Verificaciones previas
+  
+  - La rama es pbi/518928_automate-manual-tenants-api-test-cases-in-playwright, con HEAD en c2447d3b, igual que develop.
+  - El árbol estaba limpio antes de empezar.
+  - Antes de escribir las aserciones corrí una sonda temporal contra el servicio para conocer las respuestas reales. La borré después.
+  No cambié ninguna expectativa para hacer pasar una prueba.
+  
+  Resultados reales
+  
+  ┌───────────────────────────────────────────────────────┬────────────────────────────────────────────────┐
+  │ Comando                                               │ Resultado                                      │
+  ├───────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ pnpm check en e2e/ (tsc, ESLint, Prettier, tag check) │ exit 0, 0 errores, Tag check passed: 593 tests │
+  ├───────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Proyecto API completo (--project=api)                 │ 430 passed, 0 failed, 0 flaky                  │
+  ├───────────────────────────────────────────────────────┼────────────────────────────────────────────────┤
+  │ Archivos nuevos o tocados con --repeat-each=5         │ 105 passed                                     │
+  └───────────────────────────────────────────────────────┴────────────────────────────────────────────────┘
+  
+  - Las 30 advertencias de ESLint ya existían en develop. Mis archivos nuevos no generan ninguna. La de Tenants.test.ts:148 es de un
+  test que no toqué.
+  - No corrí la ejecución en Docker/CI con la imagen e2e. No tengo token de feed para reconstruirla. Levanté dev-portal-service con
+  las imágenes en caché y corrí Playwright localmente contra su IP (172.20.0.3). El servicio se compiló desde el HEAD actual. La
+  ejecución en CI queda por confirmar.
+  - Dejé corriendo el contenedor dev-portal-service-testing (y su Liquibase ya finalizado). Se detiene con docker compose -p
+  dev-portal-testing -f docker-compose-testing.yml stop dev-portal-service.
+  
+  Resumen del diff
+  
+  Seis archivos modificados (+182/−37) y cuatro archivos nuevos (246 líneas):
+  
+  ┌───────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                   │ Cambio                                                                           │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ shared/client/types.ts                    │ Tipo ITenantProductBuild                                                         │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ shared/client/actions.ts                  │ Helper downloadRequest (?download=true)                                          │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ api/utils/ExpectedErrors.ts               │ TenantErrors, CustomerErrors, y en TenantProductBuildErrors:                     │
+  │                                           │ productOfAnotherCustomer, idsRequired, notFound                                  │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ Tenants.test.ts                           │ PATCH ampliado (451563) y DELETE (423326)                                        │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ TenantProductBuilds.test.ts               │ Extensión de dos tests existentes y un test nuevo (B2)                           │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ ApiClientActions.test.ts                  │ Test de downloadRequest (424399)                                                 │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ TenantCreation.test.ts (nuevo)            │ 5 tests, describe Tenant creation rules, @tenants                                │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ TenantProductBuildUpdates.test.ts (nuevo) │ 2 tests, @tenants                                                                │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ TenantProductBuildDeletes.test.ts (nuevo) │ 2 tests, @tenants                                                                │
+  ├───────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────┤
+  │ CustomerDeletes.test.ts (nuevo)           │ 1 test, @customers                                                               │
+  └───────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────┘
+  
+  Son 12 pruebas nuevas, sin describes anidados. Los area tags de los tests existentes no cambiaron. No se agregaron area tags a
+  tags.ts ni a la README.
+  
+  Tags aplicados
+  
+  ┌───────────────────────────────────────────────────────┬────────────────────────┐
+  │ Prueba                                                │ Tags                   │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ Cluster inexistente (422)                             │ 429960, 430108, 433818 │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ Customer inexistente (422) y customerId ausente (400) │ 416046, 433818         │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ Nombre duplicado (409)                                │ 430108, 433818         │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ shortName por cluster                                 │ 403289, 430108, 433818 │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ Espacios en shortName y name                          │ 469271                 │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ TPB: producto de otro customer (B2)                   │ 413898, 416197, 433818 │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ TPB: PUT y PATCH                                      │ 434764                 │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ TPB: borrado con listado                              │ 403291, 416197         │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ TPB: borrado de id inexistente                        │ 433818                 │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ Borrado de Customer bloqueado                         │ 416197, 433818         │
+  ├───────────────────────────────────────────────────────┼────────────────────────┤
+  │ downloadRequest                                       │ 413903                 │
+  └───────────────────────────────────────────────────────┴────────────────────────┘
+  
+  - 433818: lo uso donde la prueba verifica el rechazo HTTP de sus escenarios 23 a 32 (Tenants POST, TPV POST y TPV DELETE). No
+  atribuyo cobertura de logging. Los logs del Bug 433818 no se verifican en ninguna prueba.
+  - 416158 queda excluido de toda prueba nueva, porque es solo de logging.
+  - A2 (416046) se apoya en que ese PBI agrega CustomerId a Tenants y en los commits 825df9c0 y 61e4ec9b del repo. Ningún PBI enuncia
+  la regla de customer inexistente de forma explícita.
+  - D1 (403291, 416197) se apoya en los vínculos Tests y en que 416197 reescribió TenantProductVersionsController (PR #25). Ningún
+  requisito del PBI menciona borrar la asociación.
+  - E (416197) se apoya en el commit 7881dee2, "Bug #423519: [PBI #416197]: Customer deletion returns 500 … instead of 409 … when
+  associations exist". Es la única evidencia de que Customers pertenece a 416197.
+  - Los IDs de Test Case no aparecen en el código nuevo.
+  
+  Ajustes a pruebas existentes
+  
+  - Tenants.test.ts: el test PATCH (451563) ahora compara todos los campos tras cada cambio y agrega los escenarios customerId,
+  clusterId y "todos". El test DELETE (423326) agrega get del tenant y verifica la asociación con deployedBuildIds, más el tag
+  @pbi-416197.
+  - TenantProductBuilds.test.ts:
+    - La prueba existente "a tenant takes several products and a product several tenants…" crea una asociación con useLatest: true y
+  lee las filas con {tenantId, productBuildId, useLatest}. Eso cubre 414988 y 414989. Con solo false la aserción no distinguiría
+  "guardado" de "valor por defecto". Agrega @pbi-416197, @pbi-426200 y @pbi-433818.
+    - "an unknown tenant or build returns 422" agrega @pbi-433818.
+  
+  Matriz de traza de los 23 Test Cases
+  
+  ┌────────┬───────────────────────────────────────────────────────┬──────────────────────────────────────────────────────┐
+  │ ID     │ Cobertura                                             │ Dónde                                                │
+  ┌────────┬───────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────┐
+  │ ID     │ Cobertura                                             │ Dónde                                                       │
+  ├────────┼───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 413280 │ Already Automated, sin cambios                        │ Tenants.test.ts:16                                          │
+  ├────────┼───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 413281 │ Nuevo                                                 │ TenantCreation.test.ts (5 tests)                            │
+  ├────────┼───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 414988 │ Extendido                                             │ TenantProductBuilds.test.ts, test de varios tenants         │
+  ├────────┼───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 414989 │ Extendido + existente                                 │ mismo test y ProductQueryOptions.test.ts:37                 │
+  ├────────┼───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 414990 │ Nuevo                                                 │ TenantProductBuildDeletes.test.ts                           │
+  ├────────┼───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 420792 │ Nuevo (cross-customer) + existente (producto general) │ TenantProductBuilds.test.ts y test de varios tenants        │
+  ├────────┼───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 421399 │ Reutilizado                                           │ ProductReferences.test.ts:76-97                             │
+  ┌────────┬──────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────┐
+  │ ID     │ Cobertura                                        │ Dónde                                                           │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 413280 │ Already Automated, sin cambios                   │ Tenants.test.ts:16                                              │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 413281 │ Nuevo                                            │ TenantCreation.test.ts (5 tests)                                │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 414988 │ Extendido                                        │ TenantProductBuilds.test.ts, test de varios tenants             │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 414989 │ Extendido + existente                            │ mismo test y ProductQueryOptions.test.ts:37                     │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 414990 │ Nuevo                                            │ TenantProductBuildDeletes.test.ts                               │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 420792 │ Nuevo (cross-customer) + existente (producto     │ TenantProductBuilds.test.ts y test de varios tenants            │
+  │        │ general)                                         │                                                                 │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 421399 │ Reutilizado                                      │ ProductReferences.test.ts:76-97                                 │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 423325 │ Reutilizado                                      │ ProductReferences.test.ts:76-97                                 │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 423326 │ Extendido                                        │ Tenants.test.ts (DELETE)                                        │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 423327 │ Reutilizado                                      │ test de varios tenants (dos builds del mismo producto, 422)     │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 423637 │ Nuevo                                            │ CustomerDeletes.test.ts                                         │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 424399 │ Nuevo                                            │ ApiClientActions.test.ts (downloadRequest)                      │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 424403 │ Obsoleto                                         │ Ver discrepancias                                               │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 427320 │ Already Automated, sin cambios                   │ Tenants.test.ts:139                                             │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 427873 │ Reutilizado                                      │ test de varios tenants                                          │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 429706 │ Nuevo                                            │ TenantCreation.test.ts (misma parte HTTP que 413281)            │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 434206 │ Nuevo + existente                                │ TenantProductBuilds.test.ts (B2, tenant/build inexistente y     │
+  │        │                                                  │ duplicado)                                                      │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 434214 │ Nuevo                                            │ TenantProductBuildDeletes.test.ts                               │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 434216 │ Already Automated, sin cambios                   │ Tenants.test.ts:150                                             │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 451563 │ Extendido                                        │ Tenants.test.ts (PATCH)                                         │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 451564 │ Already Automated, sin tocar                     │ Tenants.test.ts:106                                             │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 451579 │ Nuevo                                            │ TenantProductBuildUpdates.test.ts (PUT)                         │
+  ├────────┼──────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ 451580 │ Nuevo                                            │ TenantProductBuildUpdates.test.ts (PATCH)                       │
+  └────────┴──────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────┘
+  
+  Verificación de los reutilizados.
+  
+  - 421399 y 423325 cubren los requisitos: 422 con mensaje, el Product y el Build siguen existiendo (get) y hasReferences sigue en
+  true. Esto último es una verificación indirecta de que la asociación permanece.
+  - 423327 y 427873 cubren los requisitos: 422 con mensaje exacto, deployedBuildIds sin cambio, y el mismo build en dos tenants.
+  
+  Discrepancias y pasos no automatizados
+  
+  Estados del contrato actual que difieren de los TCs. Las pruebas siguen el contrato actual:
+  
+  - Los duplicados de 413281 responden 409, no 400.
+  - Un name con espacios iniciales o finales responde 422 como ProblemDetails (no 400).
+  - shortName con espacios, incluido ' myshort ', responde 400 Short Name must not contain spaces.
+  - 420792 y 423327 responden 422, no 400.
+  - 421399, 423325, 423326 y 423637 responden 422, no 409.
+  - Un tenant o build inexistente en TPB responde Product version does not exist., no Product build does not exist. (434206).
+  - 434214 y 434206 llevan "(400)" en el título, pero son 404 y 422.
+  - GET de un TPB borrado responde TenantProductBuild not found. y DELETE responde Tenant product build not found.
+  
+  Obsoleto: 424403. POST /OData/TenantDeployment no existe en el código actual. TenantDeploymentController solo tiene las acciones
+  Submit, MarkApproved, MarkDeployed, MarkFailed, MarkClosed y TakeOwnership, más GET request/{id}. El commit 5a740b2a reemplazó el
+  servicio por DeploymentRequestManifestService. No lo automaticé. Pendiente de reportar en el PBI.
+  
+  Pasos no automatizables:
+  
+  - 27 pasos de log en 14 Test Cases. El contenedor e2e no tiene acceso a los logs (docker-compose-testing.yml:140-158). Los textos de
+  varios logs además cambiaron: Received request to create entity of type Tenant, y no existen "Validation failed for delete …
+  operation".
+  - isDevPortal en 413280, 413281, 429706, 451563 y 451564. TenantDto ya no tiene ese campo. El AC de 430108 menciona una regla que no
+  existe en el código.
+  - 451579 paso 8 ("update both name and description") y la ruta singular en 451580 son errores de redacción de los TCs.
+  
+  Deficiencias de 451564, sin corregir por el AC 2:
+  
+  - Tenants.test.ts:116 solo verifica toContain('The ShortName field is required.').
+  - Tenants.test.ts:119 hace un get sin ninguna aserción de que no hubo cambios.
+  
+  Discrepancia con ADO: la descripción lista 413280, 427320, 434216 y 451564 como already Automated. Aun así los cuatro figuran como
+  Not Automated en ADO. Además 451563 estaba tagueado @[451563] antes de la retag 6e91dcd8, pero la descripción no lo lista como
+  automatizado.
+  
+  Estado de los criterios de aceptación
+  
+  ┌───────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────┐
+  │ AC                                                            │ Estado                                                      │
+  ├───────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 1. TCs Not Automated automatizados, un describe por           │ Cumplido en código, validado con 430/430                    │
+  │ comportamiento                                                │                                                             │
+  ├───────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 2. Already Automated sin trabajo                              │ Cumplido: no se tocó 413280, 427320 ni 434216 ni 451564     │
+  ├───────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 3. Stale o no probables reportados                            │ Reportados arriba; falta registrarlos en el PBI             │
+  ├───────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 4. Area tag nuevo                                             │ No aplica: se reutilizan @tenants y @customers              │
+  ├───────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 5 y 6. Decisiones de tags y de IDs aplicadas                  │ Aplicadas; la regla está registrada en AB#518928 según      │
+  │                                                               │ indicaste                                                   │
+  ├───────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 7. Marcar Automated en ADO                                    │ Pendiente, requiere tu autorización                         │
+  ├───────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ 8. pnpm check y API E2E                                       │ Pasan localmente; falta CI                                  │
+  └───────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────┘
+  
+  Siguiente paso
+  
+  Quedan sin hacer commits, PR y la actualización de ADO. Cuando lo autorices, el commit seguiría el formato del repo ([AB#518928]
+  test(e2e): …) y el PR pasaría por infios-sdlc pr-check --base develop. La diferencia total es de unas 430 líneas en 10 archivos, por
+  debajo del límite de 500 líneas y 30 archivos, pero no medí con pr-size-guard porque no hay commits.
+ 
+▸ Credits: turn 39.54 • session 84.06 | Time: 9m 47s
 
-Antes de modificar código, confirma que estás en la rama correcta y que no existen cambios ajenos al PBI.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · high · ◑ 36% /workspaces/dev-portal · (pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-**Alcance y decisiones**
-
-- Revisa la cobertura de los 23 Test Cases sin duplicar pruebas existentes.
-- Respeta los cuatro casos identificados como already Automated en la descripción. Reporta la discrepancia con ADO y las deficiencias encontradas, especialmente 451564, sin ampliar el alcance.
-- Completa la cobertura faltante de 414988, 414989, 423326 y 451563 mediante ajustes mínimos a las pruebas existentes.
-- Reutiliza la cobertura de 421399, 423325, 423327 y 427873, verificando que las aserciones cubran efectivamente sus requisitos.
-- Implementa los escenarios restantes que sean verificables mediante la API.
-- Reporta 424403 como obsoleto si se confirma la eliminación del endpoint.
-- Completa la cobertura faltante de descarga YAML de 424399.
-- No excluyas pruebas basándote únicamente en PRs abiertos.
-
-**Tags y trazabilidad**
-
-- Aplica las decisiones registradas en AB#518928.
-- Utiliza los work items vinculados cuyo comportamiento efectivamente verifica cada prueba.
-- Corrección importante: el Bug 433818 sí contiene escenarios de Tenants y Tenant Product Versions, concretamente los escenarios 23 a 32. Distingue la validación HTTP de la verificación de logs.
-- Sustenta los tags ambiguos de A2, D1 y E mediante los requisitos y el historial del repositorio. No inventes relaciones.
-- Reutiliza los area tags existentes y conserva los tags de área de los tests existentes.
-- Mantén los Test Case IDs en la matriz de trazabilidad del PR, fuera del código nuevo.
-
-**Calidad**
-
-- Respeta ADR-005, Starter.test.ts y los README.
-- Reutiliza builders, fixtures, tipos y helpers.
-- Agrupa las pruebas por comportamiento.
-- Evita duplicaciones, refactors innecesarios y falsos positivos.
-- Verifica persistencia y ausencia de modificaciones después de operaciones rechazadas cuando corresponda.
-- Contrasta los estados HTTP esperados con el contrato actual de la API. No cambies expectativas únicamente para hacer pasar pruebas.
-- No modifiques producción ni amplíes el alcance a otros PBIs.
-- Si una decisión no puede sustentarse, detén exclusivamente ese escenario y repórtalo; continúa con los demás escenarios independientes.
-
-**Validación y entregable**
-
-- Ejecuta pnpm check y el proyecto API E2E completo.
-- Presenta resultados reales, no estimaciones.
-- Entrega el resumen del diff, matriz de trazabilidad de los 23 casos, pruebas reutilizadas, cobertura agregada, discrepancias y pasos no automatizables.
-- No declares cumplido un criterio cuya validación esté pendiente.
-- No hagas commits, PRs ni modificaciones en Azure DevOps sin autorización.
-
-Responde en español. El código debe permanecer en inglés.
+›  ask a question or describe a task ↵
