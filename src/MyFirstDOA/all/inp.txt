@@ -1,11 +1,6 @@
-Ejecuté Snyk en Visual Studio con la organización
-ngls y reporta 30 alertas. Persisten varias de
-Log Forging.
-
-Determina por qué los cambios realizados no
-eliminaron las alertas. Compara los resultados
-mediante Snyk MCP si la política corporativa
-lo permite y verifica la configuración del
-análisis.
-
-No modifiques más código todavía.
+No tengo la ruta del informe. Localiza los
+resultados recientes de Snyk en sus carpetas
+locales y archivos temporales. Si no existen,
+comprueba si puedes obtenerlos mediante el MCP
+con la organización ngls, respetando las
+políticas corporativas. No modifiques código.
