@@ -1,6 +1,11 @@
-No tengo la ruta del informe. Localiza los
-resultados recientes de Snyk en sus carpetas
-locales y archivos temporales. Si no existen,
-comprueba si puedes obtenerlos mediante el MCP
-con la organización ngls, respetando las
-políticas corporativas. No modifiques código.
+Corrige tu implementación actual para eliminar
+las alertas de Log Forging y las cuatro alertas
+introducidas en tus pruebas.
+
+Valida primero una corrección representativa
+con Snyk antes de aplicar el mismo patrón al resto.
+
+Respeta las restricciones acordadas y verifica
+el resultado mediante Snyk y las pruebas.
+Si no puedes validarlo, detente sin agregar
+más cambios.
