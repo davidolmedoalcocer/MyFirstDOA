@@ -1,11 +1,9 @@
-What went well?
+Hi Steven, I hope you're doing well.
 
-- Successfully configured and ran Snyk locally.
+Jayati asked me to reach out to Addison regarding two High severity vulnerabilities detected by Snyk in the AppSec repository during the TrackGuardPortal pipeline execution.
 
-What didn't go well?
+Since Addison is currently out of the office and listed you as his alternate contact, I wanted to check if you could help us understand why these issues are being reported.
 
-- Difficulty distinguishing between code vulnerabilities and environment-related vulnerabilities reported by Snyk.
+Are you the right person to assist with this, or should we submit a DevOps request through ServiceNow? Could you please advise on the appropriate process?
 
-What can be improved?
-
-- Establish clearer points of contact and escalation paths for environment-related security findings.
+Thank you for your help!
