@@ -1,110 +1,229 @@
-Vamos a trabajar en el PBI AB#486117 — Enforce OData MaxTop
-limit to prevent unbounded query results.
+• No he modificado ningún archivo del repositorio. Sigo en pbi/486117_enforce-odata-max-top-limit, con el árbol limpio y el mismo
+  commit que origin/develop (6b067316). Para medir el comportamiento real usé un proyecto de sondeo desechable en /tmp/maxtop-probe,
+  fuera del repo, y después confirmé que git status seguía limpio.
+  
+  Hallazgo principal: el título del PBI exagera. Hoy cada respuesta OData ya está acotada por PageSize (100 global, 10000 en cuatro
+  funciones). Lo que no tiene límite es el valor de $top que se acepta: $top=2147483647 responde 200. SetMaxTop(1000) sigue valiendo
+  la pena como defensa en profundidad y cuesta poco, y no afecta a ninguna llamada existente de la UI.
+  
+  1. Estado actual de los criterios de aceptación
+  
+  ┌──────┬───────────────────────┬───────────────────────────────────────────────────────────────────────────────────────────┐
+  │ AC   │ Estado                │ Evidencia                                                                                 │
+  ├──────┼───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC01 │ No se cumple          │ ODataExtensions.cs:55 llama a .SetMaxTop(null)                                            │
+  ├──────┼───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC02 │ No se cumple          │ Hoy $top=1001 y $top=2147483647 responden 200 (sondeo). Con SetMaxTop(1000) responden 400 │
+  ├──────┼───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC03 │ Se cumpliría con 1000 │ El mayor $top que envía la UI es 1                                                        │
+  ├──────┼───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
+  │ AC04 │ No se cumple          │ No existe ninguna prueba de $top excesivo. Hay infraestructura reutilizable               │
+  └──────┴───────────────────────┴───────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  2. Evidencia técnica
+  
+  Hechos de la configuración (repo)
+  - Versiones: Microsoft.AspNetCore.OData 9.5.0 (DevPortalService.csproj:21). Por dependencia transitiva: Microsoft.OData.ModelBuilder
+   2.0.0 y Microsoft.OData.Core/Edm 8.4.0 (obj/project.assets.json).
+  - Configuración global de opciones (ODataExtensions.cs:49-55): Filter, Select, Expand, OrderBy, Count y SetMaxTop(null). Se registra
+  una sola vez con el prefijo "OData" (Program.cs:33); las rutas /admin/odata y /customer/odata salen de RoutePrefixFilter.
+  - Atributo global DefaultEnableQueryAttribute (ODataExtensions.cs:30-35): PageSize = 100, MaxExpansionDepth = 3,
+  MaxAnyAllExpressionDepth = 3. No fija MaxTop. Se aparta cuando la acción declara su propio [EnableQuery]
+  (DefaultEnableQueryAttribute.cs:18-33).
+  - Configuración por endpoint: cuatro funciones tienen su propio [EnableQuery(..., PageSize = 10000)]:
+    - GetEligibleProductVersions (TenantsController.cs:27, :91)
+    - GetTemplateConfigurations (TemplatesController.cs:51, :65)
+    - GetTemplateSecrets (TemplatesController.cs:78)
+    - GetTemplateEligibleProductVersions (TemplatesController.cs:93)
+  
+    Ninguna fija MaxTop.
+  
+  - Sin límites ligados al modelo: no hay atributos [Page]. Solo hay restricciones de propiedad como [NotFilterable], [NotSortable] y
+  [NotExpandable] (ProductVersion.cs:42-43, DeploymentRequest.cs:37-38,90, Setting.cs:25, SettingVersion.cs:26).
+  - Historial: SetMaxTop(null) llegó en 9731c7a7 (conversión a OData). PageSize = 100 llegó después, en e0f275bf (#459181).
+  
+  Hechos de la librería (código fuente de OData/AspNetCoreOData 9.5.0 y ModelBuilder v2.0.0)
+  - El valor por defecto es 0, no "sin límite": DefaultQuerySettings._maxTop = 0 (DefaultQuerySettings.cs:11).
+  EdmHelpers.GetModelBoundQuerySettings (:431-453) solo copia el valor global si es null o mayor que 0. Por tanto, borrar la llamada a
+  SetMaxTop rechazaría cualquier $top, incluido el $top=1 de la UI. Hay que fijar un valor explícito.
+  - TopQueryValidator.Validate hace dos comprobaciones:
+    - contra el MaxTop del atributo (null aquí, así que no hace nada);
+    - contra IsTopLimitExceeded con la configuración global (EdmHelpers.cs:208-220).
+  
+  - El límite global aplica a todo: ODataOptions.cs:345 registra la configuración global como singleton en el contenedor de cada ruta.
+  Por eso afecta a los dos prefijos y también a las acciones con [EnableQuery] propio. Un atributo puede ser más estricto, pero no
+  superar el límite global (EnableQueryAttribute.Config.cs:259-263).
+  - $top no sobrescribe PageSize: ODataQueryOptions.ApplyTo aplica primero $top (:484-486) y después recorta a pageSize (:496-520).
+  - El 400 viene de la librería: una ODataException termina en BadRequest (EnableQueryAttribute.cs:99-104).
+  - El límite también cubre $top anidado dentro de $expand (SelectExpandQueryValidator.cs:414-431). PageSize también recorta las
+  colecciones expandidas (SelectExpandBinder.cs:919-921).
+  
+  Hechos medidos con el sondeo (pipeline real con WebApplicationFactory y un ITenantService simulado; 150 filas de configuración, 1500
+  versiones elegibles)
+  
+  ┌─────────────────────────────────────────────┬────────────────────────────────────────────────────┬──────────────────────────┐
+  │ Petición                                    │ Configuración actual                               │ Con SetMaxTop(1000)      │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ GetTenantConfigurations?$top=5000           │ 200, 100 filas                                     │ 400                      │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ GetTenantConfigurations?$top=2147483647     │ 200, 100 filas                                     │ 400                      │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ GetTenantConfigurations?$top=1000           │ 200, 100 filas                                     │ 200, 100 filas           │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ GetTenantConfigurations?$top=1001 (admin y  │ 200                                                │ 400                      │
+  │ customer)                                   │                                                    │                          │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ GetEligibleProductVersions (sin $top)       │ 200, 1500 filas                                    │ 200, 1500 filas          │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ GetEligibleProductVersions?$top=1000        │ 200, 1000 filas                                    │ 200, 1000 filas          │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ GetEligibleProductVersions?$top=1001        │ 200, 1001 filas                                    │ 400                      │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ Customers?$top=1001                         │ Llega a la base de datos (500 en el sondeo, que no │ 400 antes de tocar la BD │
+  │                                             │ tiene BD)                                          │                          │
+  ├─────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────┤
+  │ Customers?$expand=tenants($top=1001)        │ Llega a la base de datos                           │ 400                      │
+  └─────────────────────────────────────────────┴────────────────────────────────────────────────────┴──────────────────────────┘
+  
+  El mensaje de error es: The limit of '1000' for Top query has been exceeded. The value from the incoming request is '1001'.
+  
+  Afirmaciones del PBI
+  - "SetMaxTop(null) elimina el límite": correcta.
+  - "Resultados sin límite": incorrecta tal como está escrita. PageSize acota cada respuesta. Recorrer todo el conjunto siguiendo
+  nextLink (o usando $skip) sigue siendo posible con o sin MaxTop.
+  - "400 como comportamiento por defecto de OData": correcta.
+  
+  3. Mayor valor legítimo de $top
+  
+  El mayor valor es 1. Todas las llamadas explícitas de la UI usan $top: '1':
+  - templateService.ts:23
+  - settingService.ts:56
+  - productService.ts:46
+  - customerService.ts:22
+  - stores/deploymentRequest.ts:30
+  
+  adminUi/src y tenantUi/src no contienen ningún $top. Los e2e también usan solo 1 (EntitySet.ts:101, SettingsCatalog.test.ts:466-469,
+  TenantConfigurations.test.ts:100, ExpectedQueryOptions.ts:36).
+  
+  Otros puntos revisados:
+  - Paginación: es solo del lado del cliente (useClientTable.ts, <infios-pagination :total="results.length">), sin $top en el
+  servidor.
+  - nextLink: getAllPages (odataPaging.ts:19-33) lo sigue usando solo su query string, que no lleva $top. Lo usan
+  settingService.ts:17, productVersionSettingService.ts:18, productVersionService.ts:37 y productBuildService.ts:20.
+  - Valores que no se pueden fijar de forma estática: settingService.ts:19 y productVersionSettingService.ts:23 aceptan params del
+  llamador. Ningún llamador de producción pasa $top; solo lo hace una spec (productVersionSettingService.spec.ts:33, '5'). Tampoco
+  puedo determinar consumidores externos de la API, porque no hay ninguno en el repo.
+  
+  4. Límite recomendado: 1000
+  
+  - Está 1000 veces por encima del mayor uso legítimo (1) y 10 veces por encima del PageSize global.
+  - No recorta las respuestas sin $top: el sondeo devolvió 1500 filas con el límite activo.
+  - Las alternativas aportan poco:
+    - 100 (igual al PageSize global) no da protección extra en los endpoints globales y rechazaría $top entre 101 y 1000 en las
+  funciones de 10000.
+    - 10000 (igual al mayor PageSize) apenas cambia nada.
+  
+  - Limitación a tener en cuenta: en las cuatro funciones de 10000 filas, MaxTop solo limita el $top explícito. Sin $top siguen
+  devolviendo hasta 10000 filas.
+  
+  5. Archivos estrictamente necesarios
+  
+  1. devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs (línea 55).
+  2. Una prueba nueva: devPortalService/test/Startup.Test/ODataMaxTopTests.cs (nombre propuesto).
+  
+  No hace falta tocar la UI, los e2e ni la infraestructura.
+  
+  6. Estrategia de pruebas y reutilización
+  
+  Convención del repo: el comportamiento de las opciones de consulta (PageSize) se prueba en Startup.Test con
+  WebApplicationFactory<Program>, entorno Staging, una cadena de conexión ficticia, un servicio simulado con Moq y
+  [Collection("IntegrationTests")]. Ver TenantEligibleVersionsPagingTests.cs:17-53 y TemplateSettingsPagingTests.cs:16-31. Están en el
+  mismo proyecto xUnit que las pruebas unitarias, se ejecutan en proceso y no usan base de datos.
+  
+  Propuesta para AC04 (prueba del pipeline en proceso, no E2E):
+  - Rechazo: un Theory con $top=1001 → 400, y el mensaje contiene limit of '1000' (así un 400 por otro motivo no pasa como falso
+  positivo). Cubre tres caminos:
+    - GetTenantConfigurations (atributo global);
+    - GetEligibleProductVersions (atributo propio de la acción);
+    - Customers (entity set; se valida antes de la acción, así que no necesita simulación).
+  
+  - Frontera: un Fact con GetEligibleProductVersions?$top=1000 y más de 1000 filas simuladas → 200 y exactamente 1000 filas. Prueba
+  que el límite es inclusivo y que no recorta el PageSize de 10000.
+  - Reutilizable: el patrón de CreateFactory y las filas EligibleProductVersionDto/TenantConfigViewDto de
+  TenantEligibleVersionsPagingTests.cs:22-46.
+  - Descartado: una prueba que solo afirme ODataOptions.QueryConfigurations.MaxTop == 1000. Comprueba configuración, no aplicación, y
+  sería redundante.
+  - E2E: no lo propongo, así que ADR-005 no aplica.
+  
+  Comando: testing.test_command no está configurado, así que usaría el de CI con filtro: dotnet test
+  devPortalService/test/DevPortalService.Tests.csproj --filter ....
+  
+  Problema del entorno local: devPortalService/src/obj contiene archivos propiedad de root (generados por el contenedor del servicio)
+  y el build normal falla con MSB3713. Las pruebas de paginación existentes pasaron (7/7) usando --artifacts-path /tmp/dp-artifacts.
+  
+  7. Riesgos y posibles regresiones
+  
+  - Consumidores externos (scripts, herramientas, usuarios de Swagger) con $top mayor que 1000 empezarán a recibir 400. No se pueden
+  verificar desde el repo.
+  - $top anidado en $expand también queda limitado. Ninguna UI lo usa: settingService.ts:8 lo evita a propósito y TenantDrawer.vue:190
+   usa solo $orderby.
+  - Borrar SetMaxTop en lugar de darle valor rompería todo $top (sección 2).
+  - Colecciones primitivas (GetDataSourceOptions, IQueryable<string>): según el código fuente, el límite no se aplicaría
+  (EdmHelpers.cs:434-437). Es una hipótesis que no comprobé; el riesgo es nulo porque la lista es estática.
+  - Observaciones previas que quedan fuera del alcance:
+    - El cuerpo del 400 en las funciones añade ExceptionType y StackTrace (EnableQueryAttribute.cs:445-449). No verifiqué el cuerpo
+  completo.
+    - MaxSkip no está configurado.
+    - Varias lecturas de la UI (getTenants, getCustomers, getTenantConfigurations) toman solo la primera página de 100.
+  
+  8. Decisiones que necesito
+  
+  1. ¿Confirmas 1000, o prefieres 100 o 10000?
+  2. ¿Hay consumidores de la API fuera de las dos UIs que puedan usar $top mayor que 1000?
+  3. ¿Aceptas la prueba del pipeline en Startup.Test como "unit test" para AC04? La colección se llama IntegrationTests, pero es la
+  convención real del repo.
+  4. ¿Archivo nuevo ODataMaxTopTests.cs (duplica unas 10 líneas de factory, como ya hacen tres archivos), o lo añado a
+  TenantEligibleVersionsPagingTests.cs, que ya tiene una prueba de control global?
+  5. Flujo /feature: en esta sesión no tengo MCP de ADO, así que no pude leer el PBI ni comprobar la Definition of Ready, crear la
+  Task, mover el estado o añadir las etiquetas ai-*. ¿Genero los artefactos de lifecycle en docs/changes/AB486117/ y ejecuto lifecycle
+  init? Ambos crean archivos en el repo.
+  6. Para el build local: ¿uso --artifacts-path o corriges tú la propiedad de src/obj?
+  
+  9. Implementación mínima propuesta
+  
+  Tamaño XS/S: una Task de Development de 1 a 2 h. El PR tendría menos de 100 líneas.
+  
+  // ODataExtensions.cs
+  // AB#486117 (D-2): caps $top, including $top inside $expand, on every route and [EnableQuery].
+  // A larger value answers 400. PageSize, not this, bounds each response.
+  public const int MaxTop = 1000;
+  ...
+      .SetMaxTop(MaxTop);
+  
+  La prueba fija el literal 1000 por su cuenta, igual que GlobalPageSize = 100 en las pruebas existentes. Así un cambio accidental de
+  la constante hace fallar la prueba.
+  
+  Commit: [AB#486117] fix(api): cap OData $top at 1000.
+  
+  Validaciones obligatorias (job api de ci.yml):
+  - build en Release;
+  - dotnet test con cobertura de líneas ≥ 60 % y de ramas ≥ 40 %;
+  - diff-cover ≥ 90 % en las líneas cambiadas;
+  - publish.
+  
+  Gates del equipo:
+  - una aprobación;
+  - PR de 500 líneas como máximo;
+  - pr-check;
+  - vincular el PR al PBI.
+  
+  Los e2e de CI son informativos.
+  
+  Quedo a la espera de tu autorización y de tus respuestas a la sección 8 antes de modificar nada.
+ 
+▸ Credits: turn 37.96 • session 37.96 | Time: 9m 43s
 
-Repositorio: dev-portal
-Rama: pbi/486117_enforce-odata-max-top-limit
-Rama base: develop, recién actualizada.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◔ 16%                            /workspaces/dev-portal · (pbi/486117_enforce-odata-max-top-limit)
 
-FASE 1: INVESTIGACIÓN. NO IMPLEMENTAR.
-
-CONTEXTO
-
-El PBI identifica que el archivo:
-
-devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs
-
-utiliza .SetMaxTop(null), eliminando el límite máximo de $top.
-
-Se propone establecer un límite de 1000, pero este valor
-debe validarse contra las necesidades reales del sistema.
-
-Threat reference: D-2 — OData query complexity attack.
-
-ACCEPTANCE CRITERIA ORIGINALES
-
-AC01. SetMaxTop is configured with a bounded value (e.g., 1000).
-AC02. OData requests with $top exceeding the limit return
-400 Bad Request (default OData behavior).
-AC03. Existing UI functionality is unaffected (verify no page
-requests more than the cap).
-AC04. Unit test verifies MaxTop enforcement.
-
-INVESTIGACIÓN OBLIGATORIA
-
-1. Confirma la rama actual y el estado de Git.
-
-2. Revisa AGENTS.md, README, ADR relevantes y las convenciones
-   de arquitectura, código, pruebas y entrega del repositorio.
-
-3. Identifica la versión de OData utilizada y verifica la
-   configuración efectiva de:
-   - SetMaxTop
-   - PageSize
-   - MaxExpansionDepth
-   - MaxAnyAllExpressionDepth
-   - Posibles configuraciones específicas por endpoint.
-
-4. Verifica si las afirmaciones técnicas del PBI son correctas.
-   No asumas que $top sobrescribe PageSize sin evidencia.
-
-5. Revisa Admin UI, Tenant UI y sharedUIComponents:
-   - Usos explícitos de $top.
-   - Tamaños de página.
-   - Valores dinámicos de paginación.
-   - Servicios y helpers de consultas OData.
-   - Manejo de @odata.nextLink.
-   - Operaciones que recuperan conjuntos grandes de datos.
-   - Mayor valor legítimo de $top identificado.
-   - Valores cuyo máximo no pueda determinarse estáticamente.
-
-6. Revisa las pruebas existentes relacionadas con OData.
-   Identifica infraestructura, helpers, builders y fixtures
-   reutilizables.
-
-7. Determina cómo satisfacer AC04 respetando las convenciones
-   de pruebas unitarias del proyecto. No sustituyas este
-   requisito por una prueba E2E.
-
-8. Recomienda un límite máximo sustentado en evidencia.
-
-9. Identifica las validaciones y gates obligatorios del
-   repositorio.
-
-10. Evalúa los riesgos, posibles regresiones y cambios mínimos
-    necesarios para satisfacer los cuatro criterios.
-
-RESTRICCIONES OBLIGATORIAS
-
-- No modifiques archivos.
-- No cambies de rama.
-- No modifiques dependencias ni infraestructura.
-- No amplíes el alcance del PBI.
-- No propongas refactorizaciones innecesarias.
-- Prioriza la reutilización de código existente.
-- Evita duplicaciones, pruebas redundantes, aserciones débiles
-  y falsos positivos.
-- Respeta las convenciones reales del repositorio.
-- Considera ADR-005 si propones pruebas E2E.
-- No inventes información ni asumas comportamientos.
-- No omitas dudas, riesgos ni criterios de aceptación.
-- No ejecutes pruebas destructivas o de carga.
-- Sustenta los hallazgos con archivos y números de línea.
-- Distingue hechos comprobados, hipótesis y recomendaciones.
-- Responde en español.
-
-ENTREGABLE
-
-Presenta:
-
-1. Estado actual de los cuatro Acceptance Criteria.
-2. Evidencia técnica de cada hallazgo.
-3. Mayor valor legítimo de $top identificado.
-4. Límite recomendado y justificación.
-5. Archivos que sería estrictamente necesario modificar.
-6. Estrategia de pruebas y posibilidades de reutilización.
-7. Riesgos y posibles regresiones.
-8. Dudas que requieran una decisión o aclaración.
-9. Propuesta de implementación mínima.
-
-Detente al finalizar la investigación. Espera mi autorización
-antes de realizar cualquier modificación.
+›  ask a question or describe a task ↵
