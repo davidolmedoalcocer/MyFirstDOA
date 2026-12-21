@@ -1,5 +1,1 @@
-AB#486117 — Enforce OData MaxTop limit to prevent unbounded query results
-
-PR ready for review. All 10 CI checks have passed.
-- PBI AB#486117
-- Pull Request #415
+git switch -c pbi/486127_add-sse-timeout-and-connection-limits
