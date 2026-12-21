@@ -1,18 +1,1 @@
-Autorizo realizar el commit del PBI AB#486117.
-
-Verifica que únicamente se incluyan los tres archivos
-autorizados, incluido el nuevo ODataExtensionsTests.cs.
-
-Realiza el commit siguiendo las convenciones del repositorio:
-
-[AB#486117] fix(api): cap OData $top at 1000
-
-Después ejecuta pr-check --no-pr --base develop sobre
-el commit real, utilizando el reporte de cobertura
-existente si corresponde.
-
-Reporta el hash del commit, los archivos incluidos,
-el resultado de pr-check y el estado final de Git.
-
-No hagas push ni modificaciones adicionales.
-Responde en español.
+NA
