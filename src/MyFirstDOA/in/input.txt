@@ -1,34 +1,147 @@
-La revisión independiente del PBI AB#486117 confirmó
-que la implementación funcional y las pruebas son correctas.
+• Corregí B1 y atendí R1, R2 y R3 cambiando solo comentarios. La lógica productiva y la de las pruebas no cambia, y la suite completa
+  sigue pasando. No hice commit, push, cambios en ADO ni artefactos de lifecycle.
+  
+  El texto de R1, R2 y R3 no estaba en tu mensaje. Lo saqué del informe del reviewer en el log local de su sesión
+  (~/.kiro/sessions/…/sess_c00b5a94…/messages.jsonl).
+  
+  1 y 2. Comentarios corregidos
+  
+  ┌──────────┬──────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────┐
+  │ Hallazgo │ Archivo                              │ Cambio                                                                     │
+  ├──────────┼──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ B1       │ ODataExtensions.cs:61-62             │ Antes: "Applies on every route and every [EnableQuery]". Ahora: "…every    │
+  │          │                                      │ [EnableQuery] whose result has a structured type, $top inside $expand      │
+  │          │                                      │ included. A primitive collection is capped only by the attribute's MaxTop  │
+  │          │                                      │ above."                                                                    │
+  ├──────────┼──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ R1       │ ODataExtensionsTests.cs:16-21        │ El resumen de la clase ya no dice que SetMaxTop cubre los entity sets.     │
+  │          │                                      │ Ahora explica qué límite cubre cada caso: el MaxTop del atributo es el     │
+  │          │                                      │ único que alcanza la colección primitiva, SetMaxTop es el único que        │
+  │          │                                      │ alcanza $top dentro de $expand, y el entity set tiene los dos, así que     │
+  │          │                                      │ solo prueba que alguno funciona. Las acciones con [EnableQuery] propio     │
+  │          │                                      │ dependen solo de SetMaxTop y se prueban en integración                     │
+  ├──────────┼──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ R1       │ ODataExtensionsTests.cs:78-83        │ Un comentario por caso indica qué límite actúa                             │
+  ├──────────┼──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ R2       │ TemplateSettingsPagingTests.cs:59-61 │ "only the global $top cap" pasa a nombrar SetMaxTop y                      │
+  │          │                                      │ DefaultEnableQueryAttribute.MaxTop explícitamente                          │
+  ├──────────┼──────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ R3       │ TemplateSettingsPagingTests.cs:15    │ Una línea en el resumen de la clase: "AB#486117 reuses the same factory to │
+  │          │                                      │ check that a $top above the cap answers 400."                              │
+  └──────────┴──────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────┘
+  
+  Los comentarios nuevos están verificados. Cerré la mutación que el reviewer dejó pendiente: dejar solo el MaxTop del atributo,
+  forzando SetMaxTop(null) desde un sondeo en /tmp, sin tocar el repo. Resultado:
+  
+  ┌─────────────────────────────────────────┬───────────┐
+  │ Caso con $top=1001                      │ Resultado │
+  ├─────────────────────────────────────────┼───────────┤
+  │ entity set (unitaria)                   │ rechazado │
+  ├─────────────────────────────────────────┼───────────┤
+  │ $top dentro de $expand (unitaria)       │ aceptado  │
+  ├─────────────────────────────────────────┼───────────┤
+  │ colección primitiva (unitaria)          │ rechazado │
+  ├─────────────────────────────────────────┼───────────┤
+  │ HTTP GetTemplateEligibleProductVersions │ 200       │
+  ├─────────────────────────────────────────┼───────────┤
+  │ HTTP GetDataSourceOptions               │ 400       │
+  └─────────────────────────────────────────┴───────────┘
+  
+  La matriz queda completa:
+  - Si se quita SetMaxTop, fallan la prueba unitaria de $expand y la de integración de GetTemplateEligibleProductVersions.
+  - Si se quita el MaxTop del atributo, fallan las dos de la colección primitiva.
+  
+  3. AC03 cerrado
+  
+  - Archivos revisados: 8 .vue + 11 .ts en adminUi/src, 4 + 7 en tenantUi/src y 40 + 179 en sharedUIComponents/src.
+  - $top en la UI: fuera de las pruebas solo aparece con valor '1':
+    - templateService.ts:23
+    - settingService.ts:56
+    - productService.ts:46
+    - customerService.ts:22
+    - stores/deploymentRequest.ts:30
+  
+    Ningún .vue contiene $top ni $skip.
+  
+  - Llamadas HTTP directas: adminUi/src y tenantUi/src no llaman a odataClient, fetch ni axios. Todo pasa por los servicios
+  compartidos.
+  - Parámetros dinámicos: listé las claves de los 28 objetos params del código.
+    - Ninguna clave se construye en tiempo de ejecución. Las únicas URLSearchParams son la serialización genérica de
+  httpClient.ts:38-39.
+    - Los cinco servicios que mezclan config.params del llamador son settingService.ts:19, productVersionSettingService.ts:20,
+  productVersionService.ts:39, deploymentRequestSettingService.ts:29 y productBuildService.ts:22. Sus llamadores pasan $orderby
+  (stores/setting.ts:38) o nada (productManagement.ts:203,247,346, deploymentRequestSetting.ts:29 y cuatro drawers).
+    - Ningún llamador pasa una configuración variable.
+  
+  - Conclusión: el mayor $top posible desde la UI es 1, así que el límite de 1000 no afecta a ninguna pantalla.
+  
+  4. dotnet publish y pr-check --no-pr
+  
+  - dotnet publish devPortalService/src/DevPortalService.csproj -c Release: exit 0 y genera DevPortalService.dll. Usé -o
+  /tmp/dp-publish en lugar de devPortalService/publish como en CI, porque esa carpeta no está en .gitignore y habría dejado archivos
+  sin seguimiento en el repo.
+  - infios-sdlc pr-check --no-pr --base develop: termina en Result: pass, pero ese resultado no valida este cambio. El check solo mira
+  el diff ya commiteado, que hoy está vacío: el propio check informa "0 lines, 0 files… Not counted, not committed yet". Hay que
+  repetirlo después del commit.
+    - coverage: SKIP, porque no encuentra coverage/lcov.info. Se le puede pasar --coverage /tmp/dp-coverage/coverage.info.
+    - prxref-review: SKIP ("external_review is not enabled").
+  
+  5. ¿Lifecycle y prxref son puertas del repositorio?
+  
+  No. Solo existen en el framework instalado en local. La evidencia es el ruleset activo de GitHub "Pull request" (id 8889824), leído
+  con gh api repos/infios-tools/dev-portal/rules/branches/{develop,master}:
+  
+  - Checks obligatorios: solo Admin UI (pnpm), Tenant UI (pnpm) y API (.NET). Ni lifecycle, ni prxref, ni pr-check, ni e2e.
+  - Revisión obligatoria:
+    - 1 aprobación de neptune-devs para todo lo que no es e2e/**;
+    - aprobación del último push;
+    - todos los hilos resueltos;
+    - descartar aprobaciones antiguas al hacer push.
+  
+  - ci.yml: no contiene lifecycle, prxref ni pr-check.
+  - Configuración del framework: no existe .ai/, y lifecycle resolve muestra team: null, repo: null. pr-check confirma que
+  external_review no está activado.
+  
+  El reviewer escribió que el lifecycle check "bloqueará el merge". La evidencia no lo respalda: es un paso del comando /dev:feature,
+  no un check obligatorio en GitHub.
+  
+  6. diff-cover y validaciones pendientes
+  
+  - diff-cover: no lo ejecuté porque no está instalado y no instalé nada. Importa porque es un paso del job obligatorio API (.NET)
+  (--fail-under=90). Calculé la cobertura de las líneas añadidas a partir del informe cobertura local: las 5 líneas ejecutables
+  añadidas (38, 39, 61, 62, 63) están cubiertas (5 de 5, 50 hits cada una); las demás son la constante y comentarios. Es una
+  estimación, no el resultado de la herramienta.
+  
+  Validaciones ejecutadas tras los cambios de comentarios (Release, --artifacts-path):
+  
+  ┌────────────────────────────────┬─────────────────────────────────────────────────────────────────────┐
+  │ Validación                     │ Resultado                                                           │
+  ├────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Suite completa con cobertura   │ 2028 pasan, 0 fallan, 17 omitidas (las mismas de Postgres de antes) │
+  ├────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Umbrales de cobertura de CI    │ líneas 90,34 % (mínimo 60), ramas 77,20 % (mínimo 40)               │
+  ├────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Subconjunto OData y paginación │ 25 pasan, 0 fallan                                                  │
+  ├────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ dotnet publish                 │ correcto                                                            │
+  └────────────────────────────────┴─────────────────────────────────────────────────────────────────────┘
+  
+  Pendientes, sin ejecutar:
+  - diff-cover.
+  - Los checks obligatorios Admin UI (pnpm) y Tenant UI (pnpm): no los ejecuté en local. No hay cambios de UI, pero CI los correrá en
+  el PR.
+  - El proyecto e2e api: es informativo en CI y necesita el stack de docker.
+  - pr-check y la revisión de IA en el head del PR: cuando haya commit y PR.
+  - Commit, PR, enlace con ADO y etiquetas ai-coded y ai-tested: esperan tu autorización.
+  
+  Archivos tocados en esta ronda:
+  - devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs (solo el comentario de las líneas 61-62)
+  - devPortalService/test/Api.Test/Extensions/Setup/ODataExtensionsTests.cs (comentarios)
+  - devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs (comentarios)
+ 
+▸ Credits: turn 25.94 • session 103.60 | Time: 4m 34s
 
-Atiende los siguientes hallazgos:
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◑ 27%                            /workspaces/dev-portal · (pbi/486117_enforce-odata-max-top-limit)
 
-1. Corrige el comentario de ODataExtensions.cs:61.
-   No debe afirmar que SetMaxTop cubre todos los endpoints,
-   porque no cubre las colecciones primitivas.
-
-2. Atiende las recomendaciones R1, R2 y R3 del reviewer,
-   exclusivamente para mejorar la precisión de los comentarios
-   relacionados con este PBI.
-
-3. Cierra la verificación de AC03 comprobando los archivos
-   .vue y los parámetros dinámicos de los servicios OData.
-   Reutiliza la investigación previa.
-
-4. Ejecuta dotnet publish conforme a la configuración de CI
-   y pr-check --no-pr.
-
-5. Aclara con evidencia si lifecycle y prxref son gates
-   obligatorios del repositorio o únicamente del framework
-   instalado localmente. No asumas que bloquean el merge.
-
-6. Reporta el estado de diff-cover y las demás validaciones
-   pendientes. No instales herramientas sin autorización.
-
-No modifiques la lógica productiva ni la lógica de las pruebas
-ya aprobadas. No amplíes el alcance.
-
-No hagas commit, push, cambios administrativos ni generes
-artefactos de lifecycle.
-
-Presenta los cambios realizados y resultados en español.
+›  ask a question or describe a task ↵
