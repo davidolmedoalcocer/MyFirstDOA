@@ -1,42 +1,182 @@
-Continúa la investigación anterior sin repetir los análisis
-ya completados y sin modificar archivos del repositorio.
+• Sigo sin modificar el repositorio (git status limpio). Para medir el comportamiento real usé dos sondeos fuera del repo, en
+  /tmp/maxtop-probe/ (UnitProbe.cs y DataSourceProbe.cs), compilados con --artifacts-path.
+  
+  Conclusiones:
+  - Con solo .SetMaxTop(1000) no se cumple AC02: GetDataSourceOptions sigue aceptando $top=1001. Hace falta además fijar MaxTop = 1000
+   en DefaultEnableQueryAttribute.
+  - AC04 se puede cubrir con una prueba unitaria real, sin host. Ya la he hecho funcionar en el sondeo.
+  - Lifecycle y docs/changes/ solo los exige el framework instalado en local. Ni el repositorio ni la CI los aplican.
+  
+  1. Prueba unitaria real para AC04
+  
+  Cómo clasifica el repo sus pruebas:
+  - Las 8 clases de Startup.Test usan WebApplicationFactory y llevan [Collection("IntegrationTests")]. Son pruebas de integración y no
+  las cuento como unitarias.
+  - Las unitarias de Api.Test construyen DefaultHttpContext o ServiceCollection y llaman directamente al código. Ejemplos:
+    - RoutePrefixFilterTests.cs:19-34
+    - StringWhitespaceValidationFilterTests.cs:19-42
+    - CustomersControllerTests.cs:20-22
+    - TenantsControllerTests.cs:297-309, que inspecciona por reflexión la configuración de [EnableQuery].
+  
+  Enfoque probado (sin host, sin enrutado, sin HTTP, sin base de datos, sin mocks):
+  1. new ServiceCollection().AddLogging() y la llamada de producción AddODataControllers().
+  2. Del proveedor resultante se obtienen el modelo y los servicios de ruta (ODataOptions.RouteComponents["OData"]) y la instancia
+  registrada de DefaultEnableQueryAttribute (MvcOptions.Filters).
+  3. Un DefaultHttpContext con ?$top=N y un ODataFeature (RoutePrefix, Model, Services, Path).
+  4. attr.ValidateQuery(request, new ODataQueryOptions(new ODataQueryContext(model, clrType, path), request)).
+  
+  Resultado del sondeo UnitProbe.ValidatorLevel:
+  
+  ┌─────────────────────────────────────┬──────────────────────┬──────────────────────────────────┬─────────────────────────────┐
+  │ Caso                                │ Configuración actual │ Solo SetMaxTop(1000)             │ SetMaxTop + atributo MaxTop │
+  ├─────────────────────────────────────┼──────────────────────┼──────────────────────────────────┼─────────────────────────────┤
+  │ Customers ?$top=1000                │ válido               │ válido                           │ válido                      │
+  ├─────────────────────────────────────┼──────────────────────┼──────────────────────────────────┼─────────────────────────────┤
+  │ Customers ?$top=1001                │ válido               │ ODataException: The limit of     │ excepción                   │
+  │                                     │                      │ '1000'…                          │                             │
+  ├─────────────────────────────────────┼──────────────────────┼──────────────────────────────────┼─────────────────────────────┤
+  │ string ?$top=1001 (colección        │ válido               │ válido                           │ excepción                   │
+  │ primitiva)                          │                      │                                  │                             │
+  ├─────────────────────────────────────┼──────────────────────┼──────────────────────────────────┼─────────────────────────────┤
+  │ Customers                           │ válido               │ excepción                        │ excepción                   │
+  │ $expand=tenants($top=1001)          │                      │                                  │                             │
+  └─────────────────────────────────────┴──────────────────────┴──────────────────────────────────┴─────────────────────────────┘
+  
+  También probé attr.OnActionExecuting(...) con $top=1001: devuelve BadRequestObjectResult con StatusCode = 400
+  (UnitProbe.FilterLevel_OnActionExecuting).
+  
+  Qué no hacer: una prueba que solo compruebe QueryConfigurations.MaxTop == 1000 es débil. Habría pasado aunque GetDataSourceOptions
+  siguiera aceptando 1001 (fila "solo SetMaxTop").
+  
+  Además hace falta una prueba de integración, sin duplicar cobertura. AC02 habla de respuestas HTTP, y hay dos cosas que la prueba
+  unitaria no puede reproducir:
+  - Que MVC aparte el atributo global cuando la acción declara su propio [EnableQuery]. Esto depende de EndpointMetadata, que
+  construye el enrutado (DefaultEnableQueryAttribute.cs:32-33). Las cuatro funciones con PageSize = 10000 dependen solo del límite
+  global.
+  - La ruta OData real de una función de colección primitiva (GetDataSourceOptions).
+  
+  Reparto propuesto:
+  - Unitaria: la regla y la frontera (1000 se acepta, 1001 se rechaza) en los tres caminos de validación.
+  - Integración: solo 400 + mensaje en dos rutas, sin repetir los casos de frontera.
+  
+  2. GetDataSourceOptions y AC02
+  
+  Sí supera el límite, y sí afecta a AC02. Resultado de DataSourceProbe (14 valores estáticos):
+  
+  ┌────────────────────────────────────────────────────┬──────────────┬──────────────────────┬──────────────────────────┐
+  │ Petición                                           │ Actual       │ Solo SetMaxTop(1000) │ + atributo MaxTop = 1000 │
+  ├────────────────────────────────────────────────────┼──────────────┼──────────────────────┼──────────────────────────┤
+  │ /admin/odata/Templates/GetDataSourceOptions?$top=2 │ 200, 2 filas │ 200, 2 filas         │ 200, 2 filas             │
+  ├────────────────────────────────────────────────────┼──────────────┼──────────────────────┼──────────────────────────┤
+  │ …?$top=1000                                        │ 200, 14      │ 200, 14              │ 200, 14                  │
+  ├────────────────────────────────────────────────────┼──────────────┼──────────────────────┼──────────────────────────┤
+  │ …?$top=1001                                        │ 200, 14      │ 200, 14              │ 400                      │
+  ├────────────────────────────────────────────────────┼──────────────┼──────────────────────┼──────────────────────────┤
+  │ …?$top=2147483647                                  │ 200, 14      │ 200, 14              │ 400                      │
+  ├────────────────────────────────────────────────────┼──────────────┼──────────────────────┼──────────────────────────┤
+  │ /customer/odata/…?$top=1001                        │ 404          │ 404                  │ 404                      │
+  └────────────────────────────────────────────────────┴──────────────┴──────────────────────┴──────────────────────────┘
+  
+  Causa (código fuente de OData 9.5.0):
+  - El tipo de elemento es primitivo (IQueryable<string>, TemplatesController.cs:101-107), así que no hay tipo estructurado.
+  - GetModelBoundQuerySettings devuelve null cuando la clave es nula (EdmHelpers.cs:431-437), y por eso IsTopLimitExceeded no detecta
+  nada (:208-220).
+  - La otra comprobación de TopQueryValidator usa el MaxTop del atributo, que hoy es null.
+  
+  Alcance: es el único endpoint de colección primitiva (grep de ODataResponse(typeof(IEnumerable<…>))) y solo existe en la ruta admin.
+  Que los datos sean estáticos evita exponer datos, pero no cambia el código de estado: una petición OData con $top por encima del
+  límite responde 200, y eso incumple AC02.
+  
+  Ningún ajuste cubre todo por sí solo:
+  - Solo el atributo no cubre el $top anidado en $expand, porque ValidateNestedTop usa únicamente la configuración global
+  (SelectExpandQueryValidator.cs:420-428). Tampoco cubre las cuatro acciones con [EnableQuery] propio.
+  - Solo SetMaxTop no cubre GetDataSourceOptions.
+  - Poner [EnableQuery(MaxTop = 1000)] solo en GetDataSourceOptions haría que el atributo global se apartara. Habría que repetir
+  PageSize y las profundidades, y las funciones primitivas futuras quedarían sin protección.
+  
+  3. ¿Constante pública o literal?
+  
+  No hace falta una constante pública. Recomiendo una constante privada en ODataExtensions.
+  - El valor se usa dos veces en el mismo método: SetMaxTop y DefaultEnableQueryAttribute.MaxTop. Una private const int MaxTop = 1000;
+   da una sola fuente de verdad, añade una línea y no amplía la API pública.
+  - public const en el repo solo aparece cuando otro código lo referencia:
+    - TenantsController.EligiblePageSize lo usa el atributo (:91), un cref y un test (TenantsControllerTests.cs:306).
+    - TemplatesController.SettingsPageSize lo usan los atributos y los cref (TemplatesController.cs:59,65,78,93).
+  
+  - Las pruebas del repo fijan los límites globales con literales propios (GlobalPageSize = 100 en
+  TenantEligibleVersionsPagingTests.cs:20 y TemplateSettingsPagingTests.cs:19), no con constantes de src. Haré lo mismo con 1000, así
+  un cambio accidental del valor hace fallar la prueba.
+  - Si descartas el ajuste del atributo (punto 2), un único .SetMaxTop(1000) con literal bastaría y seguiría el estilo de PageSize =
+  100 y MaxExpansionDepth = 3 (ODataExtensions.cs:32-34). Pero entonces AC02 no se cumpliría.
+  
+  4. Lifecycle y docs/changes/
+  
+  El repositorio no los exige; solo los exige el framework instalado en local.
+  - Repo: no hay ninguna mención en README, ADRs, docs/design, READMEs de e2e, CODEOWNERS ni en los archivos de .kiro versionados
+  (solo 7, ninguno de lifecycle).
+  - CI: ci.yml no tiene ningún paso de lifecycle ni de pr-check.
+  - Historial: nunca se ha creado docs/changes ni .infios.
+  - Capas de configuración: lifecycle resolve muestra team: null y repo: null; no existe .ai/.
+  - Práctica real del equipo: documentos de diseño en docs/design/pbi-<id>-<slug>.md, solo para PBIs grandes (tres archivos).
+  
+  De dónde sale el requisito: del comando /dev:feature del framework (.kiro/commands/neptune/dev/feature.md, ignorado por git en
+  .gitignore:8) y de infios-sdlc lifecycle --help.
+  
+  Pasos exactos que pide lifecycle --help:
+  1. Si no existe .infios/lifecycle/evidence/, ejecutar init.
+  2. Escribir y enlazar con link cada artefacto: proposal.md, tasks.md, test-plan.md y design.md (este en cualquier profundidad) en
+  docs/changes/AB486117/.
+  3. Ejecutar check --to build antes del código y otra vez tras el primer cambio en el código fuente.
+  4. Ejecutar check --to accept antes de abrir el PR.
+  5. Con el PR abierto, link --kind pull-request.
+  
+  Pasos que añade feature.md:
+  - workitem ready
+  - Doc Status
+  - crear Tasks
+  - ticket start
+  - profundidad de diseño
+  - revisión con subagente o prxref
+  - pr-check --no-pr
+  - ticket pr
+  - esperar el merge sin hacerlo yo
+  - comentario de verificación
+  - ticket done después del merge
+  
+  Qué pasa si se ejecuta el check:
+  - Hoy, sin init, termina con exit 2 porque falta el directorio de evidencias. Según la ayuda, "cualquier otro exit 2: parar".
+  - Simulado con evidencias vacías en /tmp, da exit 2 unknown item: "only a trusted CI step writes it… note it in the summary and go
+  on".
+  - Como la CI de este repo no tiene ese paso, las puertas G1–G6 nunca llegan a evaluarse. En la práctica no bloquean.
+  
+  Decisión que te toca: si se sigue el flujo del framework al pie de la letra (init + 4 artefactos versionados) o la práctica del repo
+  (ningún documento para un cambio XS). Además, sin MCP de ADO no puedo hacer los pasos de ADO.
+  
+  5. Ubicación de las pruebas
+  
+  - Unitaria: archivo nuevo devPortalService/test/Api.Test/Extensions/Setup/ODataExtensionsTests.cs, con namespace
+  DevPortalService.Api.Test.Extensions.Setup.
+    - Sigue la estructura de src: Api.Test/Extensions/Swagger corresponde a src/Api/Extensions/Swagger, y sus 6 archivos usan
+  DevPortalService.Api.Test.Extensions.Swagger.
+    - No hay ningún helper que construya los servicios OData, así que el pequeño constructor privado vive en esa clase, que es su
+  único consumidor.
+    - GlobalUsings.cs ya importa FluentAssertions, Xunit y Domain.Models.
+  
+  - Integración: un Theory añadido a Startup.Test/TemplateSettingsPagingTests.cs, con dos casos: GetDataSourceOptions y
+  GetTemplateEligibleProductVersions.
+    - Reutiliza su CreateFactory (:21-31), así que no añade una factory nueva.
+    - Los dos endpoints son de TemplatesController, y la validación ocurre antes de ejecutar la acción, así que basta un
+  Mock<ITemplateService> vacío.
+  
+  - Descartado:
+    - Un archivo nuevo en Startup.Test sería la octava copia de la factory.
+    - Ponerlo en TenantEligibleVersionsPagingTests dejaría GetDataSourceOptions fuera de su controlador.
+    - El coste de mi opción: la clase se llama …PagingTests y su resumen habla de AB#498940. MaxTop es un límite de paginación, así
+  que encaja, pero el resumen necesitaría una línea más.
+ 
+▸ Credits: turn 21.81 • session 59.77 | Time: 4m 52s
 
-Resuelve exclusivamente los siguientes puntos:
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◔ 21%                            /workspaces/dev-portal · (pbi/486117_enforce-odata-max-top-limit)
 
-1. AC04 solicita expresamente una prueba unitaria.
-   Investiga cómo verificar MaxTop enforcement mediante una
-   prueba unitaria real, utilizando la infraestructura
-   existente. No clasifiques automáticamente una prueba de
-   integración como unitaria por pertenecer al mismo proyecto.
-
-   Si se necesita también una prueba de integración para
-   verificar HTTP 400, justifica ambas sin duplicar cobertura.
-
-2. Comprueba si GetDataSourceOptions realmente permite superar
-   el límite de $top y determina si afecta AC02.
-   No descartes esa posibilidad únicamente porque los datos
-   sean estáticos.
-
-3. Determina si es necesario introducir una constante pública
-   MaxTop o si basta con .SetMaxTop(1000), siguiendo las
-   convenciones del repositorio y minimizando el diff.
-
-4. Confirma mediante documentación del repositorio si lifecycle
-   init y los artefactos de docs/changes/ son obligatorios.
-   Identifica exactamente qué pasos exige el proceso.
-
-5. Determina la ubicación más adecuada para las pruebas,
-   evitando duplicación de factories, fixtures y helpers.
-
-Considera 1000 como el límite recomendado, pendiente de
-autorización definitiva.
-
-No modifiques permisos de archivos. Utiliza --artifacts-path
-si necesitas ejecutar validaciones locales.
-
-No implementes, no generes artefactos de lifecycle ni realices
-cambios administrativos.
-
-Entrega únicamente las conclusiones de estos cinco puntos,
-sustentadas con evidencia.
-Responde en español.
+›  ask a question or describe a task ↵
