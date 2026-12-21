@@ -1,1 +1,28 @@
-git switch -c pbi/486127_add-sse-timeout-and-connection-limits
+Realiza una investigación técnica exhaustiva, exclusivamente de lectura, para el PBI AB#486127 — Add timeout and connection limits to SSE deployment events endpoint.
+
+Rama: pbi/486127_add-sse-timeout-and-connection-limits.
+
+Problema: TenantDeploymentController.StreamEvents(Guid customerId) mantiene conexiones SSE abiertas indefinidamente, sin timeout ni límites de conexiones. Threat Reference: D-1 — SSE connection exhaustion.
+
+Acceptance Criteria:
+AC01. SSE connections are automatically closed after a configurable timeout (default 30 minutes).
+AC02. Per-customer concurrent SSE connection limit enforced (e.g., max 5); excess connections receive 429.
+AC03. Heartbeat comment (:keepalive) sent every 30 seconds to detect dead connections.
+AC04. Connection count is decremented on disconnect (normal or timeout).
+AC05. Existing frontend SSE consumer handles reconnection after server-side timeout gracefully.
+AC06. Unit test verifies timeout behavior and connection limit enforcement.
+
+Revisa AGENTS.md, READMEs, ADR aplicables, convenciones y validaciones obligatorias. Confirma el estado de la rama y que no haya cambios ajenos al PBI.
+
+Investiga:
+1. Implementación actual del endpoint, ruta HTTP, servicios, suscripciones, CancellationToken, configuración, dependency injection y liberación de recursos.
+2. Mecanismos existentes reutilizables para timeout, concurrencia, rate limiting, heartbeat y control de conexiones.
+3. Configuración de despliegue y réplicas.
+4. Todos los consumidores frontend: conexiones simultáneas por cliente, múltiples pestañas, reconexión, manejo de HTTP 429, liberación de conexiones y comportamiento ante pérdida de eventos.
+5. Infraestructura de pruebas unitarias existente, helpers, fixtures y mecanismos deterministas para controlar el tiempo.
+6. Ambigüedades: la descripción menciona un límite global que no aparece en los AC; cinco conexiones por cliente es un ejemplo; determina las capacidades y limitaciones reales del heartbeat.
+7. Riesgos técnicos: thread safety, atomicidad, race conditions, liberación exactamente una vez, excepciones, cancelación, HTTP 429 antes de comenzar la respuesta SSE, entradas obsoletas y escritura concurrente de eventos y heartbeats.
+
+Entrega un informe con evidencia de archivo y línea, estado actual de cada AC, código reutilizable, propuesta mínima de implementación, archivos candidatos a modificación, estrategia de pruebas, riesgos y dudas pendientes. Distingue hechos, hipótesis y recomendaciones.
+
+Evita duplicaciones, refactorizaciones innecesarias, pruebas redundantes, falsos positivos y ampliaciones de alcance. No adoptes ConcurrentDictionary automáticamente si existe una alternativa reutilizable. No propongas cambios frontend si AC05 ya se cumple. No asumas ni omitas información relevante. No modifiques archivos, no implementes, no ejecutes pruebas destructivas, no hagas commits ni push. Responde en español.
