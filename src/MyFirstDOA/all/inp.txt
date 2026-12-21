@@ -1,9 +1,3 @@
-Hi Jayati,
+Good morning, Charles. The special characters issue in TrackGuard has already been fixed and deployed.
 
-I completed the Snyk security scan for TrackGuardPortal. The local scan shows only one Low severity vulnerability (Log Forging).
-
-I also reviewed the pipeline results and confirmed that the two High severity SAST findings are associated with the AppSec repository, not the TrackGuardPortal source code. The container findings are associated with operating system packages.
-
-I'm attaching both scan results for reference.
-
-Could you please confirm whether my understanding is correct and whether any further action is required on my side?
+I'm currently reviewing the Snyk scan results. The local scan shows only one Low severity issue, but the pipeline is reporting additional vulnerabilities related to the AppSec repository and the Ubuntu packages in the Docker container, rather than the TrackGuardPortal source code. I'm currently validating these findings.
