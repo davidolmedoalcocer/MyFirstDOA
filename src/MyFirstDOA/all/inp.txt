@@ -1,9 +1,18 @@
-Hi Steven, I hope you're doing well.
+Autorizo realizar el commit del PBI AB#486117.
 
-Jayati asked me to reach out to Addison regarding two High severity vulnerabilities detected by Snyk in the AppSec repository during the TrackGuardPortal pipeline execution.
+Verifica que únicamente se incluyan los tres archivos
+autorizados, incluido el nuevo ODataExtensionsTests.cs.
 
-Since Addison is currently out of the office and listed you as his alternate contact, I wanted to check if you could help us understand why these issues are being reported.
+Realiza el commit siguiendo las convenciones del repositorio:
 
-Are you the right person to assist with this, or should we submit a DevOps request through ServiceNow? Could you please advise on the appropriate process?
+[AB#486117] fix(api): cap OData $top at 1000
 
-Thank you for your help!
+Después ejecuta pr-check --no-pr --base develop sobre
+el commit real, utilizando el reporte de cobertura
+existente si corresponde.
+
+Reporta el hash del commit, los archivos incluidos,
+el resultado de pr-check y el estado final de Git.
+
+No hagas push ni modificaciones adicionales.
+Responde en español.
