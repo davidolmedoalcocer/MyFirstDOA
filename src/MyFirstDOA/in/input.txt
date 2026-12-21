@@ -1,157 +1,34 @@
-• Revisión independiente de AB#486117: límite de $top en OData
-  
-  Veredicto: NEEDS_CHANGES. El cambio funcional es correcto, está dentro del alcance y sus pruebas detectan defectos reales. Falta
-  corregir un comentario de producción que contradice el comportamiento de las colecciones primitivas, que es justo lo que pide el
-  punto 6. Es un arreglo de una línea.
-  
-  No ejecuté pruebas ni builds. Todos los resultados (11/11, 106 OData, 2028 backend, cobertura y build Release) vienen del
-  orquestador.
-  
-  Estado de la rama
-  
-  - git log develop..pbi/486117_enforce-odata-max-top-limit está vacío: la rama no tiene commits.
-  - Los dos archivos modificados están sin commit. El archivo nuevo
-  devPortalService/test/Api.Test/Extensions/Setup/ODataExtensionsTests.cs no está bajo control de versiones. Hay que incluirlo en el
-  commit, o las pruebas unitarias del AC04 se pierden.
-  
-  Cobertura de los AC
-  
-  ┌─────────────┬─────────────────────────────────────────────────────────────────────┬─────────────────────────────────────────┐
-  │ AC          │ Código y pruebas que lo cubren                                      │ Estado                                  │
-  ├─────────────┼─────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  │ AC01:       │ ODataExtensions.cs:16 (MaxTopLimit = 1000), :62                     │ Cubierto                                │
-  │ SetMaxTop   │ (SetMaxTop(MaxTopLimit)) y :40 (MaxTop = MaxTopLimit)               │                                         │
-  │ con un      │                                                                     │                                         │
-  │ valor       │                                                                     │                                         │
-  │ acotado     │                                                                     │                                         │
-  ├─────────────┼─────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  │ AC02: $top  │ TemplateSettingsPagingTests.cs:61-73 comprueba el 400 y el mensaje  │ Cubierto                                │
-  │ por encima  │ exacto de OData en los dos tipos de función.                        │                                         │
-  │ del límite  │ ODataExtensionsTests.cs:62-70 prueba el rechazo con 1001            │                                         │
-  │ responde    │                                                                     │                                         │
-  │ 400         │                                                                     │                                         │
-  ├─────────────┼─────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  │ AC03: la UI │ En los servicios TS solo encontré $top: '1': productService.ts,     │ Parcial (mi verificación, no el código) │
-  │ no se ve    │ templateService.ts, settingService.ts y customerService.ts.         │                                         │
-  │ afectada    │ ExpectedQueryOptions.ts del e2e usa $top: 1. No pude buscar en los  │                                         │
-  │             │ archivos .vue, y varios servicios aceptan config.params desde las   │                                         │
-  │             │ vistas                                                              │                                         │
-  ├─────────────┼─────────────────────────────────────────────────────────────────────┼─────────────────────────────────────────┤
-  │ AC04:       │ ODataExtensionsTests.cs:53-70 prueba los límites 1000 y 1001 en     │ Cubierto                                │
-  │ prueba      │ tres casos, contra el registro real de producción                   │                                         │
-  │ unitaria    │                                                                     │                                         │
-  │ del MaxTop  │                                                                     │                                         │
-  └─────────────┴─────────────────────────────────────────────────────────────────────┴─────────────────────────────────────────┘
-  
-  Definiciones fuera del diff que dependen del límite
-  
-  ┌────────────────────────────────────────────────────────┬────────────────────────────────────────┬───────────────────────────┐
-  │ Definición                                             │ Mecanismo que la cubre                 │ Estado                    │
-  ├────────────────────────────────────────────────────────┼────────────────────────────────────────┼───────────────────────────┤
-  │ TemplatesController.GetDataSourceOptions (:102-108,    │ Solo                                   │ Probado (integración)     │
-  │ IQueryable<string>)                                    │ DefaultEnableQueryAttribute.MaxTop     │                           │
-  ├────────────────────────────────────────────────────────┼────────────────────────────────────────┼───────────────────────────┤
-  │ TemplatesController.GetTemplateEligibleProductVersions │ Solo SetMaxTop, porque el filtro       │ Probado (integración)     │
-  │ (:91, [EnableQuery] propio)                            │ global se aparta                       │                           │
-  ├────────────────────────────────────────────────────────┼────────────────────────────────────────┼───────────────────────────┤
-  │ TemplatesController.GetTemplateConfigurations y        │ SetMaxTop. Sus DTO son                 │ Cubiertas por el mismo    │
-  │ GetTemplateSecrets (:65, :78, [EnableQuery] propio)    │ [ODataComplexEntity], así que tienen   │ mecanismo, sin prueba     │
-  │                                                        │ tipo estructurado                      │ propia                    │
-  ├────────────────────────────────────────────────────────┼────────────────────────────────────────┼───────────────────────────┤
-  │ TenantsController.GetEligibleProductVersions (:89,     │ SetMaxTop                              │ Igual que la fila         │
-  │ [EnableQuery] propio, EligibleProductVersionDto        │                                        │ anterior                  │
-  │ complejo)                                              │                                        │                           │
-  ├────────────────────────────────────────────────────────┼────────────────────────────────────────┼───────────────────────────┤
-  │ TenantsController.GetTenantConfigurations/GetTenantSec │ Ambos mecanismos                       │ Cubiertas                 │
-  │ rets, GetTemplateProducts y los entity sets            │                                        │                           │
-  └────────────────────────────────────────────────────────┴────────────────────────────────────────┴───────────────────────────┘
-  
-  No hay recortes de alcance: el ticket no nombra otros endpoints. No encontré otra función con [EnableQuery] propio que devuelva una
-  colección primitiva, que sería el único hueco posible.
-  
-  Pruebas de API
-  
-  - .NET: no hay clases *ApiTest. Las pruebas HTTP equivalentes son las de Startup.Test, y según el orquestador se ejecutaron.
-  - e2e (Playwright): ODataPageSize.test.ts y las *QueryOptions.test.ts (que usan $top: 1) no se ejecutaron. El orquestador no las
-  reporta. El riesgo es bajo, porque ninguna envía $top mayor de 1000.
-  - No hay servicios hermanos.
-  
-  ¿Hacen falta los dos mecanismos?
-  
-  Sí. Lo confirmé leyendo el código de AspNetCoreOData en GitHub (rama main; no comprobé la versión exacta del paquete):
-  
-  - TopQueryValidator.Validate primero compara con validationSettings.MaxTop, que es el MaxTop del atributo. Después llama a
-  EdmHelpers.IsTopLimitExceeded, que usa SetMaxTop y solo actúa cuando el tipo de destino es estructurado. Por eso SetMaxTop no
-  alcanza a IQueryable<string>.
-  - SelectExpandQueryValidator.ValidateNestedTop usa solo la configuración del modelo, o sea SetMaxTop. El atributo no cubre $top
-  dentro de $expand.
-  - DefaultEnableQueryAttribute se aparta cuando la acción declara su propio [EnableQuery] (DefaultEnableQueryAttribute.cs:20-31). En
-  esas cuatro acciones solo queda SetMaxTop.
-  
-  Esto coincide con la matriz reportada: el código original tiene 5 fallos y con solo SetMaxTop quedan 2.
-  
-  Hallazgo bloqueante
-  
-  B1. Comentario inexacto en ODataExtensions.cs:61 (severidad baja, pero bloqueante por exactitud).
-  - El comentario dice: // Applies on every route and every [EnableQuery], $top inside $expand included.
-  - Es falso para Templates/GetDataSourceOptions. Esa acción tiene un [EnableQuery] (el global), y SetMaxTop no la alcanza. Lo prueba
-  la línea 39 del mismo archivo y el caso "primitive collection" de ODataExtensionsTests.cs:80.
-  - Un mantenedor que lea la línea 61 podría quitar MaxTop del atributo por creerlo redundante, y la colección primitiva quedaría sin
-  límite.
-  - Arreglo propuesto: algo como "Applies on every route and every [EnableQuery] whose result has a structured type, $top inside
-  $expand included."
-  - Intento de refutación: leí "every [EnableQuery]" como "toda acción con [EnableQuery]". GetDataSourceOptions cumple esa condición y
-  no queda cubierta. El hallazgo se mantiene.
-  
-  Recomendaciones opcionales
-  
-  - R1. ODataExtensionsTests.cs:17-19 y :77. La documentación de la clase dice que SetMaxTop cubre los entity sets. Pero la prueba
-  valida con _defaultEnableQuery.ValidateQuery, y el MaxTop del atributo lanza la excepción antes. El caso "entity set" seguiría
-  pasando sin SetMaxTop, así que no distingue qué mecanismo actúa. No es un falso positivo, porque detecta que no haya ningún límite.
-  La necesidad de SetMaxTop sí la prueban el caso $expand y la prueba de integración de GetTemplateEligibleProductVersions. Basta con
-  ajustar la redacción.
-  - R2. TemplateSettingsPagingTests.cs:59. "only the global $top cap applies" es ambiguo, porque ambos mecanismos son globales. Es más
-  claro nombrar SetMaxTop.
-  - R3. TemplateSettingsPagingTests.cs:10-15. El resumen de la clase solo habla de AB#498940 y de paginación, y ahora la clase también
-  contiene la prueba de D-2. Reutilizar CreateFactory es la decisión correcta, porque evita la duplicación que señalaron Eli y Peter.
-  Basta una línea en el resumen.
-  
-  Reutilización y duplicación (feedback de Eli y Peter)
-  
-  - Una única constante privada alimenta los dos mecanismos (:16, :40 y :62).
-  - Las pruebas unitarias usan AddODataControllers() real en lugar de copiar la configuración.
-  - La integración reutiliza la factory existente.
-  - El 1000 fijado en la prueba (ODataExtensionsTests.cs:24-25) es un oráculo deliberado y está justificado.
-  - Las aserciones comprueban el tipo de excepción, el mensaje exacto y el código 400, y ambos lados del límite (1000 y 1001). No son
-  débiles.
-  
-  Validaciones pendientes (no bloquean el código)
-  
-  - Hacer commit de los cambios, incluido el archivo nuevo sin seguimiento.
-  - Ejecutar la mutación "solo DefaultEnableQueryAttribute.MaxTop" para cerrar la matriz. Según el código fuente, deberían fallar el
-  caso $expand y la integración de GetTemplateEligibleProductVersions.
-  - Buscar $top en los archivos .vue de adminUi y tenantUi para cerrar el AC03.
-  - diff-cover, dotnet publish y el proyecto e2e api.
-  - El lifecycle check sale con código 2 porque no se autorizaron artefactos. Es un estado de proceso, no un defecto del código, pero
-  bloqueará el merge hasta que alguien autorizado lo resuelva.
-  
-  Alcance
-  
-  El cambio toca solo los 3 archivos de backend autorizados. No toca frontend, controladores, dependencias, base de datos ni
-  infraestructura.
-  
-  Gate
-  
-  infios-sdlc prxref gate responde FAIL (no prxref run on this branch yet), así que no había hallazgos previos que verificar. No
-  registré B1 con prxref finding, porque eso genera un artefacto de lifecycle y lo prohibiste. Si lo autorizas, el comando es:
-  infios-sdlc prxref finding --file devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs --line 61 --title "SetMaxTop comment
-  claims every [EnableQuery]; primitive collections are not covered"
-  
-  NEEDS_CHANGES
- 
-▸ Credits: turn 19.00 • session 19.00 | Time: 4m 51s
+La revisión independiente del PBI AB#486117 confirmó
+que la implementación funcional y las pruebas son correctas.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · high · ◔ 15%                       /workspaces/dev-portal · (pbi/486117_enforce-odata-max-top-limit)
+Atiende los siguientes hallazgos:
 
-›  ask a question or describe a task ↵
+1. Corrige el comentario de ODataExtensions.cs:61.
+   No debe afirmar que SetMaxTop cubre todos los endpoints,
+   porque no cubre las colecciones primitivas.
+
+2. Atiende las recomendaciones R1, R2 y R3 del reviewer,
+   exclusivamente para mejorar la precisión de los comentarios
+   relacionados con este PBI.
+
+3. Cierra la verificación de AC03 comprobando los archivos
+   .vue y los parámetros dinámicos de los servicios OData.
+   Reutiliza la investigación previa.
+
+4. Ejecuta dotnet publish conforme a la configuración de CI
+   y pr-check --no-pr.
+
+5. Aclara con evidencia si lifecycle y prxref son gates
+   obligatorios del repositorio o únicamente del framework
+   instalado localmente. No asumas que bloquean el merge.
+
+6. Reporta el estado de diff-cover y las demás validaciones
+   pendientes. No instales herramientas sin autorización.
+
+No modifiques la lógica productiva ni la lógica de las pruebas
+ya aprobadas. No amplíes el alcance.
+
+No hagas commit, push, cambios administrativos ni generes
+artefactos de lifecycle.
+
+Presenta los cambios realizados y resultados en español.
