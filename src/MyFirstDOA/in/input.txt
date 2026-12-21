@@ -1,272 +1,80 @@
-• Ahora $top está limitado a 1000 en todos los endpoints OData. El cambio funcional ocupa 9 líneas en ODataExtensions.cs y la suite
-  completa pasa en Release. No hice commit, push ni cambios en ADO.
-  
-  Archivos
-  
-  ┌─────────────────────────────────────────────────────────────────────────┬────────────┬───────────┐
-  │ Archivo                                                                 │ Tipo       │ Cambio    │
-  ├─────────────────────────────────────────────────────────────────────────┼────────────┼───────────┤
-  │ devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs            │ modificado │ +8 / −1   │
-  ├─────────────────────────────────────────────────────────────────────────┼────────────┼───────────┤
-  │ devPortalService/test/Api.Test/Extensions/Setup/ODataExtensionsTests.cs │ nuevo      │ 98 líneas │
-  ├─────────────────────────────────────────────────────────────────────────┼────────────┼───────────┤
-  │ devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs       │ modificado │ +18       │
-  └─────────────────────────────────────────────────────────────────────────┴────────────┴───────────┘
-  
-  No toqué el frontend, los controladores, la base de datos, las dependencias, la infraestructura ni los permisos.
-  
-  Qué hace cada cambio
-  
-  - ODataExtensions.cs
-    - Añade una constante privada MaxTopLimit = 1000, compartida por los dos puntos que la usan.
-    - .SetMaxTop(null) pasa a ser .SetMaxTop(MaxTopLimit). Esto limita los entity sets, el $top dentro de $expand y las cuatro
-  funciones que declaran su propio [EnableQuery].
-    - DefaultEnableQueryAttribute recibe MaxTop = MaxTopLimit. Esto cubre la colección primitiva (GetDataSourceOptions), que SetMaxTop
-   no alcanza.
-    - Llamé a la constante MaxTopLimit y no MaxTop para que MaxTop = MaxTop no resulte ambiguo dentro del inicializador.
-  
-  - ODataExtensionsTests.cs (prueba unitaria, sin host ni HTTP)
-    - Usa el registro de producción AddODataControllers() y la instancia registrada de DefaultEnableQueryAttribute, y valida consultas
-  con ValidateQuery.
-    - Cubre tres casos: entity set, $top dentro de $expand y colección primitiva.
-    - Comprueba las dos fronteras: 1000 se acepta y 1001 lanza ODataException con el mensaje exacto.
-    - El límite está fijado en la prueba como literal, así que un cambio accidental del valor hace fallar la prueba.
-  
-  - TemplateSettingsPagingTests.cs (integración)
-    - Reutiliza la CreateFactory existente; no hay factory nueva.
-    - Comprueba 400 y el mensaje de validación en las dos rutas que la prueba unitaria no puede reproducir:
-  GetTemplateEligibleProductVersions (tiene su propio [EnableQuery]) y GetDataSourceOptions (colección primitiva).
-    - No repite los casos de frontera, que ya están en la prueba unitaria.
-  
-  Resultados de las pruebas
-  
-  Las pruebas detectan el defecto antes de la solución. Escribí primero las pruebas, ejecuté las 11 del filtro (ODataExtensionsTests y
-  TemplateSettingsPagingTests) y apliqué la solución en dos pasos:
-  
-  ┌──────────────────────┬───────────────────┬───────────────────────────────────────────────────────────────────────────────────┐
-  │ Paso                 │ Resultado         │ Pruebas que fallan                                                                │
-  ├──────────────────────┼───────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ Código original      │ 5 fallan, 6 pasan │ Los tres casos de 1001 ("no exception was thrown") y las dos de integración (se   │
-  │                      │                   │ esperaba 400, llegó 200)                                                          │
-  ├──────────────────────┼───────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ Solo SetMaxTop(1000) │ 2 fallan, 9 pasan │ Solo los casos de colección primitiva, en unitaria e integración. Esto demuestra  │
-  │                      │                   │ que el cambio en el atributo es necesario                                         │
-  ├──────────────────────┼───────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ Solución completa    │ 11 pasan          │ —                                                                                 │
-  └──────────────────────┴───────────────────┴───────────────────────────────────────────────────────────────────────────────────┘
-  
-  Validaciones del job api de CI, ejecutadas en local con --artifacts-path:
-  
-  ┌─────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────┐
-  │ Validación                                      │ Resultado                                                                 │
-  ├─────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
-  │ dotnet build devPortalService -c Release        │ 0 errores. Los avisos (CS8604, CS9107, NU1903) ya existían y ninguno está │
-  │                                                 │ en los archivos cambiados                                                 │
-  ├─────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
-  │ dotnet test en Release con cobertura (mismos    │ 2028 pasan, 0 fallan, 17 omitidas                                         │
-  │ parámetros que CI, salida en /tmp)              │                                                                           │
-  ├─────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
-  │ Umbral de cobertura total                       │ líneas 90,34 % (mínimo 60), ramas 77,20 % (mínimo 40)                     │
-  ├─────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
-  │ Cobertura de las líneas cambiadas               │ Todas las líneas ejecutables nuevas (38 a 41 y 61 a 62) tienen hits en    │
-  │                                                 │ cobertura. Las demás son la constante y comentarios                       │
-  ├─────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
-  │ Subconjunto de Startup, filtros, extensiones y  │ 106 pasan, 0 fallan                                                       │
-  │ controladores OData                             │                                                                           │
-  └─────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────┘
-  
-  Las 17 pruebas omitidas ya se omitían antes: son de Postgres y necesitan una variable de entorno
-  (ProductVersionRowLockPostgresTests.cs:21).
-  
-  Validaciones que no ejecuté:
-  - diff-cover: no está instalado y no instalé herramientas. El cálculo de líneas cambiadas de arriba sale del informe cobertura y no
-  la sustituye.
-  - Jobs de UI y e2e: no apliquen, porque no hay cambios en esas carpetas.
-  
-  Cumplimiento de los criterios de aceptación
-  
-  - AC01: SetMaxTop(MaxTopLimit) con valor 1000, y el mismo valor en DefaultEnableQueryAttribute.MaxTop.
-  - AC02: $top=1001 devuelve 400 con The limit of '1000' for Top query has been exceeded… en las dos rutas de integración, incluida
-  GetDataSourceOptions, que con solo SetMaxTop seguía devolviendo 200.
-  - AC03: el mayor $top que envía la UI es 1 (investigación previa), y 1000 se acepta en los tres casos unitarios. Las pruebas de
-  paginación existentes siguen pasando; entre ellas, GetTemplate* devuelve más de 100 filas sin $top.
-  - AC04: ODataExtensionsTests es una prueba unitaria real que verifica la aplicación del límite, no solo la configuración, en las
-  fronteras 1000 y 1001.
-  
-  Diff final
-  
-  --- a/devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs
-  +++ b/devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs
-  @@ -11,6 +11,10 @@ namespace DevPortalService.Api.Extensions.Setup;
-   public static class ODataExtensions
-   {
-  +    // AB#486117 (threat D-2): the largest $top a client may send; a larger one answers 400. The UIs send $top=1 at
-  +    // most. Each response stays bounded by the page size, not by this.
-  +    private const int MaxTopLimit = 1000;
-  +
-       /// <summary>
-  @@ -31,6 +35,8 @@
-                           MaxAnyAllExpressionDepth = 3,
-                           MaxExpansionDepth = 3,
-  +                        // SetMaxTop below can't reach a primitive collection (Templates/GetDataSourceOptions).
-  +                        MaxTop = MaxTopLimit,
-                           PageSize = 100,
-  @@ -52,7 +58,8 @@
-                       .Count()
-  -                    .SetMaxTop(null);
-  +                    // Applies on every route and every [EnableQuery], $top inside $expand included.
-  +                    .SetMaxTop(MaxTopLimit);
-  
-  --- a/devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs
-  +++ b/devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs
-  @@ -54,4 +54,22 @@
-       }
-  +
-  +    // AB#486117 (threat D-2): the two kinds of function ODataExtensionsTests can't route. One declares its own
-  +    // [EnableQuery], so the global one steps aside and only the global $top cap applies; the other returns a
-  +    // primitive collection, which only the global [EnableQuery]'s cap reaches.
-  +    [Theory]
-  +    [InlineData("Templates({0})/GetTemplateEligibleProductVersions")]
-  +    [InlineData("Templates/GetDataSourceOptions")]
-  +    public async Task TopAboveTheMaxTop_Answers400WithTheLimitMessage(string function)
-  +    {
-  +        using var factory = CreateFactory(new Mock<ITemplateService>());
-  +
-  +        var response = await factory.CreateClient()
-  +            .GetAsync($"/admin/odata/{string.Format(function, Guid.NewGuid())}?$top=1001");
-  +
-  +        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-  +        (await response.Content.ReadAsStringAsync()).Should().Contain(
-  +            "The limit of '1000' for Top query has been exceeded. The value from the incoming request is '1001'.");
-  +    }
-   }
-  
-  Archivo nuevo devPortalService/test/Api.Test/Extensions/Setup/ODataExtensionsTests.cs:
-  
-  using DevPortalService.Api.Extensions.Setup;
-  using DevPortalService.Api.Filters;
-  using Microsoft.AspNetCore.Http;
-  using Microsoft.AspNetCore.OData;
-  using Microsoft.AspNetCore.OData.Extensions;
-  using Microsoft.AspNetCore.OData.Query;
-  using Microsoft.Extensions.DependencyInjection;
-  using Microsoft.Extensions.Options;
-  using Microsoft.OData;
-  using Microsoft.OData.Edm;
-  using Microsoft.OData.UriParser;
-  
-  namespace DevPortalService.Api.Test.Extensions.Setup;
-  
-  /// <summary>
-  /// AB#486117 (threat D-2): the $top cap that <see cref="ODataExtensions.AddODataControllers"/> registers. These
-  /// validate queries against the production registration, without a host: the global query settings
-  /// (<c>SetMaxTop</c>) cover entity sets and $top inside $expand, and the global <see cref="DefaultEnableQueryAttribute"/>
-  /// covers a primitive collection, which the global settings can't reach. The HTTP 400 is covered in
-  /// <c>TemplateSettingsPagingTests</c>.
-  /// </summary>
-  public sealed class ODataExtensionsTests : IDisposable
-  {
-      // Pinned here rather than read from ODataExtensions, so an accidental change to the cap fails these tests.
-      private const int MaxTop = 1000;
-  
-      private readonly ServiceProvider _services;
-      private readonly IEdmModel _model;
-      private readonly IServiceProvider _routeServices;
-      private readonly DefaultEnableQueryAttribute _defaultEnableQuery;
-  
-      public ODataExtensionsTests()
-      {
-          var services = new ServiceCollection();
-          services.AddLogging();
-          services.AddODataControllers();
-          _services = services.BuildServiceProvider();
-  
-          (_model, _routeServices) = _services.GetRequiredService<IOptions<ODataOptions>>().Value.RouteComponents["OData"];
-          _defaultEnableQuery = _services.GetRequiredService<IOptions<MvcOptions>>().Value.Filters
-              .OfType<DefaultEnableQueryAttribute>().Single();
-      }
-  
-      public void Dispose() => _services.Dispose();
-  
-      public static TheoryData<string> Queries() => new()
-      {
-          "entity set",
-          "$top inside $expand",
-          "primitive collection",
-      };
-  
-      [Theory]
-      [MemberData(nameof(Queries))]
-      public void TopAtTheLimit_IsAccepted(string query)
-      {
-          var validate = Validation(query, MaxTop);
-  
-          validate.Should().NotThrow();
-      }
-  
-      [Theory]
-      [MemberData(nameof(Queries))]
-      public void TopAboveTheLimit_IsRejected(string query)
-      {
-          var validate = Validation(query, MaxTop + 1);
-  
-          validate.Should().Throw<ODataException>().WithMessage(
-              $"The limit of '{MaxTop}' for Top query has been exceeded. The value from the incoming request is '{MaxTop + 1}'.");
-      }
-  
-      private Action Validation(string query, int top)
-      {
-          var customers = new ODataPath(new EntitySetSegment(_model.EntityContainer.FindEntitySet("Customers")));
-          return query switch
-          {
-              "entity set" => Validation(typeof(Customer), customers, $"?$top={top}"),
-              "$top inside $expand" => Validation(typeof(Customer), customers, $"?$expand=tenants($top={top})"),
-              // Like Templates/GetDataSourceOptions (IQueryable<string>): no structured type for the global settings.
-              "primitive collection" => Validation(typeof(string), null, $"?$top={top}"),
-              _ => throw new ArgumentOutOfRangeException(nameof(query), query, null),
-          };
-      }
-  
-      private Action Validation(Type elementType, ODataPath? path, string queryString)
-      {
-          var httpContext = new DefaultHttpContext { RequestServices = _services };
-          httpContext.Request.QueryString = new QueryString(queryString);
-          var feature = httpContext.ODataFeature();
-          feature.RoutePrefix = "OData";
-          feature.Model = _model;
-          feature.Services = _routeServices;
-          feature.Path = path;
-  
-          var options = new ODataQueryOptions(new ODataQueryContext(_model, elementType, path), httpContext.Request);
-          return () => _defaultEnableQuery.ValidateQuery(httpContext.Request, options);
-      }
-  }
-  
-  Riesgos y pendientes
-  
-  - Lifecycle: infios-sdlc lifecycle check --item AB#486117 --to build termina con exit 2 porque no existe .infios/lifecycle/evidence.
-  No ejecuté init ni creé artefactos, como pediste. No paré por esto porque, según la investigación anterior, ni el repo ni la CI
-  aplican ese check. Si lo consideras una puerta obligatoria, necesito autorización para ejecutar init.
-  - Consumidores externos: cualquier cliente que envíe $top mayor que 1000 empezará a recibir 400. Desde el repo no se puede verificar
-  si existe alguno.
-  - Caso primitivo de la prueba unitaria: usa path: null con tipo string. La ruta OData real de GetDataSourceOptions la cubre la
-  prueba de integración.
-  - Pendientes del flujo (no iniciados, a la espera de tu autorización):
-    - revisión independiente;
-    - pr-check --no-pr;
-    - commit con el formato [AB#486117] fix(api): cap OData $top at 1000;
-    - PR y enlace con ADO;
-    - etiquetas ai-coded y ai-tested en el PBI.
-  
-  - Archivos temporales fuera del repo: sondeos en /tmp/maxtop-probe y build/cobertura en /tmp/dp-artifacts* y /tmp/dp-coverage. No
-  afectan al repositorio.
-  
-  Me detengo aquí hasta que autorices la revisión independiente.
- 
-▸ Credits: turn 17.88 • session 77.66 | Time: 3m 50s
+Realiza una revisión independiente del PBI AB#486117 —
+Enforce OData MaxTop limit to prevent unbounded query results.
 
- How did Kiro do?                                                                                                      ctrl+y to rate 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◔ 24%                            /workspaces/dev-portal · (pbi/486117_enforce-odata-max-top-limit)
+Rama: pbi/486117_enforce-odata-max-top-limit
+Base: develop.
 
-›  ask a question or describe a task ↵
+CONTEXTO
+
+La configuración original utilizaba SetMaxTop(null).
+El objetivo es limitar $top para mitigar el riesgo D-2
+(OData query complexity attack).
+
+ACCEPTANCE CRITERIA ORIGINALES
+
+AC01. SetMaxTop is configured with a bounded value (e.g., 1000).
+AC02. OData requests with $top exceeding the limit return
+400 Bad Request (default OData behavior).
+AC03. Existing UI functionality is unaffected (verify no page
+requests more than the cap).
+AC04. Unit test verifies MaxTop enforcement.
+
+DECISIONES AUTORIZADAS
+
+- Establecer un límite de 1000.
+- Utilizar una constante privada compartida por SetMaxTop
+  y DefaultEnableQueryAttribute.MaxTop.
+- Ambos mecanismos son necesarios porque SetMaxTop no
+  cubre la colección primitiva GetDataSourceOptions.
+- Agregar pruebas unitarias reales y pruebas de integración
+  que cubran el comportamiento HTTP.
+- No modificar frontend, controladores, dependencias,
+  base de datos ni infraestructura.
+
+ARCHIVOS MODIFICADOS
+
+devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs
+
+devPortalService/test/Api.Test/Extensions/Setup/ODataExtensionsTests.cs
+
+devPortalService/test/Startup.Test/TemplateSettingsPagingTests.cs
+
+RESULTADOS REPORTADOS
+
+- Código original: 5 pruebas fallidas, 6 aprobadas.
+- Solo SetMaxTop: 2 fallidas, 9 aprobadas.
+- Solución completa: 11 aprobadas.
+- Pruebas relacionadas con OData: 106 aprobadas.
+- Suite backend: 2028 aprobadas, 0 fallidas, 17 omitidas.
+- Cobertura: líneas 90.34%, ramas 77.20%.
+- Build Release: 0 errores.
+- diff-cover no ejecutado.
+- dotnet publish no reportado.
+- Lifecycle check: exit 2; no se autorizaron artefactos.
+
+REVISIÓN OBLIGATORIA
+
+1. Revisa AGENTS.md, README y convenciones aplicables.
+2. Examina el diff completo y los cuatro Acceptance Criteria.
+3. Verifica que ambos mecanismos de validación sean
+   necesarios y estén correctamente configurados.
+4. Comprueba que las pruebas detecten defectos reales,
+   sin duplicaciones, aserciones débiles ni falsos positivos.
+5. Verifica la reutilización de código y factories.
+6. Revisa que los comentarios sean precisos, útiles y no
+   contradigan el comportamiento de las colecciones primitivas.
+7. Identifica regresiones, riesgos y validaciones pendientes.
+8. Confirma que el cambio no exceda el alcance autorizado.
+
+Considera el feedback previo de Eli y Peter sobre duplicación,
+reutilización, mantenibilidad y calidad de las pruebas.
+
+No inventes requisitos ni propongas mejoras fuera del alcance.
+Distingue defectos bloqueantes de recomendaciones opcionales.
+Sustenta cada hallazgo con archivo, línea y evidencia.
+
+No modifiques archivos ni permisos.
+No hagas commit, push ni cambios en Azure DevOps.
+No generes artefactos de lifecycle.
+
+Entrega un veredicto final de la revisión en español.
