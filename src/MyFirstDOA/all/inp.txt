@@ -1,5 +1,11 @@
-Hi Jayati, Steven confirmed that the two AppSec findings were false positives and addressed them. I validated the latest pipeline execution, and the Snyk static code analysis now reports zero issues within the configured severity threshold.
+Subject: TrackGuardPortal – Snyk Container Vulnerabilities
 
-However, the container scan still reports vulnerabilities in Ubuntu packages. Steven recommended contacting Chris Biggs and his team.
+Hi Chris,
 
-Would you like me to follow up with Chris regarding the container vulnerabilities, or can we consider the current task complete?
+Steven Difrancesco recommended contacting you regarding the vulnerabilities detected by the Snyk container scan in the TrackGuardPortal pipeline.
+
+The static code analysis now reports zero issues within the configured severity threshold. However, the container scan still reports vulnerabilities in Ubuntu packages.
+
+Could you please advise on the appropriate remediation steps and confirm whether an updated base image is available?
+
+Thank you for your help.
