@@ -1,1 +1,1 @@
-NA
+Thanks, Steven! I reviewed the latest pipeline execution, and the Snyk static code analysis now reports zero issues. However, the container scan still reports vulnerabilities in Ubuntu packages. Is this something your team handles as well, or should I submit a separate DevOps request?
