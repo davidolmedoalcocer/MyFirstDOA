@@ -1,28 +1,357 @@
-Realiza una investigación técnica exhaustiva, exclusivamente de lectura, para el PBI AB#486127 — Add timeout and connection limits to SSE deployment events endpoint.
+• Informe técnico: PBI AB#486127, timeout y límites de conexión en el endpoint SSE de eventos de despliegue
+  
+  Etiquetas: [H] hecho verificado en código o fuente, [Hip] hipótesis sin verificar, [R] recomendación. Solo leí archivos: no
+  modifiqué nada, no ejecuté pruebas y no hice commits. El estado del PBI en ADO es desconocido, porque infios-sdlc workitem get
+  respondió que no hay credenciales configuradas. Por eso tomo la descripción y los AC de tu mensaje.
+  
+  Resumen. Ninguno de los AC01–AC06 está implementado. El repositorio ya trae casi todo lo necesario:
+  - ConcurrencyLimiter / PartitionedRateLimiter del framework, para el límite por cliente sin ConcurrentDictionary.
+  - TimeProvider, para el timeout y el heartbeat con tiempo controlable en pruebas.
+  - El patrón de 404 de ReferenceStatusController, que sirve igual para responder 429 antes de enviar cabeceras.
+  - La liberación de la suscripción exactamente una vez, que ya existe.
+  
+  La reconexión de AC05 la hace el EventSource nativo, siempre que el servidor cierre el stream sin excepción. No hacen falta cambios
+  en el frontend.
+  
+  1. Estado de la rama y convenciones
+  
+  - [H] La rama pbi/486127_add-sse-timeout-and-connection-limits existe solo en local. Apunta a 4ea435d9, el mismo commit que develop
+  y origin/develop, así que tiene cero commits propios.
+  - [H] El árbol de trabajo está limpio; solo hay archivos ignorados (.kiro/*, .env, dist/). Hay 5 stashes, todos de otras ramas. No
+  hay cambios ajenos al PBI.
+  - [H] El nombre de la rama cumple el patrón pbi/{pbi_id}_{description}.
+  - [H] No existe AGENTS.md en el repositorio. Los documentos que revisé:
+    - README.md (dice "TODO: unit test commands", línea 68).
+    - devPortalService/readme (desactualizado: menciona .NET 9 y el puerto 5200).
+    - Las ADR 001–005. Ninguna trata SSE; la ADR-005 solo aplica si se añaden pruebas E2E.
+  
+  - [H] La referencia "D-1" que aparece en docs/design/* es otra cosa: un punto de decisión de elegibilidad de AB#510000. El modelo de
+  amenazas "D-1 SSE connection exhaustion" no está en el repositorio.
+  - [H] Validaciones obligatorias de CI para el backend (.github/workflows/ci.yml:286-362):
+    - dotnet build en Release.
+    - dotnet test con coverlet.
+    - Cobertura global de al menos 60 % de líneas y 40 % de ramas.
+    - diff-cover de al menos 90 % sobre las líneas nuevas. Esto obliga a cubrir los caminos de 429, timeout y heartbeat.
+  
+  - [H] Convenciones del código:
+    - Las dependencias se registran con [RegisterToDI] o explícitamente en Program.cs (por ejemplo Program.cs:30).
+    - Los límites internos se declaran como internal const (ReferenceStatusBroadcaster.cs:39).
+    - No hay ningún uso de IOptions. La única lectura de configuración es Program.cs:79.
+  
+  2. Implementación actual
+  
+  ┌──────────────────────────────┬───────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Elemento                     │ Evidencia                                                                                     │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Ruta                         │ TenantDeploymentController.cs:112-118. GET api/TenantDeployment/events/{customerId}, con      │
+  │                              │ [ODataRoutePrefix("customer")], así que es accesible por /admin y por /customer. [H]          │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Acción                       │ Llama a                                                                                       │
+  │                              │ Response.WriteServerSentEventsAsync(tenantDeploymentEventService.SubscribeAsync(customerId,   │
+  │                              │ ct), ct). Se suscribe antes de escribir nada. [H]                                             │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Escritor SSE compartido      │ ServerSentEventsExtensions.cs:20-39: await using (subscription) (24), cabeceras, StartAsync y │
+  │                              │ FlushAsync (30-31), y un bucle await foreach que escribe data: (33-37). No hay timeout,       │
+  │                              │ heartbeat ni límite. ReferenceStatusController.cs:38-39 también lo usa. [H]                   │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Servicio                     │ TenantDeploymentEventService.cs:3,32-33. Es un singleton que delega en                        │
+  │                              │ IEventBroadcastService<Guid>. [H]                                                             │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Broadcaster                  │ EventBroadcastService.cs: un ConcurrentDictionary<TKey, List<Channel<string>>> (15), un       │
+  │                              │ Channel.CreateUnbounded por suscriptor (35) y bloqueos sobre la lista (21, 37, 47, 53). Se    │
+  │                              │ registra como singleton en Program.cs:30. [H]                                                 │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Liberación de la suscripción │ Ocurre por registro en el token (93), por el finally del enumerador (104), por DisposeAsync   │
+  │                              │ (110) y por Interlocked.Exchange (119), que la hace idempotente. [H]                          │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ CancellationToken            │ Es el RequestAborted que pasa MVC. No hay un token propio de timeout. [H]                     │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Manejo de excepciones        │ GlobalExceptionHandlerMiddleware.cs:28-40 solo trata como normal una OCE cuando               │
+  │                              │ RequestAborted está cancelado. Cualquier otra OCE llega a LogError (41-56). El comentario de  │
+  │                              │ las líneas 31-33 lo dice explícitamente: "a timeout we set... still falls through". [H]       │
+  ├──────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Pipeline                     │ Program.cs:184-208 llama tres veces a ConfigureBranch: para /admin, para /customer y para la  │
+  │                              │ raíz (Kong). [H]                                                                              │
+  └──────────────────────────────┴───────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  3. Estado de cada AC
+  
+  ┌─────────────────────┬────────────────────────────────────┬─────────────────────────────────────────────────────────────────┐
+  │ AC                  │ Estado                             │ Evidencia                                                       │
+  ├─────────────────────┼────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ AC01 Timeout        │ No cumplido                        │ El bucle de ServerSentEventsExtensions.cs:33 solo termina por   │
+  │ configurable (30    │                                    │ el token del cliente. No hay configuración (appsettings.json    │
+  │ min por defecto)    │                                    │ solo tiene Logging).                                            │
+  ├─────────────────────┼────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ AC02 Límite por     │ No cumplido                        │ EventBroadcastService.cs:36-37 añade suscriptores sin tope.     │
+  │ cliente con 429     │                                    │                                                                 │
+  ├─────────────────────┼────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ AC03 Heartbeat      │ No cumplido                        │ Solo se escribe data: (línea 35).                               │
+  │ :keepalive cada 30  │                                    │                                                                 │
+  │ s                   │                                    │                                                                 │
+  ├─────────────────────┼────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ AC04 Decremento al  │ Parcial                            │ La suscripción ya se libera exactamente una vez en cualquier    │
+  │ desconectar         │                                    │ salida (24, 93, 104, 119). Como no existe contador, todavía no  │
+  │                     │                                    │ hay nada que decrementar.                                       │
+  ├─────────────────────┼────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ AC05 Reconexión en  │ Cumplido por el comportamiento     │ Ver sección 6. La condición es que el servidor termine la       │
+  │ el frontend tras el │ nativo, con una condición y        │ respuesta 200 sin excepción.                                    │
+  │ timeout             │ pendiente de verificar             │                                                                 │
+  ├─────────────────────┼────────────────────────────────────┼─────────────────────────────────────────────────────────────────┤
+  │ AC06 Pruebas        │ No cumplido                        │ TenantDeploymentControllerStreamTests.cs solo cubre el inicio,  │
+  │ unitarias           │                                    │ la escritura y la limpieza tras un fallo en StartAsync.         │
+  └─────────────────────┴────────────────────────────────────┴─────────────────────────────────────────────────────────────────┘
+  
+  4. Mecanismos reutilizables
+  
+  ┌───────────────────────┬───────────────────────────┬─────────────────────────────────────────────────────────────────────────┐
+  │ Mecanismo             │ Dónde está                │ ¿Sirve?                                                                 │
+  ├───────────────────────┼───────────────────────────┼─────────────────────────────────────────────────────────────────────────┤
+  │ PartitionedRateLimite │ System.Threading.RateLimi │ Sí, es la opción recomendada para AC02 y AC04. AttemptAcquire es        │
+  │ r.Create<Guid,Guid> + │ ting.dll, incluido en el  │ atómico. El lease se libera con Dispose y está protegido contra doble   │
+  │ RateLimitPartition.Ge │ framework compartido      │ liberación. Las particiones inactivas se eliminan solas. Esto último lo │
+  │ tConcurrencyLimiter   │ Microsoft.AspNetCore.App  │ verifiqué en el código de dotnet/runtime en la rama main [H]; que       │
+  │ (PermitLimit=N,       │ 10.0.404 [H]. No requiere │ 10.0.x se comporte igual es [Hip]. Evita escribir un                    │
+  │ QueueLimit=0)         │ paquetes.                 │ ConcurrentDictionary propio.                                            │
+  ├───────────────────────┼───────────────────────────┼─────────────────────────────────────────────────────────────────────────┤
+  │ Middleware            │ Microsoft.AspNetCore.Rate │ No conviene. El middleware crea su limitador de endpoint en el          │
+  │ UseRateLimiter +      │ Limiting.dll [H]          │ constructor (_endpointLimiter = CreateEndpointLimiter(), código fuente  │
+  │ [EnableRateLimiting]  │                           │ de aspnetcore) [H]. Con tres llamadas a ConfigureBranch, el límite      │
+  │                       │                           │ sería por rama: /admin, /customer y raíz contarían por separado. Así    │
+  │                       │                           │ funcionarían nginx en testing y Kong en producción de forma distinta.   │
+  │                       │                           │ Además obliga a tocar el pipeline.                                      │
+  ├───────────────────────┼───────────────────────────┼─────────────────────────────────────────────────────────────────────────┤
+  │ Middleware            │ Framework                 │ No conviene. Se desactiva con Debugger.IsAttached. Si la respuesta ya   │
+  │ RequestTimeouts       │                           │ empezó, relanza la OCE, que luego llega a LogError en                   │
+  │                       │                           │ GlobalExceptionHandlerMiddleware porque ya restauró RequestAborted      │
+  │                       │                           │ (código fuente) [H]. Tampoco permite controlar el tiempo en pruebas.    │
+  ├───────────────────────┼───────────────────────────┼─────────────────────────────────────────────────────────────────────────┤
+  │ TimeProvider, new     │ BCL de .NET 8 o superior; │ Sí, para el timeout y el heartbeat. El repositorio no lo usa en ningún  │
+  │ CancellationTokenSour │ el proyecto usa net10.0   │ sitio todavía [H]. No sé si el host lo registra en DI por defecto       │
+  │ ce(TimeSpan,          │ [H]                       │ [Hip].                                                                  │
+  │ TimeProvider),        │                           │                                                                         │
+  │ PeriodicTimer(TimeSpa │                           │                                                                         │
+  │ n, TimeProvider)      │                           │                                                                         │
+  ├───────────────────────┼───────────────────────────┼─────────────────────────────────────────────────────────────────────────┤
+  │ SubscriberCount /     │ EventBroadcastService.cs: │ No para contar. Es un punto de entrada solo para pruebas. Está          │
+  │ bloqueo del           │ 44-48                     │ compartido con ReferenceStatus. Además tiene una carrera previa         │
+  │ broadcaster           │                           │ (sección 9).                                                            │
+  ├───────────────────────┼───────────────────────────┼─────────────────────────────────────────────────────────────────────────┤
+  │ Patrón "fijar status  │ ReferenceStatusController │ Sí, para responder 429 antes de enviar cabeceras.                       │
+  │ y salir sin iniciar   │ .cs:31-35 (404)           │                                                                         │
+  │ el stream"            │                           │                                                                         │
+  ├───────────────────────┼───────────────────────────┼─────────────────────────────────────────────────────────────────────────┤
+  │ SemaphoreSlim         │ ReferenceStatusBroadcaste │ No hace falta si un solo bucle es el único que escribe.                 │
+  │                       │ r.cs:40                   │                                                                         │
+  └───────────────────────┴───────────────────────────┴─────────────────────────────────────────────────────────────────────────┘
+  
+  5. Despliegue y réplicas
+  
+  - [H] Hay una sola instancia del servicio:
+    - k8s/dev-portal-services.yaml y la plantilla definen un Service con un EndpointSlice que apunta a una única IP de host en el
+  puerto 35000. No hay Deployment, réplicas ni HPA en el repositorio.
+    - El servicio corre en docker-compose con container_name: dev-portal-service fijo (docker-compose-prodservice.yml:55-66).
+  
+  - [H] El broadcaster vive en memoria. Con varias réplicas, los eventos ya no llegarían entre instancias, así que el sistema ya asume
+  una sola instancia. Un contador en memoria es coherente con eso.
+  - [H] Kong (dev-portal-service-*-kong-ingress.yaml) hace strip-path y añade X-Route-Segment, así que en producción todo entra por el
+  pipeline raíz. En testing, nginx (*/nginx.testing.conf) manda el tráfico a /customer/ y a /admin/, que son ramas distintas.
+  - [H] No hay anotaciones konghq.com/read-timeout, ni proxy_read_timeout o proxy_buffering en nginx. [Hip] Según los valores por
+  defecto de Kong y nginx (60 s), un stream sin tráfico se corta hoy cada 60 s y EventSource reconecta. Un heartbeat cada 30 s lo
+  evitaría.
+  
+  6. Consumidores en el frontend
+  
+  - [H] Hay un único consumidor: sharedUIComponents/src/composables/useDeploymentEvents.ts. Se usa en TenantDashboard.vue:262-263, que
+  montan:
+    - adminUi (AdminDashboardView.vue:21, con el cliente seleccionado).
+    - tenantUi (user.customer.id).
+  
+    Los paquetes de dist/ son artefactos ignorados por git. El E2E usa EventStreamReader.ts.
+  
+  - [H] Cada pestaña o dashboard abre un EventSource (línea 12). Al cambiar de cliente cierra la conexión anterior (10). Al desmontar,
+  cierra (33-35). No cierra cuando customerId pasa a undefined (26), así que esa conexión sigue contando para el cliente anterior.
+  - [H] No hay onerror, onopen, Last-Event-ID ni recarga de datos al reconectar. El servidor no envía id: ni retry:.
+  - [H] Comportamiento del EventSource nativo según la especificación WHATWG:
+    - Si una respuesta 200 termina normalmente, reconecta solo tras unos segundos que define el navegador.
+    - Si recibe un código distinto de 200, como 429, "falla la conexión": queda en CLOSED y no vuelve a intentarlo.
+    - Los comentarios : no llegan a JavaScript.
+  
+  - [H] El E2E ignora los bloques sin data: (EventStreamReader.ts:121), así que :keepalive\n\n no lo rompe.
+  - Conclusión sobre AC05. La reconexión tras el timeout ya ocurre de forma nativa, siempre que el servidor termine sin excepción. [R]
+   No hace falta cambiar el frontend. Quedan dos riesgos, que dejo como preguntas abiertas:
+    - Los eventos que se emitan durante los segundos de reconexión se pierden. Ya pasa hoy si el corte de 60 s de Kong es real.
+    - Si al reconectar se recibe un 429, por ejemplo porque otra pestaña ocupó el hueco, esa pestaña deja de recibir eventos sin
+  avisar.
+  
+  7. Infraestructura de pruebas
+  
+  - [H] xUnit 2.9.2, Moq, FluentAssertions y Microsoft.AspNetCore.Mvc.Testing (DevPortalService.Tests.csproj).
+  - [H] Las pruebas del controlador SSE usan el broadcaster real y una implementación de IHttpResponseBodyFeature que registra el
+  inicio y puede lanzar en StartAsync (TenantDeploymentControllerStreamTests.cs:87-110). La versión de
+  ReferenceStatusControllerTests.cs:160-201 también puede lanzar en el flush.
+  - [H] El tiempo se maneja con CancelAfter(100 ms) real (por ejemplo, línea 49). No hay FakeTimeProvider: el paquete
+  Microsoft.extensions.TimeProvider.Testing no está ni en el proyecto ni en ~/.nuget/packages.
+  - [H] Tres archivos construyen el controlador: TenantDeploymentControllerTests.cs:29, ...OwnershipTests.cs:36 y
+  ...StreamTests.cs:28. Cambiar el constructor obliga a tocar los tres. No se usa [FromServices] en ningún sitio.
+  - [H] Startup.Test levanta Program con WebApplicationFactory, así que el código nuevo de Program.cs quedaría cubierto.
+  
+  8. Ambigüedades
+  
+  1. Límite global. Aparece en la descripción pero no en los AC. [R] Lo dejo fuera de alcance; si el PO lo quiere, se puede encadenar
+  otro limitador con PartitionedRateLimiter.CreateChained.
+  2. "Máximo 5" es solo un ejemplo. [R] Que sea configurable, con 5 por defecto. Falta decidir qué comparte esa cuota:
+    - Todos los usuarios del mismo cliente.
+    - Los administradores que miran ese cliente desde adminUi.
+    - Las pestañas.
+  
+    [Hip] El límite de unas 6 conexiones por origen de HTTP/1.1 en el navegador podría actuar antes.
+  
+  3. Clave del límite. El customerId viene de la ruta y no se autentica: StreamEvents no llama a actorResolver (112-118). Cualquiera
+  puede agotar la cuota de otro cliente.
+  4. Qué puede y qué no puede hacer el heartbeat:
+    - Mantiene vivas las conexiones a través de proxies con timeout de inactividad.
+    - Obliga a escribir periódicamente. Cuando la escritura falla sobre una conexión rota, se lanza una excepción y se liberan los
+  recursos.
+    - No detecta rápido una conexión TCP medio abierta: la escritura entra en el buffer del kernel. [Hip] Detrás de Kong, el par TCP
+  de Kestrel es Kong, así que la detección depende de que Kong cierre su conexión hacia el servicio.
+    - No sirve al cliente para detectar que el servidor murió, porque el frontend no vigila los comentarios.
+    - No limita la duración de la conexión; de eso se encarga AC01.
+  
+  5. ¿Timeout y heartbeat también en ReferenceStatus? El escritor es compartido, pero el PBI solo nombra este endpoint. [R] Parámetros
+  opcionales, y que solo los use TenantDeploymentController.
+  
+  9. Riesgos técnicos
+  
+  ┌───────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Riesgo                            │ Mitigación [R]                                                                          │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Comprobar y sumar no es atómico   │ AttemptAcquire del ConcurrencyLimiter es atómico.                                       │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Liberar exactamente una vez,      │ Usar using var lease = limiter.AttemptAcquire(id) como primera instrucción, antes de    │
+  │ también con excepciones           │ SubscribeAsync, envolviendo toda la escritura del stream. Esto cubre los fallos en      │
+  │                                   │ StartAsync y en el flush.                                                               │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ 429 enviado después de las        │ Comprobar el límite antes de cualquier Headers.Append o StartAsync, y no suscribirse si │
+  │ cabeceras                         │ se rechaza.                                                                             │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ La OCE del timeout termina en     │ Capturarla en el escritor cuando el token de timeout está cancelado y el token de la    │
+  │ LogError cada 30 min por conexión │ petición no, y terminar normalmente. Así EventSource reconecta. Si la petición ya fue   │
+  │ (GlobalExceptionHandlerMiddleware │ abortada, relanzarla (va al camino Debug/499 que ya existe).                            │
+  │ .cs:41)                           │                                                                                         │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Escribir eventos y heartbeats a   │ Un único bucle que escribe, con Task.WhenAny(MoveNextAsync, WaitForNextTickAsync) y     │
+  │ la vez (HttpResponse no es        │ conservando la tarea pendiente. [Hip] No hay que liberar el enumerador del iterador     │
+  │ thread-safe)                      │ async con un MoveNextAsync pendiente: primero cancelar, luego esperar ignorando la OCE  │
+  │                                   │ y después liberar.                                                                      │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Entradas obsoletas                │ Las particiones inactivas se eliminan solas. [H] Una partición con permisos en uso no   │
+  │                                   │ se elimina.                                                                             │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Carrera previa en el broadcaster  │ Si se llama a SubscribeAsync entre el lock de Remove (53) y el TryRemove (64), el nuevo │
+  │                                   │ suscriptor queda huérfano y no recibe eventos. Lo deduje leyendo el código y no lo he   │
+  │                                   │ reproducido [Hip]. Queda fuera de alcance, pero es otro motivo para no contar con el    │
+  │                                   │ broadcaster.                                                                            │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Reconexiones simultáneas          │ Todas las conexiones abiertas a la vez, por ejemplo tras un reinicio, expiran juntas.   │
+  │                                   │ Riesgo bajo; no propongo jitter porque no está en los AC.                               │
+  ├───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Varias réplicas                   │ El límite sería N × réplicas. Hoy hay una sola instancia [H].                           │
+  └───────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  10. Propuesta mínima [R]
+  
+  1. Opciones. Una clase de opciones, por ejemplo DeploymentEventStreamOptions, con estos valores por defecto: ConnectionTimeout = 30
+  min, MaxConnectionsPerCustomer = 5, HeartbeatInterval = 30 s. Se enlaza en Program.cs con
+  AddOptions<>().Bind(section).Validate(>0).ValidateOnStart() y se puede sobrescribir con variables de entorno Seccion__Clave.
+  2. Limitador. En Program.cs, registrar un singleton PartitionedRateLimiter<Guid> de concurrencia (QueueLimit=0) creado con un método
+  de fábrica estático que las pruebas también usen, para no duplicar la configuración. El contenedor lo libera al apagar la
+  aplicación.
+  3. Escritor. Añadir a ServerSentEventsExtensions.WriteServerSentEventsAsync un parámetro opcional con el timeout, el heartbeat y un
+  TimeProvider. Si no se pasa, se comporta como hoy y ReferenceStatus no cambia. Si se pasa:
+    - Crea un CTS de timeout con TimeProvider, enlazado al token de la petición.
+    - Usa un PeriodicTimer que escribe :keepalive\n\n.
+    - Un único bucle escribe todo.
+    - Ante el timeout, termina normalmente.
+  
+  4. Controlador. En StreamEvents:
+    - Adquirir el lease.
+    - Si se rechaza: Response.StatusCode = 429 y salir (opcionalmente con Retry-After).
+    - Si se concede: suscribirse y escribir el stream dentro del using del lease.
+  
+  11. Archivos candidatos
+  
+  ┌────────────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────┐
+  │ Archivo                                                        │ Cambio                                                     │
+  ┌────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                        │ Cambio                                                                     │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ src/Api/Controllers/TenantDeploymentController │ El constructor (7-13) y StreamEvents (112-118).                            │
+  │ .cs                                            │                                                                            │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ src/Api/Extensions/ServerSentEventsExtensions. │ El parámetro opcional y el bucle con timeout y heartbeat.                  │
+  │ cs                                             │                                                                            │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ src/Program.cs                                 │ Las opciones y el limitador; TimeProvider.System si el host no lo          │
+  │                                                │ registra.                                                                  │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ Archivo nuevo para las opciones (por ejemplo   │ La clase de opciones y la fábrica del limitador.                           │
+  │ en src/Api/Services/)                          │                                                                            │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ test/Api.Test/Controllers/TenantDeploymentCont │ Las pruebas nuevas.                                                        │
+  │ rollerStreamTests.cs                           │                                                                            │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ TenantDeploymentControllerTests.cs,            │ Solo los argumentos nuevos del constructor.                                │
+  │ TenantDeploymentControllerOwnershipTests.cs    │                                                                            │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ test/DevPortalService.Tests.csproj             │ Microsoft.Extensions.TimeProvider.Testing, si se aprueba.                  │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ Que no se tocan                                │ EventBroadcastService, TenantDeploymentEventService,                       │
+  │                                                │ ReferenceStatusController, el frontend, k8s. appsettings.json es opcional. │
+  └────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────┘
+  
+  12. Estrategia de pruebas (AC06, sin duplicar lo existente)
+  
+  Todas en TenantDeploymentControllerStreamTests, reutilizando StartRecordingFeature con un ayudante que crea un contexto por
+  conexión. El tiempo se controla con FakeTimeProvider.
+  
+  1. Límite. Con Max=2 y dos streams abiertos, el tercero recibe 429, OnStarted no se llama y SubscriberCount sigue en 2.
+  2. Liberación al desconectar normalmente. Se cancela uno de los dos y una conexión nueva sí se acepta.
+  3. Timeout. Al avanzar el reloj más allá del timeout, la tarea termina sin excepción, SubscriberCount vuelve a 0 y se libera el
+  permiso. Esto cubre AC01, AC04 y la condición del servidor para AC05.
+  4. Heartbeat. Al avanzar 30 s, el cuerpo contiene :keepalive\n\n, intercalado sin mezclarse con un data:.
+  5. Fallo en StartAsync. Ampliar la prueba que ya existe (WhenStartingTheResponseThrows_LeavesNoSubscriber) para comprobar también
+  que se libera el permiso, en lugar de crear una nueva.
+  
+  No añadiría pruebas en ReferenceStatus: con las opciones nulas su comportamiento no cambia y sus pruebas actuales lo cubren. Para
+  comprobar AC05 en el navegador basta una prueba manual: configurar un timeout corto por variable de entorno y ver la reconexión en
+  DevTools. No hace falta un E2E nuevo.
+  
+  13. Hallazgos fuera de alcance (no los propongo dentro de este PBI)
+  
+  - [H] SettingReferenceStatusRule.ChannelKey = Guid.Empty (línea 13). Llamar a
+  /customer/.../events/00000000-0000-0000-0000-000000000000 suscribe al canal de referencias de Settings, que es solo para
+  administradores, así que un cliente recibiría esos mensajes.
+  - [H] El endpoint no comprueba que el customerId pertenezca a quien llama.
+  - [H] useDeploymentEvents no cierra la conexión cuando customerId pasa a undefined.
+  - [Hip] La carrera huérfana del broadcaster descrita en la sección 9.
+  
+  14. Dudas pendientes
+  
+  1. ¿Se aprueba añadir Microsoft.Extensions.TimeProvider.Testing como dependencia de pruebas? Sin ese paquete, las pruebas usarían
+  intervalos reales cortos, igual que las actuales, con más riesgo de fallos intermitentes.
+  2. ¿La cuota de 5 es por cliente compartida entre todos sus usuarios y los administradores? ¿Se cuentan aparte las conexiones
+  /admin?
+  3. ¿El límite global queda fuera de este PBI?
+  4. ¿Se aceptan como riesgo residual de AC05 la pérdida de eventos durante la reconexión y el cierre permanente de una pestaña que
+  recibe 429?
+  5. ¿El timeout y el heartbeat aplican también a ReferenceStatus?
+  6. ¿Cuál es el read_timeout real de Kong en el clúster?
+  7. ¿Los hallazgos de la sección 13 se registran como bugs aparte?
+ 
+▸ Credits: turn 25.46 • session 25.46 | Time: 8m 34s
 
-Rama: pbi/486127_add-sse-timeout-and-connection-limits.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◔ 15%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Problema: TenantDeploymentController.StreamEvents(Guid customerId) mantiene conexiones SSE abiertas indefinidamente, sin timeout ni límites de conexiones. Threat Reference: D-1 — SSE connection exhaustion.
-
-Acceptance Criteria:
-AC01. SSE connections are automatically closed after a configurable timeout (default 30 minutes).
-AC02. Per-customer concurrent SSE connection limit enforced (e.g., max 5); excess connections receive 429.
-AC03. Heartbeat comment (:keepalive) sent every 30 seconds to detect dead connections.
-AC04. Connection count is decremented on disconnect (normal or timeout).
-AC05. Existing frontend SSE consumer handles reconnection after server-side timeout gracefully.
-AC06. Unit test verifies timeout behavior and connection limit enforcement.
-
-Revisa AGENTS.md, READMEs, ADR aplicables, convenciones y validaciones obligatorias. Confirma el estado de la rama y que no haya cambios ajenos al PBI.
-
-Investiga:
-1. Implementación actual del endpoint, ruta HTTP, servicios, suscripciones, CancellationToken, configuración, dependency injection y liberación de recursos.
-2. Mecanismos existentes reutilizables para timeout, concurrencia, rate limiting, heartbeat y control de conexiones.
-3. Configuración de despliegue y réplicas.
-4. Todos los consumidores frontend: conexiones simultáneas por cliente, múltiples pestañas, reconexión, manejo de HTTP 429, liberación de conexiones y comportamiento ante pérdida de eventos.
-5. Infraestructura de pruebas unitarias existente, helpers, fixtures y mecanismos deterministas para controlar el tiempo.
-6. Ambigüedades: la descripción menciona un límite global que no aparece en los AC; cinco conexiones por cliente es un ejemplo; determina las capacidades y limitaciones reales del heartbeat.
-7. Riesgos técnicos: thread safety, atomicidad, race conditions, liberación exactamente una vez, excepciones, cancelación, HTTP 429 antes de comenzar la respuesta SSE, entradas obsoletas y escritura concurrente de eventos y heartbeats.
-
-Entrega un informe con evidencia de archivo y línea, estado actual de cada AC, código reutilizable, propuesta mínima de implementación, archivos candidatos a modificación, estrategia de pruebas, riesgos y dudas pendientes. Distingue hechos, hipótesis y recomendaciones.
-
-Evita duplicaciones, refactorizaciones innecesarias, pruebas redundantes, falsos positivos y ampliaciones de alcance. No adoptes ConcurrentDictionary automáticamente si existe una alternativa reutilizable. No propongas cambios frontend si AC05 ya se cumple. No asumas ni omitas información relevante. No modifiques archivos, no implementes, no ejecutes pruebas destructivas, no hagas commits ni push. Responde en español.
+›  ask a question or describe a task ↵
