@@ -1,3 +1,11 @@
-Good morning, Charles. The special characters issue in TrackGuard has already been fixed and deployed.
+What went well?
 
-I'm currently reviewing the Snyk scan results. The local scan shows only one Low severity issue, but the pipeline is reporting additional vulnerabilities related to the AppSec repository and the Ubuntu packages in the Docker container, rather than the TrackGuardPortal source code. I'm currently validating these findings.
+- Successfully configured and ran Snyk locally.
+
+What didn't go well?
+
+- Difficulty distinguishing between code vulnerabilities and environment-related vulnerabilities reported by Snyk.
+
+What can be improved?
+
+- Establish clearer points of contact and escalation paths for environment-related security findings.
