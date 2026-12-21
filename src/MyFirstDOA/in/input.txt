@@ -1,1 +1,110 @@
-git switch -c pbi/486117_enforce-odata-max-top-limit
+Vamos a trabajar en el PBI AB#486117 — Enforce OData MaxTop
+limit to prevent unbounded query results.
+
+Repositorio: dev-portal
+Rama: pbi/486117_enforce-odata-max-top-limit
+Rama base: develop, recién actualizada.
+
+FASE 1: INVESTIGACIÓN. NO IMPLEMENTAR.
+
+CONTEXTO
+
+El PBI identifica que el archivo:
+
+devPortalService/src/Api/Extensions/Setup/ODataExtensions.cs
+
+utiliza .SetMaxTop(null), eliminando el límite máximo de $top.
+
+Se propone establecer un límite de 1000, pero este valor
+debe validarse contra las necesidades reales del sistema.
+
+Threat reference: D-2 — OData query complexity attack.
+
+ACCEPTANCE CRITERIA ORIGINALES
+
+AC01. SetMaxTop is configured with a bounded value (e.g., 1000).
+AC02. OData requests with $top exceeding the limit return
+400 Bad Request (default OData behavior).
+AC03. Existing UI functionality is unaffected (verify no page
+requests more than the cap).
+AC04. Unit test verifies MaxTop enforcement.
+
+INVESTIGACIÓN OBLIGATORIA
+
+1. Confirma la rama actual y el estado de Git.
+
+2. Revisa AGENTS.md, README, ADR relevantes y las convenciones
+   de arquitectura, código, pruebas y entrega del repositorio.
+
+3. Identifica la versión de OData utilizada y verifica la
+   configuración efectiva de:
+   - SetMaxTop
+   - PageSize
+   - MaxExpansionDepth
+   - MaxAnyAllExpressionDepth
+   - Posibles configuraciones específicas por endpoint.
+
+4. Verifica si las afirmaciones técnicas del PBI son correctas.
+   No asumas que $top sobrescribe PageSize sin evidencia.
+
+5. Revisa Admin UI, Tenant UI y sharedUIComponents:
+   - Usos explícitos de $top.
+   - Tamaños de página.
+   - Valores dinámicos de paginación.
+   - Servicios y helpers de consultas OData.
+   - Manejo de @odata.nextLink.
+   - Operaciones que recuperan conjuntos grandes de datos.
+   - Mayor valor legítimo de $top identificado.
+   - Valores cuyo máximo no pueda determinarse estáticamente.
+
+6. Revisa las pruebas existentes relacionadas con OData.
+   Identifica infraestructura, helpers, builders y fixtures
+   reutilizables.
+
+7. Determina cómo satisfacer AC04 respetando las convenciones
+   de pruebas unitarias del proyecto. No sustituyas este
+   requisito por una prueba E2E.
+
+8. Recomienda un límite máximo sustentado en evidencia.
+
+9. Identifica las validaciones y gates obligatorios del
+   repositorio.
+
+10. Evalúa los riesgos, posibles regresiones y cambios mínimos
+    necesarios para satisfacer los cuatro criterios.
+
+RESTRICCIONES OBLIGATORIAS
+
+- No modifiques archivos.
+- No cambies de rama.
+- No modifiques dependencias ni infraestructura.
+- No amplíes el alcance del PBI.
+- No propongas refactorizaciones innecesarias.
+- Prioriza la reutilización de código existente.
+- Evita duplicaciones, pruebas redundantes, aserciones débiles
+  y falsos positivos.
+- Respeta las convenciones reales del repositorio.
+- Considera ADR-005 si propones pruebas E2E.
+- No inventes información ni asumas comportamientos.
+- No omitas dudas, riesgos ni criterios de aceptación.
+- No ejecutes pruebas destructivas o de carga.
+- Sustenta los hallazgos con archivos y números de línea.
+- Distingue hechos comprobados, hipótesis y recomendaciones.
+- Responde en español.
+
+ENTREGABLE
+
+Presenta:
+
+1. Estado actual de los cuatro Acceptance Criteria.
+2. Evidencia técnica de cada hallazgo.
+3. Mayor valor legítimo de $top identificado.
+4. Límite recomendado y justificación.
+5. Archivos que sería estrictamente necesario modificar.
+6. Estrategia de pruebas y posibilidades de reutilización.
+7. Riesgos y posibles regresiones.
+8. Dudas que requieran una decisión o aclaración.
+9. Propuesta de implementación mínima.
+
+Detente al finalizar la investigación. Espera mi autorización
+antes de realizar cualquier modificación.
