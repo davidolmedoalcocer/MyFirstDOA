@@ -1,25 +1,5 @@
-## Summary
+AB#486117 — Enforce OData MaxTop limit to prevent unbounded query results
 
-Enforce an OData $top limit of 1000 to mitigate threat D-2.
-
-- Configure SetMaxTop and DefaultEnableQueryAttribute using
-  a shared constant to cover structured and primitive collections.
-- Preserve existing pagination and UI functionality.
-
-## Acceptance Criteria
-
-- AC01: Configure a maximum $top value of 1000.
-- AC02: Return HTTP 400 when $top exceeds the limit.
-- AC03: Confirm existing UI queries remain unaffected.
-- AC04: Add unit tests verifying MaxTop enforcement.
-
-## Validation
-
-- Backend tests: 2028 passed, 0 failed, 17 pre-existing skips.
-- Release build and publish: PASS.
-- Line coverage: 90.34%.
-- Branch coverage: 77.20%.
-- PR check: PASS.
-- Remaining CI checks pending.
-
-Refs: AB#486117
+PR ready for review. All 10 CI checks have passed.
+- PBI AB#486117
+- Pull Request #415
