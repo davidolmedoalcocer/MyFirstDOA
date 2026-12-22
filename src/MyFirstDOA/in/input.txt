@@ -1,61 +1,77 @@
-• Las cinco observaciones de Eli están atendidas y el conflicto con develop está resuelto. Los cambios quedan sin commit, y el merge
-  está a medio terminar (staged, con .git/MERGE_HEAD presente).
-  
-  Conflicto con develop
-  - Flujo: el historial del repo integra develop con merge (sin rebase ni force push). Ejecuté git merge --no-commit --no-ff
-  origin/develop.
-  - Único conflicto: CustomerDeletes.test.ts, donde ambas ramas creaban el archivo.
-  - Resolución: tomé la versión de develop tal cual. Ya cubre un Customer con solo un Tenant y uno con solo un Product. Cada caso
-  verifica el 422, el mensaje de error y que el borrado funciona al quitar la asociación. Mi versión, con el Tenant y el build
-  desplegado, queda duplicada por esas pruebas. Incluye además la opción de Eli (Customer que solo posee un Product), así que no la
-  agregué.
-  - Colisión extra que git no marcó: ExpectedErrors.ts quedó con CustomerErrors declarado dos veces (el de develop y el mío). pnpm
-  check falló con TS2451. Eliminé el duplicado mío, que ya no se usa.
-  - Archivos fusionados sin conflicto: ApiClientActions.test.ts, ExpectedErrors.ts, actions.ts, types.ts y TenantDataHelper.ts.
-  Comparé las líneas que el PR aportaba a cada uno antes y después del merge y son idénticas, así que no se perdió nada.
-  
-  Las cinco observaciones
-  1. CustomerDeletes: ya no hay prueba propia. El diff de ese archivo contra origin/develop es de 0 líneas. La versión de develop
-  sigue el patrón de ClusterDeletes y sus títulos dicen exactamente lo que verifican.
-  2. TenantCreation:
-    - createTenant acepta ahora shortName, y su JSDoc lo documenta.
-    - Sin la opción conserva el comportamiento anterior (nombre único generado), así que los demás consumidores no cambian.
-    - La prueba "a short name can repeat in another cluster…" usa el builder, y desapareció el cleanup.step manual.
-  
-  3. TenantProductBuilds: apliqué el suggestion de Eli al encabezado. Quité la frase sobre ADR-005 y la de "los tres primeros nombran
-  su Test Case".
-  4. PATCH de Tenants: los escenarios se llaman ahora "Update only name" y "Update only shortName". Coinciden con "Update only
-  customerId" y "Update only clusterId", y con lo que la prueba asserta: los demás campos conservan su valor.
-  5. @pbi-433818: no lo toqué.
-  
-  Validación
-  - pnpm check: pasa (0 errores, 32 warnings). El primer intento falló por el CustomerErrors duplicado, ya corregido. El único warning
-  en archivos que toqué es expect-expect en Tenants.test.ts:148. Esa línea no está en mi diff, pero no la comparé contra develop.
-  También pasó el tag check, con 674 tests.
-  - API E2E completo (--project=api, stack reconstruido con develop): 509 passed, 0 failed, 0 flaky, 0 skipped. Incluye
-  CustomerDeletes de develop y los archivos que edité.
-  - infios-sdlc pr-check --base develop --pr 411: todos los checks pasan salvo dos.
-    - Falla ai-review (locked), porque no existe el check run "sdlc-review" sobre el head bcc5fd5c. Debe volver a correrse tras el
-  push.
-    - approval queda en WARN por falta de aprobación.
-  
-  - No ejecuté un review independiente nuevo.
-  
-  Pendientes que requieren decisión
-  - TC 423637 y el tag @pbi-416197: no pude leer ese Test Case porque no hay credenciales de ADO en esta sesión. Por el código,
-  HasAnyRelationship rechaza el borrado con cualquier Tenant o Product, así que la cobertura de develop prueba el mismo
-  comportamiento. Pero las pruebas de develop no llevan @pbi-416197, y el tag que tenía mi prueba se perdió para el borrado de
-  Customer. Puedo añadirlo a la fila "a customer with only a tenant" de develop. Es una prueba ajena, así que no la modifiqué sin tu
-  autorización.
-  - Matriz del PR: la fila 423637 debe dejar de decir "CustomerDeletes.test.ts: New coverage". Propongo "Covered by existing
-  CustomerDeletes.test.ts (AB#518932); logging excluded". Además, la sección de Validation dice "430 passed" y ahora son 509.
-  
-  Dime si añado el tag, si hago el commit del merge más los cambios, y cuándo hacer el push.
- 
-▸ Credits: turn 7.77 • session 7.77 | Time: 8m 59s
+Realiza una revisión técnica independiente del PBI AB#518928,
+PR #411, rama:
+pbi/518928_automate-manual-tenants-api-test-cases-in-playwright
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 10%                                                                /workspaces/dev-portal ·
-(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
+El merge de origin/develop está en curso, con MERGE_HEAD
+presente y cambios staged, todavía sin commit.
 
-›  ask a question or describe a task ↵
+Revisa el diff staged contra origin/develop y el impacto de
+los cambios sobre los consumidores existentes.
+
+Verifica las cuatro correcciones solicitadas por Eli Kramme:
+
+1. CustomerDeletes.test.ts:
+Eliminar la preparación innecesaria del Product Build y
+verificar que la cobertura existente en develop sustituye
+correctamente la prueba del TC 423637, sin duplicación.
+
+2. TenantCreation.test.ts:
+Extender y reutilizar createTenant con shortName, eliminando
+el cleanup manual y preservando la compatibilidad.
+
+3. TenantProductBuilds.test.ts:
+Eliminar la afirmación incorrecta sobre ADR-005.
+Mantener los Test Case IDs fuera del código fue una decisión
+específica del PBI, no una prohibición general del ADR.
+
+4. Tenants PATCH:
+Los nombres de escenarios deben describir exactamente las
+aserciones realizadas.
+
+Restricción expresa de Eli:
+NO modificar @pbi-433818. Él resolverá por separado la
+inconsistencia en la regla de etiquetado.
+
+Revisa también:
+
+- Resolución del conflicto sin pérdida de código de terceros.
+- Eliminación de la declaración duplicada de CustomerErrors.
+- Cumplimiento de READMEs, ADRs y convenciones del repositorio.
+- Ausencia de falsos positivos, código redundante, aserciones
+  insuficientes y ampliaciones innecesarias de alcance.
+- Si el warning expect-expect en Tenants.test.ts es preexistente.
+
+DECISIÓN PENDIENTE:
+
+El TC 423637 tiene relaciones en ADO con 416197 y 416158.
+416158 corresponde a logging.
+La decisión registrada en AB#518928 es utilizar los tags de
+los PBIs vinculados cuyo comportamiento verifica cada prueba.
+
+La cobertura de CustomerDeletes incorporada en develop no
+tiene @pbi-416197. Determina si añadirlo es imprescindible
+para cumplir el PBI o si basta con reutilizar y documentar
+la cobertura existente en la matriz del PR.
+
+No atribuyas requisitos a 416197 sin evidencia. Si necesitas
+su descripción, Acceptance Criteria o los pasos originales
+del Test Case, solicítalos explícitamente.
+
+Valida la actualización necesaria de la matriz del PR.
+
+Resultados reportados por sdlc-dev:
+- pnpm check: 0 errores, 32 warnings.
+- API E2E: 509 passed, 0 failed, 0 flaky, 0 skipped.
+- pr-check: ai-review pendiente y approval en WARN.
+
+Comprueba la evidencia disponible y distingue los resultados
+verificados de los reportados.
+
+No amplíes el alcance, no inventes información y no omitas
+hallazgos relevantes. Clasifica los hallazgos como bloqueantes
+o no bloqueantes y emite un veredicto READY o NOT READY.
+
+Solo revisión. No modifiques archivos, no hagas commit,
+push ni cambios en GitHub o ADO.
+
+Responde en español.
