@@ -1,9 +1,1 @@
-| 423637 | CustomerDeletes.test.ts | Existing coverage reused; logging excluded |
-
-## Validation
-
-- pnpm check: passed.
-- Full API E2E project: 509 passed, 0 failed, 0 flaky, 0 skipped locally.
-- Independent follow-up review findings addressed.
-- External prxref review: not applicable because external_review is not enabled.
-- GitHub CI: all 14 checks passed.
+Reused the existing CustomerDeletes tests from develop, which verify the tenant-only and product-only scenarios independently. Removed the redundant deployed build setup and updated the traceability matrix accordingly.
