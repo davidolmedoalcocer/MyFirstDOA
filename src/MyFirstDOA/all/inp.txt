@@ -1,11 +1,3 @@
-Subject: TrackGuardPortal – Snyk Container Vulnerabilities
+Hi Jayati,
 
-Hi Chris,
-
-Steven Difrancesco recommended contacting you regarding the vulnerabilities detected by the Snyk container scan in the TrackGuardPortal pipeline.
-
-The static code analysis now reports zero issues within the configured severity threshold. However, the container scan still reports vulnerabilities in Ubuntu packages.
-
-Could you please advise on the appropriate remediation steps and confirm whether an updated base image is available?
-
-Thank you for your help.
+Following Chris's recommendation, I will test the Alpine base images in DEV to verify whether they resolve the container vulnerabilities and ensure TrackGuardPortal continues to work as expected. Once testing is complete, I will restore the previous version and share the results.
