@@ -1,5 +1,17 @@
-AB#486117 — Enforce OData MaxTop limit to prevent unbounded query results
+**API Test Automation – Completion and Known Limitations**
 
-PR #415 has been approved and merged into develop. All 10 CI checks passed. The PBI is now QA Ready.
-- PBI AB#486117
-- PR #415
+PR #411 was approved and merged into develop. All 14 CI checks passed, and 509 API E2E tests passed locally.
+
+The following exceptions were identified:
+
+- TC 424403 is obsolete because the original endpoint was removed.
+- Server-side logging cannot be verified through the current API E2E infrastructure.
+- Legacy isDevPortal scenarios are obsolete because the field no longer exists.
+- TC 451564 was previously automated and remains unchanged, as specified in AC2.
+- TC 423637 reuses existing CustomerDeletes test coverage.
+
+The complete test case traceability matrix is documented in PR #411.
+
+Automation Status for test cases containing excluded steps requires confirmation from Quality.
+
+PR: https://github.com/infios-tools/dev-portal/pull/411
