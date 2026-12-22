@@ -1,1 +1,5 @@
-Removed the incorrect ADR-005 reference from the test file header and updated the PR description to clarify that keeping Test Case IDs in the traceability matrix was a decision specific to AB#518928.
+@ekramme-infios Thanks for the feedback. All review comments have been addressed. I also updated the PATCH scenario labels and left the logging-related tag unchanged, as requested.
+
+The merge conflict has been resolved, 509 API tests passed locally, and all 14 GitHub CI checks passed.
+
+The PR is ready for another review.
