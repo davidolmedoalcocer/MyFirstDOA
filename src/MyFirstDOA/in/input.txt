@@ -1,77 +1,166 @@
-Realiza una revisión técnica independiente del PBI AB#518928,
-PR #411, rama:
-pbi/518928_automate-manual-tenants-api-test-cases-in-playwright
+• Veredicto: NOT READY
+  
+  NEEDS_CHANGES
+  
+  El código del working tree cumple las cuatro correcciones de Eli. El problema es que el merge, tal como está staged, no las incluye.
+  Un git commit ahora cerraría el merge con el índice, sin las correcciones y con CustomerErrors declarado dos veces.
+  
+  Estado del merge (verificado)
+  
+  - HEAD es bcc5fd5c y MERGE_HEAD es f4a013aa, que coincide con origin/develop. El merge-base es c2447d3b.
+  - git diff --cached --stat origin/develop lista solo 10 ficheros de e2e, todos de la rama. Fuera de ellos, el índice es idéntico a
+  develop.
+  - Hay cinco ficheros con cambios sin stage: TenantDataHelper.ts, TenantCreation.test.ts, TenantProductBuilds.test.ts,
+  Tenants.test.ts y ExpectedErrors.ts. Esos cambios son justamente las correcciones.
+  
+  AC coverage
+  
+  No tengo los Acceptance Criteria de AB#518928. No están en el repo, y mi shell solo permite git y prxref, así que no puedo leer ADO.
+  Los únicos fragmentos conocidos vienen del gate prxref: AC 2 dice que los TC ya automatizados no requieren trabajo, y AC 6 junto con
+  la decisión de Discussion mantienen los Test Case IDs en la matriz del PR. Por eso la tabla se basa en las peticiones de revisión.
+  
+  ┌────────────────────────────────────────┬──────────────────────────────────┬────────────────────────────┬────────────────────┐
+  │ Requisito                              │ Ficheros / tests                 │ Índice (staged)            │ Working tree       │
+  ├────────────────────────────────────────┼──────────────────────────────────┼────────────────────────────┼────────────────────┤
+  │ 1. TC 423637 reutiliza develop, sin    │ CustomerDeletes.test.ts (versión │ covered                    │ covered            │
+  │ preparar Product Build y sin duplicar  │ de develop), fila "a tenant"     │                            │                    │
+  ├────────────────────────────────────────┼──────────────────────────────────┼────────────────────────────┼────────────────────┤
+  │ 2. createTenant acepta shortName, sin  │ TenantDataHelper.ts:73,          │ missing                    │ covered            │
+  │ cleanup manual                         │ TenantCreation.test.ts:81-85     │                            │                    │
+  ├────────────────────────────────────────┼──────────────────────────────────┼────────────────────────────┼────────────────────┤
+  │ 3. Quitar la afirmación sobre ADR-005  │ TenantProductBuilds.test.ts:19-2 │ missing                    │ covered            │
+  │                                        │ 0                                │                            │                    │
+  ├────────────────────────────────────────┼──────────────────────────────────┼────────────────────────────┼────────────────────┤
+  │ 4. Los nombres de escenarios del PATCH │ Tenants.test.ts:77,81            │ missing                    │ covered            │
+  │ describen sus aserciones               │                                  │                            │                    │
+  ├────────────────────────────────────────┼──────────────────────────────────┼────────────────────────────┼────────────────────┤
+  │ Una sola declaración de CustomerErrors │ ExpectedErrors.ts                │ missing (líneas 319 y 451) │ covered (solo 319) │
+  ├────────────────────────────────────────┼──────────────────────────────────┼────────────────────────────┼────────────────────┤
+  │ @pbi-433818 sin tocar                  │ toda la carpeta e2e              │ covered                    │ covered            │
+  ├────────────────────────────────────────┼──────────────────────────────────┼────────────────────────────┼────────────────────┤
+  │ AC 1-N del PBI                         │ —                                │ no verificable             │ no verificable     │
+  └────────────────────────────────────────┴──────────────────────────────────┴────────────────────────────┴────────────────────┘
+  
+  Sobre @pbi-433818: git diff HEAD -G pbi-433818 solo muestra líneas que vienen de develop. Ninguna línea de la rama con esa etiqueta
+  ha cambiado.
+  
+  Hallazgos bloqueantes
+  
+  B1. Las correcciones no están staged y el índice declara CustomerErrors dos veces.
+  - git grep --cached encuentra export const CustomerErrors en ExpectedErrors.ts:319, que viene de develop, y en
+  ExpectedErrors.ts:451, que viene de la rama.
+  - Redeclarar un const es un error de sintaxis. Si se hace commit del índice, falla tsc y no se carga ningún test que importe
+  ../utils.
+  - En el índice siguen también el cleanup manual (TenantCreation.test.ts:74-77,85-86), la frase sobre ADR-005
+  (TenantProductBuilds.test.ts:19-20) y "(remove all others)" (Tenants.test.ts:77,81).
+  - Intenté refutarlo y no pude. git status y git diff --cached origin/develop lo confirman.
+  - Solución: hacer stage de los cinco ficheros antes de cerrar el merge, y después repetir pnpm check y la ejecución API sobre el
+  commit resultante.
+  
+  B2. No he podido verificar la matriz de trazabilidad del PR #411. No tengo acceso al cuerpo del PR. Según AC 6, la matriz es donde
+  vive el TC 423637, así que debe incluir la fila que propongo más abajo. Es bloqueante hasta que alguien lo confirme.
+  
+  Hallazgos no bloqueantes
+  
+  - N1. Título del test PATCH (Tenants.test.ts:70). El título "PATCH updates the fields it sends" viene de develop. La aserción nueva
+  comprueba además que los campos no enviados conservan su valor. CustomerWrites.test.ts de develop usa "PATCH updates only the fields
+  it sends", que encaja mejor. Los nombres de los escenarios ya son correctos. "Update all parameters simultaneously" envía los cuatro
+  campos, y customerId y clusterId vuelven a su valor original, de modo que los cuatro cambian de verdad.
+  - N2. Cabecera de TenantProductBuilds.test.ts:19-20. Tras quitar "The first three…", la frase "The first Test Cases" se queda sin
+  referente. Además, ya nada explica por qué solo los tres primeros tests llevan // ADO Test Case. Basta con cambiar la redacción.
+  - N3. Etiqueta de logging en el test de develop. El test de develop que cubre el TC 423637 lleva @pbi-416158 (logging), aunque no
+  comprueba logs. Es código de develop y forma parte de la regla de etiquetado que Eli resolverá aparte. No se debe tocar.
+  
+  Las cuatro correcciones, en el working tree
+  
+  1. CustomerDeletes. La resolución adoptó entera la versión de develop. El test de la rama ("…a tenant with a deployed build…",
+  @pbi-416197) ha desaparecido y no queda duplicado. CustomerService.cs:35-39 decide el rechazo solo con dos comprobaciones: si existe
+  un Tenant o un Product del cliente. Un build desplegado no interviene, así que quitar la preparación es correcto. La fila "a tenant"
+  del test de develop comprueba el 422, el mensaje y que el cliente sigue existiendo. También comprueba de forma implícita que el
+  tenant sobrevive, porque detach() espera 204.
+  2. createTenant. La opción shortName es opcional y está documentada en el JSDoc, como pide e2e/api/README.md. El valor devuelto
+  refleja el shortName usado. Ninguno de los aproximadamente 70 llamantes en e2e/api pasa shortName, así que su comportamiento no
+  cambia. Los llamantes de UI usan ApiHelpers.createTenant, que es otra función.
+  3. ADR-005. Retirar la frase es correcto. ADR-005 Decision 1 solo dice que los IDs van en tags @pbi-, rechaza @tc- y pide que al
+  reetiquetar se sustituya el TC por su PBI. No prohíbe los IDs en comentarios.
+  4. PATCH. Cada escenario acumula el estado esperado y compara todos los campos con toMatchObject. Eso evita falsos positivos.
+  
+  Resolución del conflicto
+  
+  No se ha perdido código de terceros.
+  - Los helpers y utilidades compartidos (ExpectedErrors, actions.ts, types.ts, TenantDataHelper, TenantProdBuildsDataHelper) solo
+  tienen adiciones frente a develop, según git diff MERGE_HEAD.
+  - develop no tocaba Tenants.test.ts ni TenantProductBuilds.test.ts.
+  - No hay duplicados de downloadRequest, TenantErrors, TenantProductBuildErrors ni createTenantProductBuild.
+  - El único código de la rama que se descartó es el test del TC 423637 y su CustomerErrors, y fue intencionado.
+  
+  Warning expect-expect en Tenants.test.ts
+  
+  Es preexistente. El test "a deleted tenant returns 404" ya está en origin/develop:e2e/api/tests/Tenants.test.ts:139 (:148 en el
+  working tree) y no tiene expect; solo usa expectedStatus. La regla está en eslint.config.ts:296 como warn. Esto lo deduzco del
+  código: no he visto la salida del lint.
+  
+  Decisión pendiente sobre @pbi-416197
+  
+  Basta con reutilizar la cobertura y documentarla en la matriz. Añadir la etiqueta no es imprescindible con la evidencia que hay:
+  - La decisión del PBI dice que se usen los tags de los PBIs cuyo comportamiento verifica cada prueba.
+  - Lo que verifica el test reutilizado es la regla de CustomerService.cs:35-39. No hay evidencia de que 416197 defina esa regla.
+  - En este repo, @pbi-416197 solo aparece en tests de asociación Tenant–ProductBuild. Eso es un patrón de uso, no una prueba de qué
+  dicen sus AC.
+  - Añadirla obligaría a modificar un test de develop sin respaldo.
+  
+  Puedo cambiar esta conclusión si los AC de 416197 recogen el rechazo al borrar un Customer. Para cerrarla del todo necesito la
+  descripción y los Acceptance Criteria de 416197, y los pasos originales del TC 423637.
+  
+  Fila propuesta para la matriz:
+  
+  ┌────────┬─────────────────────────────────────┬─────────────────┬────────────────────────────────────────────────────────────┐
+  │ TC     │ Cobertura                           │ PBIs vinculados │ Nota                                                       │
+  ├────────┼─────────────────────────────────────┼─────────────────┼────────────────────────────────────────────────────────────┤
+  │ 423637 │ Reutiliza CustomerDeletes.test.ts   │ 416197, 416158  │ Sin cambios de código. 416158 es logging y no se           │
+  │        │ (develop) › "a customer with only a │                 │ automatiza porque el contenedor e2e no lee los logs.       │
+  │        │ tenant returns 422 on delete and    │                 │ 416197 no se etiqueta porque la regla                      │
+  │        │ can be deleted after its tenant is  │                 │ (CustomerService.cs:35-39) no depende de builds            │
+  │        │ deleted"                            │                 │ desplegados y no hay evidencia de que 416197 la defina.    │
+  └────────┴─────────────────────────────────────┴─────────────────┴────────────────────────────────────────────────────────────┘
+  
+  Pruebas: verificado frente a reportado
+  
+  Ninguno de estos resultados lo he ejecutado yo. Todos los reporta sdlc-dev a través del orquestador.
+  
+  ┌─────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────┐
+  │ Resultado reportado                             │ Observación                                                                │
+  ├─────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ pnpm check: 0 errores, 32 warnings              │ Con el índice actual daría error por la declaración duplicada, así que     │
+  │                                                 │ debió de ejecutarse sobre el working tree.                                 │
+  ├─────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ API E2E: 509 passed                             │ Por la misma razón, también debió de ejecutarse sobre el working tree.     │
+  ├─────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
+  │ pr-check: ai-review pendiente, approval en WARN │ No verificable desde aquí.                                                 │
+  └─────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────┘
+  
+  Tests API afectados:
+  - Cambiados en este PR y ejecutados según el reporte: TenantCreation, TenantProductBuilds, TenantProductBuildDeletes,
+  TenantProductBuildUpdates, Tenants y ApiClientActions.
+  - Los llamantes de createTenant también entran en la ejecución de 509 tests, según el reporte.
+  - Tests .NET y de UI: no se ejecutaron. Son cambios de develop, ajenos al diff del PR.
+  - No hay servicios hermanos afectados.
+  
+  Gate prxref
+  
+  - infios-sdlc prxref gate da FAIL con "no prxref run on this branch yet".
+  - Los dos hallazgos previos (rv-2d1eab42b5, rv-7a0e00f4ea) ya están en estado "reviewer refuted" y no necesitan veredicto.
+  - No he registrado B1 ni B2 en el gate porque registrarlos escribe estado local y pediste no modificar nada. Si lo autorizas, estos
+  son los comandos:
+    - infios-sdlc prxref finding --file e2e/api/utils/ExpectedErrors.ts --line 451 --title "Correcciones de revisión sin stage; el
+  índice declara CustomerErrors dos veces"
+    - infios-sdlc prxref finding --file e2e/api/tests/CustomerDeletes.test.ts --line 58 --title "Matriz del PR #411 sin verificar para
+  TC 423637"
+ 
+▸ Credits: turn 13.64 • session 13.64 | Time: 4m 10s
 
-El merge de origin/develop está en curso, con MERGE_HEAD
-presente y cambios staged, todavía sin commit.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◔ 13%                                                               /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-Revisa el diff staged contra origin/develop y el impacto de
-los cambios sobre los consumidores existentes.
-
-Verifica las cuatro correcciones solicitadas por Eli Kramme:
-
-1. CustomerDeletes.test.ts:
-Eliminar la preparación innecesaria del Product Build y
-verificar que la cobertura existente en develop sustituye
-correctamente la prueba del TC 423637, sin duplicación.
-
-2. TenantCreation.test.ts:
-Extender y reutilizar createTenant con shortName, eliminando
-el cleanup manual y preservando la compatibilidad.
-
-3. TenantProductBuilds.test.ts:
-Eliminar la afirmación incorrecta sobre ADR-005.
-Mantener los Test Case IDs fuera del código fue una decisión
-específica del PBI, no una prohibición general del ADR.
-
-4. Tenants PATCH:
-Los nombres de escenarios deben describir exactamente las
-aserciones realizadas.
-
-Restricción expresa de Eli:
-NO modificar @pbi-433818. Él resolverá por separado la
-inconsistencia en la regla de etiquetado.
-
-Revisa también:
-
-- Resolución del conflicto sin pérdida de código de terceros.
-- Eliminación de la declaración duplicada de CustomerErrors.
-- Cumplimiento de READMEs, ADRs y convenciones del repositorio.
-- Ausencia de falsos positivos, código redundante, aserciones
-  insuficientes y ampliaciones innecesarias de alcance.
-- Si el warning expect-expect en Tenants.test.ts es preexistente.
-
-DECISIÓN PENDIENTE:
-
-El TC 423637 tiene relaciones en ADO con 416197 y 416158.
-416158 corresponde a logging.
-La decisión registrada en AB#518928 es utilizar los tags de
-los PBIs vinculados cuyo comportamiento verifica cada prueba.
-
-La cobertura de CustomerDeletes incorporada en develop no
-tiene @pbi-416197. Determina si añadirlo es imprescindible
-para cumplir el PBI o si basta con reutilizar y documentar
-la cobertura existente en la matriz del PR.
-
-No atribuyas requisitos a 416197 sin evidencia. Si necesitas
-su descripción, Acceptance Criteria o los pasos originales
-del Test Case, solicítalos explícitamente.
-
-Valida la actualización necesaria de la matriz del PR.
-
-Resultados reportados por sdlc-dev:
-- pnpm check: 0 errores, 32 warnings.
-- API E2E: 509 passed, 0 failed, 0 flaky, 0 skipped.
-- pr-check: ai-review pendiente y approval en WARN.
-
-Comprueba la evidencia disponible y distingue los resultados
-verificados de los reportados.
-
-No amplíes el alcance, no inventes información y no omitas
-hallazgos relevantes. Clasifica los hallazgos como bloqueantes
-o no bloqueantes y emite un veredicto READY o NOT READY.
-
-Solo revisión. No modifiques archivos, no hagas commit,
-push ni cambios en GitHub o ADO.
-
-Responde en español.
+›  ask a question or describe a task ↵
