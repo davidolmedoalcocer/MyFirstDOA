@@ -1,62 +1,61 @@
-Trabajaremos exclusivamente en AB#518928 y PR #411.
+• Las cinco observaciones de Eli están atendidas y el conflicto con develop está resuelto. Los cambios quedan sin commit, y el merge
+  está a medio terminar (staged, con .git/MERGE_HEAD presente).
+  
+  Conflicto con develop
+  - Flujo: el historial del repo integra develop con merge (sin rebase ni force push). Ejecuté git merge --no-commit --no-ff
+  origin/develop.
+  - Único conflicto: CustomerDeletes.test.ts, donde ambas ramas creaban el archivo.
+  - Resolución: tomé la versión de develop tal cual. Ya cubre un Customer con solo un Tenant y uno con solo un Product. Cada caso
+  verifica el 422, el mensaje de error y que el borrado funciona al quitar la asociación. Mi versión, con el Tenant y el build
+  desplegado, queda duplicada por esas pruebas. Incluye además la opción de Eli (Customer que solo posee un Product), así que no la
+  agregué.
+  - Colisión extra que git no marcó: ExpectedErrors.ts quedó con CustomerErrors declarado dos veces (el de develop y el mío). pnpm
+  check falló con TS2451. Eliminé el duplicado mío, que ya no se usa.
+  - Archivos fusionados sin conflicto: ApiClientActions.test.ts, ExpectedErrors.ts, actions.ts, types.ts y TenantDataHelper.ts.
+  Comparé las líneas que el PR aportaba a cada uno antes y después del merge y son idénticas, así que no se perdió nada.
+  
+  Las cinco observaciones
+  1. CustomerDeletes: ya no hay prueba propia. El diff de ese archivo contra origin/develop es de 0 líneas. La versión de develop
+  sigue el patrón de ClusterDeletes y sus títulos dicen exactamente lo que verifican.
+  2. TenantCreation:
+    - createTenant acepta ahora shortName, y su JSDoc lo documenta.
+    - Sin la opción conserva el comportamiento anterior (nombre único generado), así que los demás consumidores no cambian.
+    - La prueba "a short name can repeat in another cluster…" usa el builder, y desapareció el cleanup.step manual.
+  
+  3. TenantProductBuilds: apliqué el suggestion de Eli al encabezado. Quité la frase sobre ADR-005 y la de "los tres primeros nombran
+  su Test Case".
+  4. PATCH de Tenants: los escenarios se llaman ahora "Update only name" y "Update only shortName". Coinciden con "Update only
+  customerId" y "Update only clusterId", y con lo que la prueba asserta: los demás campos conservan su valor.
+  5. @pbi-433818: no lo toqué.
+  
+  Validación
+  - pnpm check: pasa (0 errores, 32 warnings). El primer intento falló por el CustomerErrors duplicado, ya corregido. El único warning
+  en archivos que toqué es expect-expect en Tenants.test.ts:148. Esa línea no está en mi diff, pero no la comparé contra develop.
+  También pasó el tag check, con 674 tests.
+  - API E2E completo (--project=api, stack reconstruido con develop): 509 passed, 0 failed, 0 flaky, 0 skipped. Incluye
+  CustomerDeletes de develop y los archivos que edité.
+  - infios-sdlc pr-check --base develop --pr 411: todos los checks pasan salvo dos.
+    - Falla ai-review (locked), porque no existe el check run "sdlc-review" sobre el head bcc5fd5c. Debe volver a correrse tras el
+  push.
+    - approval queda en WARN por falta de aprobación.
+  
+  - No ejecuté un review independiente nuevo.
+  
+  Pendientes que requieren decisión
+  - TC 423637 y el tag @pbi-416197: no pude leer ese Test Case porque no hay credenciales de ADO en esta sesión. Por el código,
+  HasAnyRelationship rechaza el borrado con cualquier Tenant o Product, así que la cobertura de develop prueba el mismo
+  comportamiento. Pero las pruebas de develop no llevan @pbi-416197, y el tag que tenía mi prueba se perdió para el borrado de
+  Customer. Puedo añadirlo a la fila "a customer with only a tenant" de develop. Es una prueba ajena, así que no la modifiqué sin tu
+  autorización.
+  - Matriz del PR: la fila 423637 debe dejar de decir "CustomerDeletes.test.ts: New coverage". Propongo "Covered by existing
+  CustomerDeletes.test.ts (AB#518932); logging excluded". Además, la sección de Validation dice "430 passed" y ahora son 509.
+  
+  Dime si añado el tag, si hago el commit del merge más los cambios, y cuándo hacer el push.
+ 
+▸ Credits: turn 7.77 • session 7.77 | Time: 8m 59s
 
-Rama:
-pbi/518928_automate-manual-tenants-api-test-cases-in-playwright
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 10%                                                                /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-Ya ejecuté git fetch origin correctamente.
-
-Objetivo: resolver todos los comentarios de Eli Kramme y el conflicto con develop, sin ampliar el alcance del PBI.
-
-FEEDBACK DE ELI:
-
-1. CustomerDeletes.test.ts:
-HasAnyRelationship rechaza el DELETE cuando el Customer tiene cualquier Tenant o Product asociado. La preparación del Product Build y su asociación no contribuyen a verificar ese comportamiento.
-Eli solicita simplificar la prueba siguiendo el patrón de ClusterDeletes y corregir su título para que describa exactamente lo que verifica.
-También menciona como opción cubrir un Customer que únicamente posee un Product. No agregues esa cobertura sin justificar su necesidad dentro del alcance y revisar si ya existe.
-
-2. TenantCreation.test.ts:
-Extender createTenant para aceptar una opción shortName.
-Reutilizar el builder en lugar de crear el Tenant inline y registrar manualmente el cleanup.
-Seguir las instrucciones del API README y preservar el comportamiento de los consumidores existentes.
-
-3. TenantProductBuilds.test.ts:
-Eliminar la afirmación incorrecta de que ADR-005 establece mantener los Test Case IDs fuera del código.
-ADR-005 únicamente rechazó el tag @tc-.
-Mantener los IDs fuera del código fue una decisión específica de AB#518928.
-
-4. Tenants PATCH:
-Corregir los nombres de escenarios "(remove all others)" para que correspondan exactamente con sus aserciones actuales.
-
-5. Tag @pbi-433818:
-NO modificarlo. Eli indicó expresamente dejarlo como está y resolverá la inconsistencia de la regla por separado.
-
-CONFLICTO:
-GitHub reporta un conflicto con develop en:
-e2e/api/tests/CustomerDeletes.test.ts
-
-Revisa ambas versiones y el historial para resolverlo siguiendo el flujo Git establecido en el repositorio.
-Preserva el trabajo incorporado por otros desarrolladores.
-Comprueba si develop ya contiene la cobertura requerida para TC 423637. Evita duplicarla.
-No utilices force push ni descartes cambios de terceros.
-
-REGLAS OBLIGATORIAS:
-
-- Lee los READMEs, ADRs e instrucciones SDLC aplicables.
-- Revisa el código productivo que ejercitan las pruebas.
-- Reutiliza builders, helpers y patrones existentes.
-- Detecta falsos positivos, preparaciones innecesarias, aserciones débiles, títulos imprecisos y cobertura duplicada.
-- No modifiques código productivo ni amplíes el alcance.
-- No alteres Test Cases previamente automatizados fuera del alcance autorizado.
-- Conserva la trazabilidad y señala si la matriz del PR requiere alguna actualización.
-- No asumas ni inventes información. Si existe una duda que no puedas resolver con evidencia del repositorio, consulta antes de continuar.
-- Código y comentarios en inglés. Respuestas en español.
-
-VALIDACIÓN:
-
-Ejecuta pnpm check, el proyecto API E2E completo y los gates SDLC aplicables.
-
-Revisa el diff final contra origin/develop y confirma con evidencia que las cinco observaciones fueron atendidas, que el conflicto está resuelto y que la cobertura requerida no se perdió.
-
-Entrega los cambios realizados, resultados reales de las validaciones y cualquier pendiente.
-
-No hagas commit, push, merge del PR, cambios en ADO ni resuelvas conversaciones de GitHub hasta recibir mi autorización.
+›  ask a question or describe a task ↵
