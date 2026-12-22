@@ -1,1 +1,1 @@
-Reused the existing CustomerDeletes tests from develop, which verify the tenant-only and product-only scenarios independently. Removed the redundant deployed build setup and updated the traceability matrix accordingly.
+Extended createTenant with an optional shortName parameter and reused the builder, eliminating the manual cleanup step while preserving existing behavior.
