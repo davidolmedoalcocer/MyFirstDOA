@@ -1,10 +1,62 @@
-SWATH: 4
+Trabajaremos exclusivamente en AB#518928 y PR #411.
 
-What's Up:
-Completed the implementation and validation of AB#486117 — Enforce OData MaxTop limit to prevent unbounded query results. Created PR #415, with all 10 CI checks passing. Completed the initial technical investigation for AB#486127 — Add timeout and connection limits to SSE deployment events endpoint.
+Rama:
+pbi/518928_automate-manual-tenants-api-test-cases-in-playwright
 
-Top Priority:
-Begin implementing AB#486127 following the acceptance criteria and existing architecture. Follow up on PR #415 and address any review feedback.
+Ya ejecuté git fetch origin correctamente.
 
-Blockers:
-No blockers.
+Objetivo: resolver todos los comentarios de Eli Kramme y el conflicto con develop, sin ampliar el alcance del PBI.
+
+FEEDBACK DE ELI:
+
+1. CustomerDeletes.test.ts:
+HasAnyRelationship rechaza el DELETE cuando el Customer tiene cualquier Tenant o Product asociado. La preparación del Product Build y su asociación no contribuyen a verificar ese comportamiento.
+Eli solicita simplificar la prueba siguiendo el patrón de ClusterDeletes y corregir su título para que describa exactamente lo que verifica.
+También menciona como opción cubrir un Customer que únicamente posee un Product. No agregues esa cobertura sin justificar su necesidad dentro del alcance y revisar si ya existe.
+
+2. TenantCreation.test.ts:
+Extender createTenant para aceptar una opción shortName.
+Reutilizar el builder en lugar de crear el Tenant inline y registrar manualmente el cleanup.
+Seguir las instrucciones del API README y preservar el comportamiento de los consumidores existentes.
+
+3. TenantProductBuilds.test.ts:
+Eliminar la afirmación incorrecta de que ADR-005 establece mantener los Test Case IDs fuera del código.
+ADR-005 únicamente rechazó el tag @tc-.
+Mantener los IDs fuera del código fue una decisión específica de AB#518928.
+
+4. Tenants PATCH:
+Corregir los nombres de escenarios "(remove all others)" para que correspondan exactamente con sus aserciones actuales.
+
+5. Tag @pbi-433818:
+NO modificarlo. Eli indicó expresamente dejarlo como está y resolverá la inconsistencia de la regla por separado.
+
+CONFLICTO:
+GitHub reporta un conflicto con develop en:
+e2e/api/tests/CustomerDeletes.test.ts
+
+Revisa ambas versiones y el historial para resolverlo siguiendo el flujo Git establecido en el repositorio.
+Preserva el trabajo incorporado por otros desarrolladores.
+Comprueba si develop ya contiene la cobertura requerida para TC 423637. Evita duplicarla.
+No utilices force push ni descartes cambios de terceros.
+
+REGLAS OBLIGATORIAS:
+
+- Lee los READMEs, ADRs e instrucciones SDLC aplicables.
+- Revisa el código productivo que ejercitan las pruebas.
+- Reutiliza builders, helpers y patrones existentes.
+- Detecta falsos positivos, preparaciones innecesarias, aserciones débiles, títulos imprecisos y cobertura duplicada.
+- No modifiques código productivo ni amplíes el alcance.
+- No alteres Test Cases previamente automatizados fuera del alcance autorizado.
+- Conserva la trazabilidad y señala si la matriz del PR requiere alguna actualización.
+- No asumas ni inventes información. Si existe una duda que no puedas resolver con evidencia del repositorio, consulta antes de continuar.
+- Código y comentarios en inglés. Respuestas en español.
+
+VALIDACIÓN:
+
+Ejecuta pnpm check, el proyecto API E2E completo y los gates SDLC aplicables.
+
+Revisa el diff final contra origin/develop y confirma con evidencia que las cinco observaciones fueron atendidas, que el conflicto está resuelto y que la cobertura requerida no se perdió.
+
+Entrega los cambios realizados, resultados reales de las validaciones y cualquier pendiente.
+
+No hagas commit, push, merge del PR, cambios en ADO ni resuelvas conversaciones de GitHub hasta recibir mi autorización.
