@@ -1,45 +1,74 @@
-La revisión independiente de sdlc-reviewer confirmó que
-las cuatro correcciones de Eli son correctas en el working
-tree, pero cinco archivos quedaron sin stage.
+• Las dos correcciones están hechas y los cinco archivos están en staging. El índice no tiene conflictos ni diferencias con el working
+  tree, y pnpm check pasa.
+  
+  Correcciones
+  1. Título del PATCH: ahora es PATCH updates only the fields it sends (Tenants.test.ts:70). Los nombres de escenario "Update only
+  name" y "Update only shortName" no cambiaron.
+  2. Encabezado de TenantProductBuilds.test.ts: quité "The first Test Cases". Ahora dice: "The tests that automate a manual ADO Test
+  Case carry the tags of the PBIs that Test Case is linked to. Some of those Test Cases used the retired api/TenantProduct endpoint,
+  which these tests run against its replacement."
+    - Conservé la primera frase de Eli.
+    - El archivo no menciona ADR-005 (0 coincidencias en el índice).
+    - "Some of those" es mi redacción, no la de Eli. Se apoya en los comentarios ADO Test Case 415676, 415677 y 430234 del archivo, y
+  no verifiqué en ADO cuáles de esos casos usaban el endpoint retirado. Si prefieres el texto exacto de Eli con otra palabra en lugar
+  de "first", dímelo.
+  
+  Estado del índice
+  - Staging: agregué los cinco archivos pedidos (TenantDataHelper.ts, TenantCreation.test.ts, TenantProductBuilds.test.ts,
+  Tenants.test.ts, ExpectedErrors.ts).
+  - Working tree vs. índice: git diff está vacío, así que no hay cambios sin stage.
+  - Archivos sin seguimiento: git status --short | grep '^??' no muestra ninguno.
+  - Conflictos: git diff --diff-filter=U está vacío y no hay marcadores <<<<<<<, ======= ni >>>>>>> en e2e.
+  - CustomerErrors: hay una sola declaración (ExpectedErrors.ts:319), tanto en el working tree como en el índice.
+  - CustomerDeletes.test.ts: el diff staged contra origin/develop es de 0 líneas, es decir, es el de develop sin cambios.
+  - Merge: sigue en curso (.git/MERGE_HEAD presente), sin commit.
+  - Tags: @pbi-416158 y @pbi-433818 no se modificaron.
+    - La única línea con @pbi-433818 que el diff contra develop quita es la firma del test DELETE de Tenants. El test conserva el tag,
+  ahora en un array junto a @pbi-416197, que venía del trabajo original del PR.
+    - Tampoco agregué @pbi-416197 a CustomerDeletes.test.ts.
+  
+  Diff staged contra origin/develop (e2e)
+  
+  11 archivos, 426 inserciones y 49 eliminaciones:
+  
+  ┌───────────────────────────────────┬────────┐
+  │ Archivo                           │ Líneas │
+  ├───────────────────────────────────┼────────┤
+  │ TenantProdBuildsDataHelper.ts     │ 24     │
+  ├───────────────────────────────────┼────────┤
+  │ TenantDataHelper.ts               │ 12     │
+  ├───────────────────────────────────┼────────┤
+  │ ApiClientActions.test.ts          │ 21     │
+  ├───────────────────────────────────┼────────┤
+  │ TenantCreation.test.ts            │ 115    │
+  ├───────────────────────────────────┼────────┤
+  │ TenantProductBuildDeletes.test.ts │ 37     │
+  ├───────────────────────────────────┼────────┤
+  │ TenantProductBuildUpdates.test.ts │ 56     │
+  ├───────────────────────────────────┼────────┤
+  │ TenantProductBuilds.test.ts       │ 62     │
+  ├───────────────────────────────────┼────────┤
+  │ Tenants.test.ts                   │ 87     │
+  ├───────────────────────────────────┼────────┤
+  │ ExpectedErrors.ts                 │ 36     │
+  ├───────────────────────────────────┼────────┤
+  │ actions.ts                        │ 17     │
+  ├───────────────────────────────────┼────────┤
+  │ types.ts                          │ 8      │
+  └───────────────────────────────────┴────────┘
+  
+  pnpm check
+  
+  Salida 0, con 0 errores y 32 warnings preexistentes que no toqué. Prettier no reporta diferencias. El tag check pasó con 674 tests,
+  cada uno con un tag @pbi- y uno de área.
+  
+  No ejecuté la API E2E completa, como pediste. La última ejecución (509 passed) fue antes de estos dos cambios de texto, que no
+  alteran el comportamiento. No hice commit, push ni cambios en GitHub o ADO.
+ 
+▸ Credits: turn 1.78 • session 9.56 | Time: 34s
 
-Resuelve los siguientes hallazgos:
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 11%                                                                /workspaces/dev-portal ·
+(pbi/518928_automate-manual-tenants-api-test-cases-in-playwright)
 
-1. Corrige el título del test PATCH a:
-   "PATCH updates only the fields it sends"
-
-2. Corrige la redacción del encabezado de
-   TenantProductBuilds.test.ts para eliminar la referencia
-   ambigua "The first Test Cases".
-   Respeta la sugerencia de Eli y no vuelvas a introducir
-   afirmaciones incorrectas sobre ADR-005.
-
-3. Incorpora al staging los cinco archivos pendientes:
-   - TenantDataHelper.ts
-   - TenantCreation.test.ts
-   - TenantProductBuilds.test.ts
-   - Tenants.test.ts
-   - ExpectedErrors.ts
-
-4. Verifica que el índice contiene todas las correcciones,
-   que CustomerErrors no está duplicado, que no existen
-   conflictos pendientes y que no hay diferencias entre
-   el working tree y el índice.
-
-DECISIONES:
-
-- Reutilizar CustomerDeletes.test.ts de develop.
-- No agregar @pbi-416197 sin evidencia suficiente de que
-  su requisito corresponde al comportamiento verificado.
-- No modificar @pbi-433818 ni @pbi-416158.
-- No corregir warnings preexistentes.
-- No ampliar el alcance.
-
-Confirma el diff staged final contra origin/develop y
-ejecuta pnpm check.
-
-No hagas commit, push ni cambios en GitHub o ADO.
-No repitas todavía la ejecución API completa; la
-ejecutaremos sobre el commit definitivo.
-
-Entrega evidencia del estado del índice y los resultados.
-Responde en español.
+›  ask a question or describe a task ↵
