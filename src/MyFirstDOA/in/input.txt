@@ -1,1 +1,1 @@
-Extended createTenant with an optional shortName parameter and reused the builder, eliminating the manual cleanup step while preserving existing behavior.
+Removed the incorrect ADR-005 reference from the test file header and updated the PR description to clarify that keeping Test Case IDs in the traceability matrix was a decision specific to AB#518928.
