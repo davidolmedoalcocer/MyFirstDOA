@@ -1,3 +1,11 @@
-Hi Jayati,
+Hi Charletta, good morning!
 
-Following Chris's recommendation, I will test the Alpine base images in DEV to verify whether they resolve the container vulnerabilities and ensure TrackGuardPortal continues to work as expected. Once testing is complete, I will restore the previous version and share the results.
+Chris Biggs recommended testing the .NET 10 Alpine base image to address the container vulnerabilities reported by Snyk in TrackGuardPortal.
+
+The intention is to temporarily deploy this change in DEV, validate the security scan results and application functionality, and then roll back to the original Ubuntu-based image.
+
+Could you please review and approve my PR if this testing can proceed during the change freeze?
+
+https://dev.azure.com/lsnatgen/Enterprise/_git/DS.Web.TrackGuardPortal/pullrequest/19967
+
+Thank you for your help!
