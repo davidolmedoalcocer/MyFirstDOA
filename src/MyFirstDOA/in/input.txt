@@ -1,173 +1,30 @@
-• Resultado del /dev:pr-check sobre 74bbdb50 (AB#486127): WARN
-  
-  Ningún control bloquea el PR. Los secretos y los marcadores de conflicto, que son los únicos que lo detendrían, pasan. Los avisos
-  (WARN) son controles que no pueden cumplirse aquí y hay que declararlos en el cuerpo del PR.
-  
-  No modifiqué ni creé archivos. Comprobé con find -newer que nada se escribió en el repositorio durante la revisión, y git status
-  sigue limpio. No activé external_review, no hice amend ni push y no creé el PR.
-  
-  Rama de destino: develop, según source_control.develop_branch y la estrategia gitflow. El diff confirmado contra la base común
-  4ea435d9 tiene 10 archivos, 557 inserciones y 32 eliminaciones, sin cambios sin confirmar.
-  
-  ┌─────┬──────────────────────────┬────────┬───────────────────────────────────────────────────────────────────────────────────┐
-  │ #   │ Control                  │ Estado │ Justificación                                                                     │
-  ├─────┼──────────────────────────┼────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ 1   │ Secretos ([secrets])     │ PASS   │ pr-check: no hay secretos ni archivos .env en el diff.                            │
-  ├─────┼──────────────────────────┼────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ 2   │ Marcadores de conflicto  │ PASS   │ pr-check: ninguno.                                                                │
-  ├─────┼──────────────────────────┼────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ 3   │ Referencia al work item  │ PASS   │ El asunto es [AB#486127] fix(api): ….                                             │
-  ┌─────┬────────────────────┬────────┬─────────────────────────────────────────────────────────────────────────────────────────┐
-  │ #   │ Control            │ Estado │ Justificación                                                                           │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 1   │ Secretos           │ PASS   │ pr-check: no hay secretos ni archivos .env en el diff.                                  │
-  │     │ ([secrets])        │        │                                                                                         │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 2   │ Marcadores de      │ PASS   │ pr-check: ninguno.                                                                      │
-  │     │ conflicto          │        │                                                                                         │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 3   │ Referencia al work │ PASS   │ El asunto es [AB#486127] fix(api): ….                                                   │
-  │     │ item en el commit  │        │                                                                                         │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 4   │ Nombre de rama     │ PASS   │ branch-naming.cjs check --flow feature-development y pr-check coinciden: sigue el       │
-  │     │                    │        │ patrón pbi/.                                                                            │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 5   │ Tamaño del PR      │ WARN   │ 589 líneas cambiadas, por encima de max_pr_size 500 (es un aviso, no un bloqueo). El    │
-  │     │                    │        │ código de producción suma 236 líneas; el resto son pruebas. Dividirlo separaría la      │
-  │     │                    │        │ implementación de sus pruebas, así que recomiendo un solo PR y declararlo.              │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 6   │ Código con pruebas │ PASS   │ [tests-with-code]: el diff incluye cambios en las pruebas.                              │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 7   │ TODO/FIXME,        │ PASS   │ Ninguno nuevo; no se añadieron TODO/FIXME.                                              │
-  │     │ pruebas omitidas,  │        │                                                                                         │
-  │     │ anti-patrones de   │        │                                                                                         │
-  │     │ prueba, locators   │        │                                                                                         │
-  │     │ frágiles           │        │                                                                                         │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 8   │ Comando de pruebas │ WARN   │ testing.test_command is not configured. El skill indica no inventar un comando y        │
-  │     │ configurado        │        │ preguntar, así que no ejecuté una suite nueva. La evidencia disponible: la suite        │
-  │     │                    │        │ completa con el comando de CI dio 2041 aprobadas y 0 fallos sobre el mismo código       │
-  │     │                    │        │ ejecutable, y las 22 pruebas afectadas pasaron después del renombrado. CI las ejecutará │
-  │     │                    │        │ sobre el PR.                                                                            │
-  ├─────┼────────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ 9   │ Cobertura          │ PASS   │ pr-check --coverage contra el informe de esa ejecución dio PASS. Totales: 90,4 % de     │
-  │     │                    │        │ líneas y 77,29 % de ramas, frente a los mínimos del equipo de 80 % y 70 %. Código       │
-  │     │                    │        │ nuevo: 98,6 % frente al mínimo de 90 %. El informe es anterior al commit; los cambios   │
-  ┌─────┬─────────────────┬────────────────────────┬────────────────────────────────────────────────────────────────────────────┐
-  │ #   │ Control         │ Estado                 │ Justificación                                                              │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 1   │ Secretos        │ PASS                   │ pr-check: no hay secretos ni archivos .env en el diff.                     │
-  │     │ ([secrets])     │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 2   │ Marcadores de   │ PASS                   │ pr-check: ninguno.                                                         │
-  │     │ conflicto       │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 3   │ Referencia al   │ PASS                   │ El asunto es [AB#486127] fix(api): ….                                      │
-  │     │ work item en el │                        │                                                                            │
-  │     │ commit          │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 4   │ Nombre de rama  │ PASS                   │ branch-naming.cjs check --flow feature-development y pr-check coinciden:   │
-  │     │                 │                        │ sigue el patrón pbi/.                                                      │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 5   │ Tamaño del PR   │ WARN                   │ 589 líneas cambiadas, por encima de max_pr_size 500 (es un aviso, no un    │
-  │     │                 │                        │ bloqueo). El código de producción suma 236 líneas; el resto son pruebas.   │
-  │     │                 │                        │ Dividirlo separaría la implementación de sus pruebas, así que recomiendo   │
-  │     │                 │                        │ un solo PR y declararlo.                                                   │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 6   │ Código con      │ PASS                   │ [tests-with-code]: el diff incluye cambios en las pruebas.                 │
-  │     │ pruebas         │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 7   │ TODO/FIXME,     │ PASS                   │ Ninguno nuevo; no se añadieron TODO/FIXME.                                 │
-  │     │ pruebas         │                        │                                                                            │
-  │     │ omitidas,       │                        │                                                                            │
-  │     │ anti-patrones   │                        │                                                                            │
-  │     │ de prueba,      │                        │                                                                            │
-  │     │ locators        │                        │                                                                            │
-  │     │ frágiles        │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 8   │ Comando de      │ WARN                   │ testing.test_command is not configured. El skill indica no inventar un     │
-  │     │ pruebas         │                        │ comando y preguntar, así que no ejecuté una suite nueva. La evidencia      │
-  │     │ configurado     │                        │ disponible: la suite completa con el comando de CI dio 2041 aprobadas y 0  │
-  │     │                 │                        │ fallos sobre el mismo código ejecutable, y las 22 pruebas afectadas        │
-  │     │                 │                        │ pasaron después del renombrado. CI las ejecutará sobre el PR.              │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 9   │ Cobertura       │ PASS                   │ pr-check --coverage contra el informe de esa ejecución dio PASS. Totales:  │
-  │     │                 │                        │ 90,4 % de líneas y 77,29 % de ramas, frente a los mínimos del equipo de 80 │
-  │     │                 │                        │ % y 70 %. Código nuevo: 98,6 % frente al mínimo de 90 %. El informe es     │
-  │     │                 │                        │ anterior al commit; los cambios posteriores solo afectan a comentarios     │
-  │     │                 │                        │ (con el mismo número de líneas) y al nombre de una prueba.                 │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 10  │ Pruebas de      │ WARN                   │ Las E2E no se ejecutan en local: se validan en la CI del PR (R7). El gate  │
-  │     │ integración y   │                        │ exige require_integration_tests, pero testing.types.integration está en    │
-  │     │ E2E exigidas    │                        │ false en la configuración del repositorio.                                 │
-  │     │ por el gate     │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 11  │ Revisión        │ SKIP                   │ external_review no está activado en ninguna capa de configuración; el      │
-  │     │ externa prxref  │                        │ skill dice que con prxref desactivado esos pasos no se ejecutan. prxref    │
-  │     │ ([prxref-review │                        │ gate sale con código 1 solo por no prxref run on this branch yet. Sus tres │
-  │     │ ], pasos 5 y 6) │                        │ hallazgos de revisión constan como [reviewer fixed] (rv-1588463de3,        │
-  │     │                 │                        │ rv-06972bad8d, rv-7b688164c9), sin rojos abiertos.                         │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 12  │ Autorrevisión   │ PASS                   │ Sin TODO ni secretos, y sin llamadas externas nuevas. El único log nuevo   │
-  │     │ de código, que  │                        │ usa LogSanitizer. No hay paquetes nuevos ni cambios de rutas o atributos   │
-  │     │ sustituye a     │                        │ de autorización. Métodos: StreamEvents tiene 19 líneas; la sobrecarga con  │
-  │     │ prxref          │                        │ timeout y heartbeat tiene 49, con una complejidad ciclomática que estimé a │
-  │     │                 │                        │ mano en unos 8, por debajo del umbral de 15.                               │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 13  │ Autorrevisión   │ PASS, con una salvedad │ El 429 se envía antes de suscribirse y sin cabeceras SSE, y el permiso se  │
-  │     │ de seguridad    │                        │ libera en toda salida. No hay riesgo de SQL, XSS ni inyección de comandos, │
-  │     │                 │                        │ y no se registran datos sensibles. La salvedad: el endpoint no autentica   │
-  │     │                 │                        │ el customerId. Es un problema anterior al PBI que excluiste como F1–F3 y   │
-  │     │                 │                        │ no lo introduce este cambio.                                               │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 14  │ Análisis de     │ WARN                   │ El gate exige require_security_scan, pero en local no hay herramienta      │
-  │     │ seguridad SAST  │                        │ configurada (static_analysis: none). El escaneo Wiz que añadió #407 en     │
-  │     │                 │                        │ develop debería ejecutarse en la CI del PR.                                │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 15  │ Estado de la    │ PASS                   │ La rama está 17 commits por detrás del develop remoto (5937b7d1). Ninguno  │
-  │     │ rama frente al  │                        │ toca nuestros archivos y git merge-tree no encuentra conflictos. Descargué │
-  │     │ destino         │                        │ esos objetos sin mover referencias locales.                                │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 16  │ Estado del work │ SKIP                   │ Desconocido y sin efecto bloqueante: no hay MCP de ADO conectado y         │
-  │     │ item (paso 8)   │                        │ workitem get responde No configured ADO REST credentials.                  │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 17  │ Revisión de IA  │ SKIP                   │ Con --no-pr, se comprueban cuando el PR exista.                            │
-  │     │ y aprobaciones  │                        │                                                                            │
-  │     │ sobre el PR     │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 18  │ Lenguaje de     │ SKIP                   │ Todavía no hay cuerpo de PR, y el diff no toca archivos de contexto.       │
-  │     │ afirmaciones y  │                        │                                                                            │
-  │     │ presupuesto de  │                        │                                                                            │
-  │     │ contexto        │                        │                                                                            │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 19  │ Evidencia de    │ SKIP                   │ El resultado es not-applicable: no hay archivos de frontend en el diff y   │
-  │     │ navegador       │                        │ los AC no cuentan como criterios de UI. Evalué la función decideEvidence   │
-  │     │ (pr-evidence,   │                        │ del helper en memoria, porque decide escribe decision.json. La validación  │
-  │     │ paso 11)        │                        │ manual de AC05 ya consta en rv-06972bad8d.                                 │
-  ├─────┼─────────────────┼────────────────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 20  │ Runtime A/B     │ SKIP                   │ El repositorio no tiene configuración de pr-ab: pr-ab info responde no     │
-  │     │ (pr-ab, paso    │                        │ .infios/pr-ab.json in this repo. No ejecuté cev --decide, porque escribe   │
-  │     │ 12, opcional)   │                        │ step.json.                                                                 │
-  └─────┴─────────────────┴────────────────────────┴────────────────────────────────────────────────────────────────────────────┘
-  
-  Avisos que debe declarar el cuerpo del PR
-  
-  1. Tamaño: 589 líneas, por encima de 500; la mayor parte son pruebas.
-  2. Comando de pruebas: testing.test_command no está configurado. La evidencia de pruebas viene del comando de CI.
-  3. Pruebas E2E: pendientes de la CI del PR (R7).
-  4. SAST: sin herramienta local; se confía en el escaneo Wiz de la CI.
-  5. prxref: no aplica, porque external_review está desactivado. La revisión la hizo un revisor, con tres hallazgos corregidos.
-  
-  Pendiente para ti
-  
-  - Comando de pruebas: confirma si quieres que use el comando de CI (dotnet test … /p:CollectCoverage=true) para generar evidencia
-  nueva sobre 74bbdb50, o si basta con la CI del PR.
-  - PR: cuando lo autorices, lo preparo con el título [AB#486127] fix(api): add SSE timeout and connection limits. La primera línea
-  del cuerpo será Work item: AB#486127, seguida del walkthrough y de estos avisos. Después lo enlazo al work item.
- 
-▸ Credits: turn 24.79 • session 208.36 | Time: 2m 48s
+Work item: AB#486127
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · medium · ◑ 37%                /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+## Summary
 
-›  ask a question or describe a task ↵
+- Added a configurable SSE connection timeout (default: 30 minutes).
+- Limited concurrent connections to five per customer by default, returning HTTP 429 when the limit is reached.
+- Added heartbeat comments every 30 seconds.
+- Ensured connection resources are released on disconnection or timeout.
+- Preserved existing frontend and ReferenceStatus behavior.
+
+## Validation
+
+- Backend tests: 2,041 passed, 0 failed, 17 pre-existing skipped.
+- Release build passed.
+- Line coverage: 90.4%.
+- Branch coverage: 77.29%.
+- Independent code review completed; all three findings resolved.
+
+### Manual validation (AC05)
+
+- **Claim:** The frontend reconnects automatically after a timeout and continues receiving events.
+- **Evidence:** Verified in Chrome using a temporary 10-second timeout. Multiple successful reconnections occurred without refreshing the page, and a deployment Draft event was received.
+- **Verdict:** PASS. Original configuration restored.
+
+## PR Check
+
+- PR size exceeds the recommended 500-line threshold, primarily due to test coverage.
+- Local test command is not configured; validation used the existing CI test command.
+- API E2E and security scan are pending CI validation.
+- PRXREF is disabled in the project configuration; an independent code review was completed instead.
