@@ -1,5 +1,95 @@
-[AB#518928] Automate manual Tenants API test cases in Playwright
+Autorizo la implementación del PBI AB#486127 conforme a
+la investigación técnica realizada y las siguientes decisiones.
 
-Hi team, PR #411 has been merged into develop with all 14 CI checks passing. The PBI is now in QA Ready. Automation Status for cases with excluded steps is pending confirmation.
+Acceptance Criteria:
 
-PR: https://github.com/infios-tools/dev-portal/pull/411
+AC01. SSE connections are automatically closed after a
+configurable timeout (default 30 minutes).
+
+AC02. Per-customer concurrent SSE connection limit enforced
+(e.g., max 5); excess connections receive 429.
+
+AC03. Heartbeat comment (:keepalive) sent every 30 seconds
+to detect dead connections.
+
+AC04. Connection count is decremented on disconnect
+(normal or timeout).
+
+AC05. Existing frontend SSE consumer handles reconnection
+after server-side timeout gracefully.
+
+AC06. Unit test verifies timeout behavior and connection
+limit enforcement.
+
+Decisiones autorizadas:
+
+- Timeout configurable de 30 minutos por defecto.
+- Límite configurable de cinco conexiones por customerId.
+- Reutilizar PartitionedRateLimiter y ConcurrencyLimiter
+  de .NET.
+- Heartbeat cada 30 segundos.
+- Reutilizar el mecanismo existente de reconexión frontend
+  si cumple AC05.
+- Reutilizar la infraestructura de pruebas existente.
+
+Restricciones:
+
+- No implementar un límite global de conexiones.
+- No agregar nuevas dependencias, incluyendo
+  Microsoft.Extensions.TimeProvider.Testing, sin autorización.
+- No modificar el comportamiento de ReferenceStatus.
+- No incorporar event replay ni reintentos personalizados
+  ante HTTP 429.
+- No corregir hallazgos preexistentes fuera del alcance.
+- No realizar refactorizaciones innecesarias.
+
+Implementa la solución mínima siguiendo la arquitectura,
+documentación y convenciones identificadas en la investigación.
+
+Verifica especialmente:
+
+- Thread safety y adquisición atómica de permisos.
+- Independencia del límite entre diferentes clientes.
+- Lifetime adecuado del limitador.
+- Liberación de permisos y suscripciones exactamente una vez.
+- Propagación correcta del CancellationToken enlazado.
+- Liberación de recursos ante desconexiones, timeout
+  y excepciones.
+- HTTP 429 antes de iniciar la respuesta SSE y sin crear
+  una suscripción rechazada.
+- Finalización normal del stream ante el timeout.
+- Ausencia de escrituras concurrentes entre heartbeats
+  y eventos de deployment.
+- Compatibilidad con los consumidores existentes.
+
+Implementa y ejecuta las pruebas unitarias pertinentes,
+reutilizando helpers, fixtures y patrones existentes.
+
+Evita pruebas redundantes, falsos positivos, esperas
+arbitrarias y pruebas inestables.
+
+Si la infraestructura existente no permite comprobar
+el comportamiento temporal de manera suficientemente
+fiable, presenta evidencia y solicita autorización antes
+de incorporar una dependencia o nueva infraestructura.
+
+Comprueba las validaciones aplicables del repositorio.
+
+Al finalizar, presenta:
+
+1. Resumen de la implementación.
+2. Archivos modificados y justificación.
+3. Matriz de cumplimiento AC01-AC06 con evidencia.
+4. Pruebas agregadas o modificadas y sus resultados.
+5. Resultados de las validaciones ejecutadas.
+6. Riesgos, limitaciones y verificaciones pendientes.
+
+No declares cumplido un criterio sin evidencia.
+
+No hagas commit, push ni cambios administrativos.
+
+No asumas ni omitas información relevante. Si encuentras
+una duda que impida cumplir el PBI, detente y consulta.
+
+Responde en español. Todo el código, nombres técnicos
+y comentarios deben estar en inglés.
