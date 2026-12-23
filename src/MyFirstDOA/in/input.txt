@@ -1,14 +1,62 @@
-Continúa con la segunda fase de validación de AB#486126.
+• La segunda fase pasó. La imagen Release no contiene el middleware (AC2) y las 516 pruebas E2E de API pasaron contra ella en Testing
+  (AC4). No modifiqué código, CI ni configuración, no eliminé volúmenes, no cambié permisos y no hice commit ni push. El árbol de
+  trabajo solo muestra los 3 archivos del PBI.
+  
+  Verificación del diff
+  
+  git -c core.whitespace=cr-at-eol diff --check terminó con código 0 y sin avisos.
+  
+  AC2: la imagen Release no contiene el middleware
+  
+  - Construcción: docker compose -p dev-portal-testing -f docker-compose-testing.yml build dev-portal-service. Usa el src/Dockerfile
+  existente. El log muestra que [build 6/6] RUN dotnet publish -c Release -o /app/publish se ejecutó y no vino de caché. La imagen
+  resultante es dev-portal-service-testing:local, sha256:89e79540….
+  - Extracción de la DLL: docker create + docker cp de /app/DevPortalService.dll (928 768 bytes) a /tmp/img-publish/.
+  - Resultado de la búsqueda de TestHeaderMiddleware:
+  
+  ┌───────────────────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────┐
+  │ DLL                                                                   │ Coincidencias                                        │
+  ├───────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────┤
+  │ Imagen Release (/tmp/img-publish/DevPortalService.dll)                │ 0 (también 0 buscando en UTF-16)                     │
+  ├───────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────┤
+  │ Control positivo Debug                                                │ 2 (TestHeaderMiddleware aparece en los metadatos)    │
+  │ (/tmp/artifacts-debug/obj/DevPortalService/debug/DevPortalService.dll │                                                      │
+  │ , 1 003 520 bytes)                                                    │                                                      │
+  ├───────────────────────────────────────────────────────────────────────┼──────────────────────────────────────────────────────┤
+  │ Control de cordura: GlobalExceptionHandlerMiddleware en la imagen     │ 4, así que la búsqueda detecta nombres de middleware │
+  └───────────────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────┘
+  
+  AC4: E2E de API en Testing con esa imagen
+  
+  - Servicio: docker compose -p dev-portal-testing -f docker-compose-testing.yml up -d --no-build --wait dev-portal-service, es decir,
+  sin reconstruir. El contenedor dev-portal-service-testing quedó healthy con DOTNET_ENVIRONMENT=Testing y con la imagen
+  sha256:89e79540…, que es la que construí.
+  - Runner e2e: la imagen dev-portal-e2e-testing:local era anterior a los últimos commits de e2e/. La reconstruí con --profile e2e
+  build e2e, igual que task_e2eRun.sh. El token de ADO salió del propio e2e-common.sh.
+  - Ejecución: docker compose … --profile e2e run --no-deps --name dev-portal-e2e-run e2e pnpm exec playwright test --project=api. Es
+  el mismo comando que usa task_e2eRun.sh en su paso de ejecución.
+  - Resultado: código de salida 0 y 516 passed (14.7s). No hay pruebas fallidas, flaky ni omitidas.
+  - Qué demuestra: el middleware ya no está en la imagen, así que los headers de esas pruebas solo pueden venir del bloque Testing de
+  Program.cs. Las 516 pruebas pasando con esos headers es la evidencia del criterio.
+  
+  Fuera de lo pedido
+  - No ejecuté task_e2eStart.sh completo, porque habría reconstruido las imágenes de Tenant UI y Admin UI. Para el proyecto api solo
+  hace falta el servicio. Tampoco ejecuté tenant-ui ni admin-ui.
+  - No copié e2e/playwright-report ni e2e/test-results al repo (el script lo hace con docker cp). La salida está en /tmp/e2e-api.log.
+  - Ahora la imagen dev-portal-service-testing:local y la del e2e son las de esta rama. La del servicio la sustituí por la construida
+  desde este árbol de trabajo. Se reconstruirán solas en la siguiente ejecución de la tarea.
+  - Quedan en ejecución dev-portal-service-testing y dev-portal-liquibase-testing, ya parados, junto con el Postgres de Testing.
+  
+  Pendiente
+  
+  El AC3 no está validado todavía: falta comprobar en dotnet watch run (Debug) que el middleware sigue activo en el Dev Container. Ya
+  sé que la compilación Debug lo incluye (control positivo) y que sus 7 pruebas pasan, pero no lo he comprobado en ejecución. Dime si
+  quieres que lo haga o si preparamos el commit.
+ 
+  turn 3.32 credits · session 9.11 credits · 1m 31s
 
-- Ejecuta git -c core.whitespace=cr-at-eol diff --check para verificar el diff respetando los finales de línea originales.
-- Construye la imagen Release utilizando el mecanismo existente del stack Testing, siguiendo los README.
-- Comprueba directamente que la DLL contenida en esa imagen no incluye TestHeaderMiddleware. Utiliza la compilación Debug existente como control positivo.
-- Utiliza esa misma imagen para ejecutar las pruebas E2E de API del ambiente Testing, evitando reconstrucciones innecesarias.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 10%                                                                /workspaces/dev-portal ·
+(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
 
-Reporta los comandos, resultados y evidencia correspondiente a AC2 y AC4.
-
-No repitas las pruebas .NET ya completadas. No elimines volúmenes, no cambies permisos, no modifiques código, CI ni configuraciones sin autorización.
-
-Todo código, prueba, comentario y documentación debe estar en inglés. Las respuestas dirigidas a nosotros deben estar en español.
-
-No realices commit ni push.
+›  ask a question or describe a task ↵
