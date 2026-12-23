@@ -6,4 +6,6 @@ Hi Jayati, I tested the Alpine base image as recommended by Chris. Here are the 
 - NuGet dependencies: 0 vulnerabilities reported.
 - DEV deployment and login test: successful.
 
-Would you prefer to keep the Alpine image in DEV or roll back to the original Ubuntu image while Chris's team works on updating the base images?
+Chris mentioned that updated base images may be available next week at the earliest, subject to management approval during the holiday freeze.
+
+Given the test results, would you prefer to keep Alpine in DEV or roll back to Ubuntu until the updated base images become available?
