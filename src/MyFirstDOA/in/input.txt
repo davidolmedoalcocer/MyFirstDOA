@@ -1,10 +1,36 @@
-Estos son los criterios de aceptación originales de AB#486126:
+• Mantengo APPROVED. Los criterios literales coinciden con los que había inferido, y los cuatro están cubiertos.
+  
+  ┌─────┬──────────────────────────────────┬─────────────────────────────────────────────────────────────────────────┬──────────┐
+  │ #   │ Criterio                         │ Evidencia                                                               │ Estado   │
+  ├─────┼──────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────┤
+  │ 1   │ El middleware no se registra en  │ Program.cs:217-224 está bajo #if DEBUG. La compilación Release pasa.    │ Cubierto │
+  │     │ builds Release                   │                                                                         │          │
+  ├─────┼──────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────┤
+  │ 2   │ La imagen Docker (dotnet publish │ Dockerfile:11 publica en Release y TestHeaderMiddleware.cs está         │ Cubierto │
+  │     │ -c Release) no contiene ni       │ envuelto en #if DEBUG. El orquestador comprobó que la DLL de Release no │          │
+  │     │ ejecuta el middleware            │ lo tiene, con un control positivo en Debug.                             │          │
+  ├─────┼──────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────┤
+  │ 3   │ El dev container (dotnet watch   │ docker-compose.yml:113 usa dotnet watch run, que compila en Debug. El   │ Cubierto │
+  │     │ run) conserva el middleware      │ orquestador reportó la ejecución en el dev container con inyección      │          │
+  │     │                                  │ correcta de headers.                                                    │          │
+  ├─────┼──────────────────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────┤
+  │ 4   │ Las pruebas de integración en    │ El bloque Testing de Program.cs:165-178 no cambió y sigue inyectando    │ Cubierto │
+  │     │ Testing siguen pasando           │ los headers. El orquestador reportó 516 E2E de API aprobadas y 2,021    │          │
+  │     │                                  │ pruebas .NET aprobadas.                                                 │          │
+  └─────┴──────────────────────────────────┴─────────────────────────────────────────────────────────────────────────┴──────────┘
+  
+  La redacción del criterio 4 coincide con lo que verifiqué. El stack de Testing se construye con el Dockerfile de Release, sin el
+  middleware, y funciona porque el bloque inline de Program.cs inyecta los headers por sí solo.
+  
+  Las recomendaciones opcionales anteriores no cambian: las 7 pruebas del middleware ya no corren en CI Release, y los comentarios
+  AB#486126 se repiten. Ninguna incumple un criterio.
+  
+  Sigue pendiente que no pude consultar el feedback previo de Eli en PRs, porque no tengo acceso a ellos desde aquí.
+ 
+  turn 0.28 credits · session 3.89 credits · 5s
 
-1. TestHeaderMiddleware is not registered in Release-configuration builds.
-2. Docker image (built with dotnet publish -c Release) does not contain or execute the middleware.
-3. Dev container (dotnet watch run) still has the middleware active for local development.
-4. Integration tests in the Testing environment continue to pass (they set headers explicitly via the Program.cs Testing block).
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-sonnet-5.5 · medium · ◔ 6%                                                            /workspaces/dev-portal ·
+(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
 
-Confirma si tu veredicto APPROVED se mantiene al contrastar estos criterios literales con la evidencia ya revisada.
-
-No repitas el análisis ni las pruebas. No modifiques archivos. Responde brevemente en español.
+›  ask a question or describe a task ↵
