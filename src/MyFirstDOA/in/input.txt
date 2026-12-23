@@ -1,154 +1,102 @@
-• He implementado el PBI y la suite backend completa pasa: 2025 pruebas aprobadas, 0 fallos y 17 omitidas, que ya se omitían antes
-  porque requieren Postgres. AC01–AC04 y AC06 tienen evidencia. AC05 queda pendiente de una observación en navegador: no pude abrir
-  Chromium en este contenedor. No hice commit, push ni cambios en ADO, y no modifiqué el frontend.
-  
-  1. Resumen de la implementación
-  
-  - Límite por customerId: se usa un PartitionedRateLimiter con un ConcurrencyLimiter por cliente, PermitLimit configurable y
-  QueueLimit = 0 (rechazo inmediato, sin cola). El limitador es un singleton, así que las ramas /admin, /customer y raíz comparten la
-  misma cuota.
-  - Orden en el controlador: primero toma el permiso, antes de suscribirse o enviar cualquier cosa. Si no hay hueco, responde 429 sin
-  cabeceras SSE. Un using devuelve el permiso en cualquier salida.
-  - Escritor SSE: hay una sobrecarga nueva de WriteServerSentEventsAsync que recibe timeout y heartbeat. Funciona así:
-    - Usa un token enlazado (petición + timeout) para todas las escrituras, la suscripción y el heartbeat.
-    - Un solo bucle escribe. Espera con Task.WhenAny al siguiente mensaje o al siguiente tick de PeriodicTimer, así que eventos y
-  heartbeats nunca se escriben a la vez.
-    - Cuando vence el timeout, el stream termina sin excepción y la respuesta acaba como un 200 normal.
-    - Si el cliente se desconecta, la cancelación se sigue propagando como antes, por el camino 499 que ya existía.
-  
-  - ReferenceStatus: su método no cambia de comportamiento. Solo moví las líneas de cabeceras a un helper privado que comparten ambos
-  métodos.
-  - Configuración: la sección DeploymentEventStream admite ConnectionTimeout (30 min por defecto), HeartbeatInterval (30 s) y
-  MaxConnectionsPerCustomer (5). Se valida al arrancar.
-  
-  2. Archivos
-  
-  ┌──────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────┐
-  ┌─────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────┐
-  │ Archivo                                     │ Cambio y motivo                                                               │
-  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ src/Api/Services/DeploymentEventStreamOptio │ Opciones con sus valores por defecto y la validación.                         │
-  │ ns.cs (nuevo)                               │                                                                               │
-  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ src/Api/Services/DeploymentEventConnectionL │ Interfaz y envoltorio del limitador del framework. Es                         │
-  │ imiter.cs (nuevo)                           │ [RegisterToDI(Singleton)] y el contenedor lo libera al apagar.                │
-  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ src/Api/Controllers/TenantDeploymentControl │ Dos dependencias nuevas en el constructor; StreamEvents (119-137) devuelve    │
-  │ ler.cs                                      │ 429 o abre el stream con límites.                                             │
-  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ src/Api/Extensions/ServerSentEventsExtensio │ La sobrecarga con timeout y heartbeat (57-105) y el helper de cabeceras.      │
-  │ ns.cs                                       │                                                                               │
-  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ src/Program.cs                              │ 8 líneas que enlazan las opciones con ValidateOnStart. Respeté los finales    │
-  │                                             │ CRLF del archivo.                                                             │
-  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ test/.../TenantDeploymentControllerStreamTe │ Las pruebas nuevas y un helper de prueba.                                     │
-  │ sts.cs                                      │                                                                               │
-  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
-  │ test/.../TenantDeploymentControllerTests.cs │ Solo los dos argumentos nuevos del constructor, en 6 sitios.                  │
-  │ , ...OwnershipTests.cs                      │                                                                               │
-  └─────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────┘
-  
-  3. Cumplimiento AC01–AC06
-  
-  ┌──────────────────────────────────────┬──────────┬────────────────────────────────────────────────────────────────────────────┐
-  │ AC                                   │ Estado   │ Evidencia                                                                  │
-  ├──────────────────────────────────────┼──────────┼────────────────────────────────────────────────────────────────────────────┤
-  ┌───────────────┬──────────┬──────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ AC            │ Estado   │ Evidencia                                                                                        │
-  ┌─────────────┬───────────────────────────┬───────────────────────────────────────────────────────────────────────────────────┐
-  │ AC          │ Estado                    │ Evidencia                                                                         │
-  ├─────────────┼───────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ AC01        │ Cumplido                  │ DeploymentEventStreamOptions.cs:16 y ServerSentEventsExtensions.cs:65-66,91-94.   │
-  │ Timeout     │                           │ Prueba ...WhenTheTimeoutElapses_EndsTheStreamNormallyAndGivesTheSlotBack.         │
-  │ configurabl │                           │ Servicio real con ConnectionTimeout=00:00:02 por variable de entorno: 200,        │
-  │ e (30 min)  │                           │ cerrado a los 2,49 s, curl exit 0.                                                │
-  ├─────────────┼───────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
-  │ AC02 Límite │ Cumplido                  │ TenantDeploymentController.cs:124-131 y                                           │
-  │ por cliente  │               │ ...AtTheLimit_Returns429... y ...CountsTheLimitPerCustomer. En el servicio real, con un     │
-  │ y 429        │               │ stream abierto: HTTP/1.1 429, Content-Length: 0, sin Content-Type; también 429 por          │
-  │              │               │ /customer (cuota compartida); otro cliente recibe 200.                                      │
-  ├──────────────┼───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC03         │ Cumplido      │ ServerSentEventsExtensions.cs:9,84-86 y DeploymentEventStreamOptions.cs:19. Prueba          │
-  │ :keepalive   │               │ ...WritesAKeepaliveCommentOnEachHeartbeat.... En el servicio real, con un intervalo de 1 s, │
-  │ cada 30 s    │               │ se observaron tres :keepalive seguidos de líneas en blanco.                                 │
-  ├──────────────┼───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC04         │ Cumplido      │ El using de TenantDeploymentController.cs:124. Pruebas de desconexión, de timeout y de      │
-  │ Decremento   │               │ fallo en StartAsync. En el servicio real, tras el timeout, la siguiente conexión del mismo  │
-  │ al           │               │ cliente recibe 200.                                                                         │
-  │ desconectar  │               │                                                                                             │
-  │ o por        │               │                                                                                             │
-  │ timeout      │               │                                                                                             │
-  ├──────────────┼───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC05         │ Pendiente     │ El servidor termina con un 200 normal y libera el permiso (verificado).                     │
-  │ Reconexión   │ (solo         │ useDeploymentEvents.ts no se modificó. Que EventSource reconecte tras un cierre normal es   │
-  │ en el        │ verifiqué la  │ lo que dice la especificación, pero no lo observé: Chromium falla con libnspr4.so: cannot   │
-  │ frontend     │ parte del     │ open shared object file.                                                                    │
-  │              │ servidor)     │                                                                                             │
-  ├──────────────┼───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ AC06 Pruebas │ Cumplido      │ Las 8 pruebas de la clase pasan (sección 4).                                                │
-  │ de timeout y │               │                                                                                             │
-  │ límite       │               │                                                                                             │
-  └──────────────┴───────────────┴─────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  4. Pruebas
-  
-  En TenantDeploymentControllerStreamTests hay 5 pruebas nuevas y 1 ampliada:
-  - Ampliada: la prueba de fallo en StartAsync ahora comprueba también que se devuelve el permiso.
-  - Nuevas:
-    - 429 sin suscripción, sin inicio y sin cuerpo.
-    - Límite independiente por cliente.
-    - Permiso devuelto tras desconexión normal (la OCE sigue propagándose).
-    - Timeout: termina sin excepción, con 200, 0 suscriptores y el permiso devuelto.
-    - Heartbeat junto a un evento: el cuerpo es exactamente una secuencia de bloques :keepalive y data: completos, con un solo data:.
-  
-  El tiempo se controla sin dependencias nuevas:
-  - Uso intervalos reales cortos (timeout de 100 ms, heartbeat de 10 ms), el mismo patrón que el CancelAfter(100 ms) de las pruebas
-  existentes.
-  - No hay esperas fijas. El heartbeat se detecta con un MemoryStream de prueba que avisa en cada escritura (unas 10 líneas en el
-  mismo archivo).
-  - Cada prueba espera un evento concreto, con un límite de 5 s que solo existe para que una regresión falle en vez de colgarse.
-  
-  Resultados:
-  - Clase: 8/8 pasan.
-  - Estabilidad: 50/50 ejecuciones sin carga y 20/20 con los 16 núcleos saturados.
-  - Mutaciones: cada uno de estos 7 cambios en el código hace fallar al menos una prueba: quitar la comprobación del límite, no
-  liberar el permiso, no absorber el timeout, no escribir el keepalive, ignorar el timeout, usar una partición global y suscribirse
-  antes del límite. Después restauré el código (verificado con cmp).
-  
-  5. Validaciones
-  
-  - Suite completa con el comando y la cobertura de CI: 2025 aprobadas, 0 fallos y 17 omitidas, frente a 2020 aprobadas en la línea
-  base. Cobertura total: 90,39 % de líneas y 77,18 % de ramas; los umbrales de CI son 60 % y 40 %.
-  - Cobertura de las líneas nuevas: 70/71 (98,6 %). Lo calculé yo sobre el cobertura de coverlet, emulando diff-cover, que no está
-  instalado. La única línea sin marcar es la del catch ... when (91), aunque esa prueba recorre ese camino.
-  - Build Release: sin advertencias en los archivos tocados. Las advertencias CS9107 de los repositorios ya existían.
-  - Espacios en blanco: git diff --check limpio, tomando CRLF como válido.
-  - Sin ejecutar: las pruebas E2E (necesitan el stack completo) y las del frontend (no hubo cambios). testing.test_command no está
-  configurado, así que usé el comando de CI.
-  
-  6. Riesgos, limitaciones y pendientes
-  
-  - AC05: hay que comprobarlo en un navegador. Una forma es levantar el servicio con DeploymentEventStream__ConnectionTimeout=00:00:10
-   y mirar en DevTools que el stream se reabre solo.
-  - Riesgos residuales aceptados (no hay replay ni reintentos propios, por las restricciones):
-    - Los eventos emitidos durante la reconexión se pierden.
-    - Una pestaña que recibe 429 queda cerrada, porque EventSource no reintenta tras una respuesta distinta de 200.
-  
-  - Riesgo preexistente que no corregí: el customerId de la ruta no se autentica. Cualquiera puede ocupar los 5 huecos de otro cliente
-  y dejarlo recibiendo 429. Además, cada 429 genera un log de nivel Warning, lo que puede inflar los logs durante un ataque.
-  - Supuestos y límites de la configuración:
-    - El límite vive en memoria y asume una sola instancia, como el broadcaster.
-    - Los cambios de configuración necesitan reiniciar el servicio.
-    - La validación solo exige valores positivos. Un timeout o intervalo de más de unos 49 días fallaría en cada petición.
-  
-  - Sin verificar: el read_timeout real de Kong, que asumo mayor de 30 s, y el orden de liberación de los leases durante el apagado.
-  - Pendiente para ti: el commit, el PR y cualquier cambio en ADO (etiquetas, estado, Tasks). Tampoco escribí artefactos de lifecycle
-  en docs/changes/.
- 
-▸ Credits: turn 37.17 • session 62.63 | Time: 18m 15s
+Realiza una revisión técnica independiente del PBI AB#486127
+— Add timeout and connection limits to SSE deployment
+events endpoint.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◔ 20%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Rama:
+pbi/486127_add-sse-timeout-and-connection-limits
 
-›  ask a question or describe a task ↵
+Revisa el diff real respecto a develop, incluyendo todos
+los archivos nuevos todavía no registrados en Git.
+
+Problema original:
+TenantDeploymentController.StreamEvents mantiene conexiones
+SSE abiertas indefinidamente, sin timeout ni límites
+de conexiones.
+
+Acceptance Criteria:
+
+AC01. SSE connections are automatically closed after a
+configurable timeout (default 30 minutes).
+
+AC02. Per-customer concurrent SSE connection limit enforced
+(e.g., max 5); excess connections receive 429.
+
+AC03. Heartbeat comment (:keepalive) sent every 30 seconds
+to detect dead connections.
+
+AC04. Connection count is decremented on disconnect
+(normal or timeout).
+
+AC05. Existing frontend SSE consumer handles reconnection
+after server-side timeout gracefully.
+
+AC06. Unit test verifies timeout behavior and connection
+limit enforcement.
+
+Decisiones autorizadas:
+
+- Timeout configurable de 30 minutos.
+- Límite configurable de cinco conexiones por customerId.
+- Reutilizar PartitionedRateLimiter y ConcurrencyLimiter.
+- Heartbeat cada 30 segundos.
+- No agregar dependencias.
+- No implementar un límite global.
+- No modificar el comportamiento de ReferenceStatus.
+- No implementar event replay ni reintentos personalizados
+  ante HTTP 429.
+- No ampliar el alcance.
+
+Resultados reportados por sdlc-dev:
+
+- 2025 pruebas backend aprobadas, 0 fallos y 17 omisiones
+  preexistentes.
+- 8/8 pruebas específicas aprobadas.
+- Cobertura global: 90.39% de líneas y 77.18% de ramas.
+- Cobertura estimada del diff: 98.6%.
+- Build Release satisfactorio.
+- AC05 pendiente de validación real en navegador.
+
+No aceptes estos resultados automáticamente como evidencia
+suficiente. Revisa el código y las aserciones reales.
+
+Verifica:
+
+1. Cumplimiento individual de los seis criterios.
+2. Arquitectura, READMEs y convenciones aplicables.
+3. Reutilización de código y ausencia de abstracciones
+   innecesarias.
+4. Thread safety, atomicidad y posibles race conditions.
+5. Lifetime del limitador y liberación de recursos.
+6. Propagación y manejo correcto de CancellationToken.
+7. HTTP 429 antes de iniciar el stream.
+8. Escritura segura de eventos y heartbeats.
+9. Validación de los valores configurables, incluyendo
+   valores que podrían provocar excepciones en ejecución.
+10. Que ReferenceStatus conserve su comportamiento.
+11. Calidad y estabilidad de las pruebas unitarias.
+12. Ausencia de duplicación, pruebas redundantes,
+    falsos positivos y cambios fuera del alcance.
+13. Compatibilidad con los consumidores frontend.
+14. Precisión de nombres y comentarios.
+
+Considera el feedback previo de Eli y Peter sobre
+reutilización, mantenibilidad, redundancia y calidad
+de las pruebas.
+
+Clasifica cada hallazgo como:
+
+- Defecto bloqueante.
+- Recomendación justificada dentro del alcance.
+- Hallazgo fuera del alcance.
+
+Sustenta cada hallazgo con archivo, línea, evidencia,
+impacto y corrección mínima recomendada.
+
+No repitas validaciones ya ejecutadas salvo que exista
+una justificación concreta.
+
+No declares AC05 cumplido sin evidencia en navegador.
+No modifiques archivos, no hagas commit, push ni cambios
+administrativos.
+
+Responde en español.
