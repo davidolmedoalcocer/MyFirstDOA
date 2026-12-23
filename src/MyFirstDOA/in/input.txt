@@ -1,7 +1,1 @@
-PR Review Request – AB#486127 – SSE Timeout and Connection Limits
-
-Hi team, AB#486127 — Add timeout and connection limits to SSE deployment events endpoint — is ready for review.
-
-PR #419: https://github.com/infios-tools/dev-portal/pull/419
-
-All 14 CI checks have passed. Thank you!
+git switch develop && git pull --ff-only origin develop
