@@ -1,85 +1,13 @@
-• Implementé los tres cambios. No compilé ni ejecuté pruebas, y no hice commit ni push. No encontré contradicciones con el
-  repositorio.
-  
-  Los cambios van en tres archivos de devPortalService: 11 líneas añadidas y 1 eliminada. Esa eliminación es la línea final sin salto
-  de línea del middleware.
-  
-  Diff
-  
-  --- a/devPortalService/src/Program.cs
-  +++ b/devPortalService/src/Program.cs
-  @@ -214,10 +214,14 @@ void ConfigureBranch(IApplicationBuilder branch)
-       branch.UseCors("DevPortalCors");
-   
-  +#if DEBUG
-  +    // AB#486126: the middleware only exists in Debug builds (dev container, dotnet watch), so a
-  +    // Release image can't inject test headers whatever its environment name is.
-       if (!app.Environment.IsProduction())
-       {
-           branch.UseMiddleware<TestHeaderMiddleware>();
-       }
-  +#endif
-  
-  --- a/devPortalService/src/Middleware/TestHeaderMiddleware.cs
-  +++ b/devPortalService/src/Middleware/TestHeaderMiddleware.cs
-  +#if DEBUG
-  +// AB#486126: compiled in Debug only, so Release images (dotnet publish -c Release) never contain it.
-   namespace DevPortalService.Middleware;
-   ...
-  -}
-  \ No newline at end of file
-  +}
-  +#endif
-  
-  --- a/devPortalService/test/Middleware.Test/TestHeaderMiddlewareTests.cs
-  +++ b/devPortalService/test/Middleware.Test/TestHeaderMiddlewareTests.cs
-  +#if DEBUG
-  +// AB#486126: the middleware is compiled in Debug only, so its tests are too.
-   using DevPortalService.Middleware;
-   ...
-   }
-  +#endif
-  
-  Mi primera edición mezcló finales de línea en Program.cs, que usa CRLF. Lo normalicé a CRLF y el diff quedó con solo las 4 líneas
-  añadidas.
-  
-  Cómo contribuye cada cambio a los criterios
-  
-  ┌────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────┐
-  │ Criterio                                       │ Cambio que lo cubre                                                         │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ No se registra en Release                      │ Program.cs: en Release la llamada UseMiddleware<TestHeaderMiddleware> no se │
-  │                                                │ compila. Conservé la condición !IsProduction() dentro del #if.              │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ La imagen no contiene ni ejecuta el middleware │ TestHeaderMiddleware.cs: la clase queda fuera de la DLL de dotnet publish   │
-  │                                                │ -c Release, que es lo que hace el Dockerfile en la línea 11. Sin esto, el   │
-  │                                                │ #if de Program.cs solo quitaría el registro y la clase seguiría en la       │
-  │                                                │ imagen.                                                                     │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ El Dev Container conserva el middleware        │ Debug define DEBUG y dotnet watch run compila en Debug. El registro y la    │
-  │                                                │ clase se compilan igual que antes.                                          │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ Testing sigue pasando                          │ No toqué el bloque Testing (Program.cs:165-179). Ese bloque ya fija los     │
-  │                                                │ headers antes de que corriera el middleware, así que no cambia el           │
-  │                                                │ comportamiento.                                                             │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ CI en Release sigue compilando                 │ TestHeaderMiddlewareTests.cs: sin esta guarda, dotnet test -c Release       │
-  │                                                │ (ci.yml:314) no compilaría porque la clase ya no existe. En Debug las 7     │
-  │                                                │ pruebas se conservan.                                                       │
-  └────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────┘
-  
-  Pendiente de verificar
-  - Startup.Test en Release: el riesgo principal sigue abierto. Esas pruebas usan Staging y hoy dependen de que el middleware inyecte
-  headers. Habría que ejecutar dotnet test -c Release para ver si alguna lo necesita.
-  - Cobertura: las pruebas del middleware ya no cuentan en Release, que es lo que mide CI. Mi duda sobre añadir un paso de Debug en CI
-  sigue abierta. No la toqué porque pediste no modificar el pipeline.
-  
-  Indícame cuándo quieres que ejecute la validación.
- 
-  turn 1.19 credits · session 3.92 credits · 28s
+Ejecuta la primera fase de validación de AB#486126:
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 7%                                                                 /workspaces/dev-portal ·
-(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
+1. Ejecuta las pruebas .NET en Release siguiendo el mismo procedimiento definido en ci.yml. Presta especial atención a Startup.Test.
+2. Ejecuta las siete pruebas existentes de TestHeaderMiddlewareTests en Debug.
+3. Verifica el diff mediante git diff --check.
 
-›  ask a question or describe a task ↵
+Utiliza los comandos y mecanismos existentes del repositorio. Evita compilaciones redundantes.
+
+Reporta los comandos ejecutados, resultados, cantidad de pruebas aprobadas y cualquier fallo encontrado.
+
+Si detectas una regresión, identifica su causa, pero no modifiques archivos sin mi autorización.
+
+No modifiques CI, no ejecutes todavía las pruebas E2E y no realices commit ni push.
