@@ -1,13 +1,55 @@
-Ejecuta la primera fase de validación de AB#486126:
+• Las tres comprobaciones de la primera fase terminaron sin fallos de pruebas, pero git diff --check marca las líneas nuevas de
+  Program.cs por el CR de CRLF. No encontré regresiones. No modifiqué archivos de código, no toqué CI, no ejecuté E2E y no hice commit
+  ni push.
+  
+  Comandos y resultados
+  
+  ┌─────┬──────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────────┐
+  │ #   │ Comando                                                                  │ Resultado                                  │
+  ├─────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
+  │ 1   │ dotnet restore devPortalService y dotnet build devPortalService          │ 0 errores, 10 avisos. Los de CS9107,       │
+  │     │ --configuration Release --no-restore                                     │ CS8604 y NU1903 (YamlDotNet) son de código │
+  │     │                                                                          │ y paquetes que no toqué.                   │
+  ├─────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
+  │ 2   │ dotnet test devPortalService/test/DevPortalService.Tests.csproj          │ Código de salida 0. Total 2038, 2021       │
+  │     │ --configuration Release --verbosity normal /p:CollectCoverage=true …     │ aprobadas, 0 fallidas, 17 omitidas.        │
+  │     │ (los argumentos de cobertura de ci.yml:314-319)                          │                                            │
+  ├─────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
+  │ 3   │ dotnet test … --configuration Debug --artifacts-path                     │ 7 de 7 aprobadas.                          │
+  │     │ /tmp/artifacts-debug --filter                                            │                                            │
+  │     │ "FullyQualifiedName~TestHeaderMiddlewareTests"                           │                                            │
+  ├─────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────────┤
+  │ 4   │ git diff --check                                                         │ Código de salida 2, explicado abajo.       │
+  └─────┴──────────────────────────────────────────────────────────────────────────┴────────────────────────────────────────────┘
+  
+  Detalle
+  
+  - Startup.Test en Release: 44 pruebas de Startup.Test se ejecutaron y aprobaron. Eso descarta el riesgo que te señalé: ninguna
+  - Startup.Test en Release: 44 pruebas de Startup.Test se ejecutaron y aprobaron. Eso descarta el riesgo que te señalé: ninguna
+  dependía de los headers que inyectaba el middleware. En Release la prueba TestHeaderMiddlewareTests ya no se ejecuta, que era lo
+  esperado.
+  - Omitidas: las 17 son pruebas de Postgres (ClusterDeleteRacePostgresTests y ProductVersionRowLockPostgresTests). Se saltan porque
+  ProductVersionRowLockPostgresTests.cs:21 exige una variable de entorno con una cadena de conexión. No vienen de mi cambio.
+  - Dos pasos distintos al procedimiento de CI:
+    - Para Debug usé --artifacts-path /tmp/artifacts-debug. El primer intento falló con MSB3713 (acceso denegado) porque
+  src/obj/Debug/net10.0 contiene archivos propiedad de root, ignorados por git, que el usuario node no puede sobrescribir. Ese
+  directorio es un problema del entorno, no del cambio. No cambié permisos ni borré nada.
+    - No ejecuté los pasos de cobertura (diff-cover) ni el dotnet publish de CI.
+  
+  - git diff --check: marca 4 líneas de Program.cs (217, 218, 219 y 224) como "trailing whitespace". Es el CR de CRLF. Program.cs está
+  en CRLF en HEAD (git ls-files --eol muestra i/crlf w/crlf) y no hay .gitattributes ni core.whitespace. En los otros dos archivos el
+  chequeo no reporta nada. Mantener CRLF en Program.cs es lo coherente con el archivo, así que no lo considero un defecto del cambio.
+  El aviso aparecerá si tu CI o pre-commit ejecutan git diff --check, pero ci.yml no lo usa.
+  
+  Pendiente para la siguiente fase
+  - Verificar que la DLL de dotnet publish -c Release no contiene TestHeaderMiddleware. Esa comprobación es la prueba directa del
+  criterio de la imagen, y todavía no la hice.
+  - Comprobar el comportamiento en ejecución en Debug (Dev Container) y la pasada E2E del stack Testing.
+ 
+  turn 1.86 credits · session 5.78 credits · 1m 8s
 
-1. Ejecuta las pruebas .NET en Release siguiendo el mismo procedimiento definido en ci.yml. Presta especial atención a Startup.Test.
-2. Ejecuta las siete pruebas existentes de TestHeaderMiddlewareTests en Debug.
-3. Verifica el diff mediante git diff --check.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 8%                                                                 /workspaces/dev-portal ·
+(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
 
-Utiliza los comandos y mecanismos existentes del repositorio. Evita compilaciones redundantes.
-
-Reporta los comandos ejecutados, resultados, cantidad de pruebas aprobadas y cualquier fallo encontrado.
-
-Si detectas una regresión, identifica su causa, pero no modifiques archivos sin mi autorización.
-
-No modifiques CI, no ejecutes todavía las pruebas E2E y no realices commit ni push.
+›  ask a question or describe a task ↵
