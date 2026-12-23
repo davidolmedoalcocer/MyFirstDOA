@@ -1,24 +1,70 @@
-Autorizo publicar la rama de AB#486126 y crear el Pull Request hacia develop.
+• Creé el PR #420 hacia develop, está abierto y con CI en curso. El PR Check con el PR abierto tiene un FAIL bloqueante, ai-review,
+  que no he podido resolver. No modifiqué código, no hice amend ni merge.
+  
+  - Número y URL: #420, https://github.com/infios-tools/dev-portal/pull/420
+  - Estado: OPEN, no es borrador. Base develop, rama pbi/486126_…, cabeza aa329b88. Es mergeable, pero GitHub lo marca BLOCKED por los
+  checks pendientes y la falta de aprobación.
+  - Título: [AB#486126] fix(api): exclude TestHeaderMiddleware from Release builds
+  - Etiquetas: ai-coded y ai-tested.
+  
+  Descripción
+  
+  Está en inglés y contiene lo que pediste:
+  - Summary.
+  - Evidencia de AC1 a AC4.
+  - Resultados de las pruebas, con la justificación de las 17 omitidas: son pruebas [PostgresFact] que se saltan si no está definida
+  la variable DEVPORTAL_TEST_POSTGRES.
+  - Resultado del PR Check.
+  - Closes AB#486126.
+  
+  Para no inventar nada, la revisión técnica independiente aprobada, el estado Committed y el registro manual de ai-coded y ai-tested
+  aparecen atribuidos "as stated by the PR author", porque yo no pude verificarlos. La integración de Azure Boards convirtió AB#486126
+   en enlaces. La primera línea sigue siendo Work item: … y Closes … está en la línea 17.
+  
+  Controles posteriores a la creación
+  
+  ┌─────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────┐
+  │ Control                                     │ Resultado                                                                     │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ Título según pr_title_format                │ PASS                                                                          │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ Primera línea Work item: AB#486126 y Closes │ PASS (con los enlaces que añadió Azure Boards)                                │
+  │ AB#486126                                   │                                                                               │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ Etiquetas ai-* (espejo de las etiquetas del │ PASS                                                                          │
+  │ PBI que indicaste)                          │                                                                               │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ infios-sdlc pr-check --base origin/develop  │ FAIL por ai-review: no hay un check run sdlc-review en aa329b88               │
+  │ --pr 420                                    │                                                                               │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ Resto del PR Check                          │ PASS, salvo approval en WARN (aún sin aprobación) y prxref-review y           │
+  │                                             │ context-budget en SKIP                                                        │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ prxref check --phase post                   │ No se pudo ejecutar: prxref no está instalado. external_review no está        │
+  │                                             │ habilitado, así que no es obligatorio.                                        │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ CI en GitHub                                │ 14 checks en pending al consultar (API, E2E, Wiz, Snyk y otros). No hay       │
+  │                                             │ resultados todavía.                                                           │
+  └─────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────┘
+  
+  Qué pasa con ai-review
+  
+  ai-review es un gate bloqueante que exige un check sdlc-review sobre la cabeza del PR. Ningún workflow de .github/workflows lo
+  define (grep sdlc-review no encuentra nada) y el PR no lo muestra entre sus checks. Debe provenir de una app o bot externo que no
+  depende de este repo. No lo he creado por mi cuenta, ni he modificado nada para forzarlo.
+  
+  Pendiente
+  - Quien lo gestione en el equipo: averiguar quién emite el check sdlc-review y si hay que lanzarlo, o confirmar si el repo lo exige
+  de verdad.
+  - Mi parte: cuando CI termine, repito pr-check --pr 420 y reporto los resultados reales de CI. Hasta entonces no los afirmo.
+  - Work item: no pude vincular el PR al PBI con el MCP de ADO (no está conectado), pero la integración de Azure Boards ya enlazó
+  AB#486126 en la descripción. Confirma que el PR aparece en el PBI.
+  - Etiqueta ai-pr-created: existe en el repo, pero no la puse porque no está en las etiquetas que me indicaste para el PBI.
+ 
+  turn 4.06 credits · session 19.77 credits · 1m 14s
 
-Sigue el procedimiento infios-sdlc-ado-pr.md y las convenciones del repositorio.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 14%                                                                /workspaces/dev-portal ·
+(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
 
-Título:
-
-[AB#486126] fix(api): exclude TestHeaderMiddleware from Release builds
-
-Incluye en la descripción:
-
-- Summary.
-- Evidencia individual de los cuatro criterios de aceptación.
-- Resultados reales de las pruebas y justificación de las 17 pruebas omitidas.
-- Resultado del PR Check.
-- Revisión técnica independiente aprobada.
-- Referencia Closes AB#486126.
-
-Indica que el PBI está en estado Committed y que las etiquetas ai-coded y ai-tested ya fueron registradas manualmente en Azure DevOps.
-
-Ejecuta los controles obligatorios posteriores a la creación del PR.
-
-Escribe el título y la descripción en inglés. Reporta en español el número, URL y estado del PR.
-
-No modifiques código, no realices amend ni merge.
+›  ask a question or describe a task ↵
