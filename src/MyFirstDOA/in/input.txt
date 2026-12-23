@@ -1,20 +1,72 @@
-El backend está levantado con
-DeploymentEventStream__ConnectionTimeout=00:00:10.
+• Diagnóstico: la API funciona bien y aplica el timeout de 10 s. El problema estaba en el comando de verificación que te di: docker
+  exec sin -i corta su salida a los 0,5 s en este dev container. No hace falta reiniciar ni cambiar nada.
+  
+  Evidencia
+  
+  1. El servidor mantiene cada stream 10 s. Según las marcas de tiempo de docker logs -t, entre Client subscribed y Last client
+  disconnected pasaron:
+    - 10,01 s en tu ejecución de las 18:04:20.
+    - 10,00 s en la de las 18:05:25.
+    - 10,00 s en mi reproducción de las 18:09:12.
+  
+    En ninguno de los casos hay excepciones.
+  
+  2. El corte ocurre en docker exec, no en la API. Esto pasa aunque no intervenga curl:
+  
+    ┌────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────┐
+    │ Prueba                                                     │ Resultado                                                 │
+    ├────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+    │ docker exec … sh -c 'echo a; sleep 0.3; echo b'            │ a b                                                       │
+    ├────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+    │ docker exec … sh -c 'echo a; sleep 0.8; echo b'            │ solo a                                                    │
+    ├────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+    │ sleep 5 | docker exec -i … sh -c 'echo a; sleep 2; echo b' │ a b                                                       │
+    ├────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
+    │ docker exec dev-portal-service sleep 8 en segundo plano    │ el proceso sigue vivo a los 2 s (ps lo muestra con 00:02) │
+    └────────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────┘
+  
+    Es decir, el proceso sigue ejecutándose dentro del contenedor; lo que se pierde es su salida.
+  
+  3. El mecanismo. En este dev container, el acceso a Docker pasa por un proxy socat UNIX-LISTEN:/var/run/docker.sock …
+  UNIX-CONNECT:/var/run/docker-host.sock (es el PID 42). Sin -i, docker exec cierra enseguida su lado de entrada. Cuando un lado se
+  cierra, socat espera 0,5 s por defecto y luego cierra la conexión entera. Por eso:
+    - El exec terminó con código 0 a los 0,567 s.
+    - No viste las cabeceras ni la línea de -w, porque curl la imprime al final.
+    - El curl de dentro siguió conectado hasta que el servidor cerró a los 10 s.
+  
+    Los 0,5 s por defecto de socat son conocimiento documentado de la herramienta, no algo que haya medido aquí. El resto lo observé
+  directamente.
+  
+  4. Las comprobaciones corregidas dan el resultado esperado:
+    - Desde el dev container hacia el puerto publicado: HTTP/1.1 200 OK, Content-Type: text/event-stream, Cache-Control: no-cache,
+  X-Accel-Buffering: no y total=10.016912s.
+    - Con docker exec -i y la entrada abierta: code=200 total=10.004222s.
+  
+  El estado Ready sí fue fiable: open-when-ready.sh usa comprobaciones que terminan antes de los 0,5 s.
+  
+  Acción mínima para continuar
+  
+  Sustituye la comprobación del paso 1 por esta, que ejecutas desde la terminal del dev container y no usa docker exec:
+  
+  curl -sS -N -D - -o /dev/null --max-time 30 -w '\n[code=%{http_code} total=%{time_total}s]\n' \
+    http://host.docker.internal:35000/admin/api/TenantDeployment/events/a0000000-0000-0000-0000-000000000003
+  
+  Lo esperado son las cabeceras de arriba y code=200 total≈10s. No uses localhost:35000 desde el dev container: ahí no escucha nada
+  (curl: (7) Couldn't connect), porque el puerto está publicado en el host de Docker.
+  
+  Si prefieres ejecutarlo dentro del contenedor, mantén la entrada abierta con sleep 15 | docker exec -i dev-portal-service curl ….
+  
+  La API ya está bien configurada, así que puedes seguir con el paso 2 (Dev: Start UI) y con la prueba en el navegador de Windows en
+  http://localhost:35001/devportal/adminui/. El navegador se conecta directamente al puerto publicado y no pasa por socat.
+  
+  Aparte, sin relación con AC05
+  
+  El curl: (60) SSL certificate problem del log es la descarga de vsdbg desde aka.ms al arrancar el contenedor de la API. Solo afecta
+  a la configuración de depuración Attach to dev-portal-service, no a la API ni a los streams.
+ 
+▸ Credits: turn 17.27 • session 142.45 | Time: 2m 44s
 
-La API está Ready y la variable está confirmada.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◑ 31%                /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Sin embargo, al ejecutar curl contra el endpoint SSE,
-no aparecen las cabeceras HTTP y la conexión termina
-en 0.567 segundos.
-
-Los logs del backend muestran Client subscribed y
-Last client disconnected, sin excepciones asociadas.
-
-Investiga directamente la causa en el entorno local.
-Comprueba por qué el resultado difiere del esperado.
-
-No modifiques código, certificados, dependencias ni
-configuraciones. No reinicies servicios sin autorización.
-
-Entrega el diagnóstico con evidencia y la acción mínima
-necesaria para continuar la validación de AC05.
+›  ask a question or describe a task ↵
