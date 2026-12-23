@@ -1,133 +1,15 @@
-• He leído el código y los workflows. No modifiqué archivos, no compilé ni ejecuté pruebas, y no hice commit ni push. La rama actual
-  es pbi/486126_remove-test-header-middleware-from-deployed-container-images.
-  
-  El repositorio no tiene AGENTS.md. Apliqué README.md, devPortalService/readme y el steering de .kiro/steering. Las reglas del
-  steering que afectan al cambio son: nombre de rama (ya cumple), ci.yml y PR con [AB#486126].
-  
-  1. Comportamiento actual
-  
-  ┌────────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────┐
-  │ Hecho                                                          │ Evidencia                                                   │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ El middleware inyecta X-PrivateTenant, X-PublicTenant          │ src/Middleware/TestHeaderMiddleware.cs:20-30                │
-  │ (KoerberRealm) y X-UserSessionModel (usuario test-user) si     │                                                             │
-  │ faltan.                                                        │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ Tiene una guarda propia que no hace nada si el entorno es      │ TestHeaderMiddleware.cs:14-18                               │
-  │ Production.                                                    │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ Se registra en ConfigureBranch cuando el entorno no es         │ src/Program.cs:217-220                                      │
-  │ Production. La decisión es en tiempo de ejecución, no de       │                                                             │
-  │ compilación.                                                   │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ La guarda de entorno no cubre Staging, Testing ni Development. │ Program.cs:217, y el test Invoke_WhenStaging_InjectsHeaders │
-  │ Una imagen Release con ASPNETCORE_ENVIRONMENT=Staging ejecuta  │                                                             │
-  │ el middleware.                                                 │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ El bloque Testing inyecta los mismos headers con tenant        │ Program.cs:165-179                                          │
-  │ test-devportal. Va antes de ConfigureBranch, así que cuando el │                                                             │
-  │ middleware corre en Testing ya encuentra los headers y no hace │                                                             │
-  │ nada.                                                          │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ El Dockerfile publica en Release, por lo que hoy la clase está │ src/Dockerfile:11                                           │
-  │ compilada dentro de la imagen.                                 │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ El stack Testing construye con ese mismo Dockerfile y usa      │ docker-compose-testing.yml:56-70                            │
-  │ DOTNET_ENVIRONMENT: Testing.                                   │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ El Dev Container (stack dev-portal-service) ejecuta dotnet     │ docker-compose.yml:113, :96-98                              │
-  │ watch run --no-launch-profile con DOTNET_ENVIRONMENT:          │                                                             │
-  │ Development. Sin -c, eso compila en Debug.                     │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ No existe ningún #if, Directory.Build.props ni condición por   │ DevPortalService.csproj, búsqueda en src                    │
-  │ configuración en el proyecto.                                  │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ CI compila, prueba y publica en Release.                       │ ci.yml:310, :314-315, :364                                  │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ TestHeaderMiddlewareTests (7 pruebas) compila contra la clase  │ test/Middleware.Test/TestHeaderMiddlewareTests.cs           │
-  │ real.                                                          │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ Todas las pruebas de Startup.Test usan                         │ p. ej. TenantEligibleVersionsPagingTests.cs:25              │
-  │ UseEnvironment("Staging"), con lo que el middleware está       │                                                             │
-  │ activo en ellas.                                               │                                                             │
-  ├────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
-  │ e2e/shared/Sessions.ts:19 menciona TestHeaderMiddleware.cs     │                                                             │
-  │ solo en un comentario.                                         │                                                             │
-  └────────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────┘
-  
-  2. ¿Basta con #if DEBUG en el registro?
-  
-  No. Eso cumpliría el primer criterio, pero no el segundo. La clase seguiría compilada en DevPortalService.dll de la imagen, es
-  decir, la imagen "contendría" el middleware. Hay que excluir también la implementación de la compilación Release. Eso obliga a
-  excluir sus pruebas en Release, porque CI las compila con -c Release.
-  
-  3. Propuesta mínima
-  
-  1. DevPortalService.csproj: añadir un <Compile Remove="Middleware\TestHeaderMiddleware.cs" Condition="'$(Configuration)' ==
-  'Release'" />. Una sola regla excluye la implementación sin tocar la clase.
-  2. Program.cs:217-220: cambiar if (!app.Environment.IsProduction()) por #if DEBUG … branch.UseMiddleware<TestHeaderMiddleware>(); …
-  #endif. Sin esta guarda, Release no compilaría. Con la guarda dejo de necesitar la condición de entorno, porque Release ya no puede
-  ejecutarlo. Añadiría un comentario con el porqué y AB#486126.
-  3. DevPortalService.Tests.csproj: aplicar el mismo Compile Remove condicionado a Release sobre
-  Middleware.Test\TestHeaderMiddlewareTests.cs. La alternativa es un #if DEBUG dentro del archivo. Prefiero el csproj porque deja un
-  solo mecanismo en ambos proyectos.
-  4. Dejar sin cambios la guarda IsProduction interna del middleware. Es defensa en profundidad en Debug y mantiene vigentes las
-  pruebas actuales.
-  
-  No se añaden dependencias ni pruebas nuevas.
-  
-  4. Validación por criterio
-  
-  Ejecutaría esto solo con tu autorización.
-  
-  ┌────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────┐
-  │ Criterio                                       │ Validación                                                                  │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ No se registra en Release                      │ dotnet build -c Release compila sin errores. Revisar que Program.cs no      │
-  │                                                │ referencia el tipo en Release. La comprobación definitiva es la del         │
-  │                                                │ criterio 2.                                                                 │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ La imagen no contiene ni ejecuta el middleware │ dotnet publish -c Release y comprobar que grep -c TestHeaderMiddleware      │
-  │                                                │ DevPortalService.dll da 0. Hacer lo mismo con una compilación Debug, que    │
-  │                                                │ debe dar mayor que 0, para confirmar que la comprobación detecta algo.      │
-  │                                                │ Opcional: docker build -f src/Dockerfile con la misma comprobación sobre la │
-  │                                                │ DLL de la imagen.                                                           │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ El Dev Container sigue activo                  │ dotnet build (Debug) compila. Arrancar con dotnet watch run y hacer GET sin │
-  │                                                │ headers a un endpoint que lea la sesión, por ejemplo                        │
-  │                                                │ TenantsController.cs:121 o RequestActorResolver.cs:31. Debe responder como  │
-  │                                                │ hoy, con el usuario test-user. En Debug corre dotnet test sobre             │
-  │                                                │ Middleware.Test, que debe pasar las 7 pruebas.                              │
-  ├────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
-  │ Testing sigue pasando                          │ Reconstruir docker-compose-testing.yml, que usa la imagen Release sin       │
-  │                                                │ middleware, y ejecutar el proyecto e2e api ya existente. Solo depende del   │
-  │                                                │ bloque Program.cs:165-179, que no cambia. Complemento: dotnet test -c       │
-  │                                                │ Release completo, igual que ci.yml:314.                                     │
-  └────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────┘
-  
-  5. Riesgos y dudas
-  
-  1. Pruebas Startup.Test en Release. Usan Staging, donde hoy el middleware inyecta los headers. En CI (Release) ya no habrá
-  inyección. TenantsController.cs:121 y RequestActorResolver.cs:31 leen X-UserSessionModel. No he podido comprobar si alguna prueba de
-  Startup.Test depende de esos headers sin ejecutarlas. Es el riesgo principal y lo verificaría primero con dotnet test -c Release. Si
-  falla alguna, la corrección sería que esa prueba envíe los headers que necesita, no restaurar el middleware.
-  2. Pérdida de cobertura en CI. TestHeaderMiddlewareTests solo se compilará y ejecutará en Debug, y CI solo prueba en Release. Eso
-  evita que el middleware se pruebe en CI, pero también deja de contar en la cobertura (diff-cover --fail-under=90). Como el
-  middleware deja de existir en Release, no hay nada que cubrir allí. Duda: ¿quieres además un paso de CI en Debug, o lo dejamos solo
-  como prueba local?
-  3. Bloque Testing de Program.cs. Seguirá en las imágenes Release y de producción, porque lo exigen los criterios y el stack e2e.
-  Solo se activa con Testing, pero es el mismo tipo de bypass de headers. Está fuera del alcance de este PBI y lo dejo anotado.
-  4. Pruebas de Release por entorno. La imagen Release en Staging o Development ya no inyecta headers. Cualquier flujo manual que
-  dependiera de eso en un clúster Staging dejará de funcionar. Los Dockerfiles y manifiestos de k8s no parecen depender de ello, pero
-  no verifiqué el entorno desplegado.
-  5. Comentario en Sessions.ts:19. Sigue siendo válido porque el id coincide con el de Program.cs. No lo tocaría.
-  
-  Espero tu autorización para implementar. Dime también qué opinas de la duda 2.
- 
-  turn 2.72 credits · session 2.72 credits · 1m 41s
+Autorizo la implementación mínima de AB#486126.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 7%                                                                 /workspaces/dev-portal ·
-(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
+Antes de modificar archivos, confirma que el enfoque respeta los README y las instrucciones de steering.
 
-›  ask a question or describe a task ↵
+- Program.cs: proteger el registro del middleware con #if DEBUG, conservando la condición de ambiente existente.
+- TestHeaderMiddleware.cs: excluir la implementación de las compilaciones no Debug mediante #if DEBUG.
+- TestHeaderMiddlewareTests.cs: proteger las pruebas existentes mediante #if DEBUG para conservarlas en compilaciones Debug.
+
+No modificar los archivos csproj, el pipeline de CI, el bloque Testing ni funcionalidades ajenas al PBI.
+
+Si encuentras una contradicción con las convenciones del repositorio, detente y explícala antes de implementar.
+
+Mantén los cambios al mínimo indispensable. Presenta el git diff resultante y explica cómo cada modificación contribuye a los criterios de aceptación.
+
+No ejecutes pruebas todavía. No realices commit ni push.
