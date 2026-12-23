@@ -1,23 +1,165 @@
-Prepara el procedimiento de validación manual de AC05
-del AB#486127 desde el navegador de mi laptop Windows.
+• Preparé el procedimiento leyendo la configuración real del repositorio y comprobando lo necesario sin cambiar nada:
+  - La combinación de la variable temporal con docker-compose.yml la probé con docker compose config, que no modifica nada.
+  - La base de datos de desarrollo la consulté en modo solo lectura.
+  
+  No modifiqué archivos ni la base de datos, y no detuve ni arranqué servicios.
+  
+  Ahora mismo solo está levantado dev-portal-postgres-db; la API y las dos interfaces están paradas.
+  
+  Qué cambiará el procedimiento cuando lo ejecutes:
+  - Contenedor de la API: se crea con la variable temporal y al final se recrea sin ella.
+  - Base de datos local: recibir un evento exige cambiar el estado de una solicitud de despliegue; ningún evento se emite sin cambiar
+  datos. El procedimiento crea un borrador en Alpha Tenant y luego lo descarta. Ese descarte borra la solicitud, porque el tenant ya
+  tiene despliegues, así que Alpha vuelve a quedar como estaba.
+  - Archivos: no se toca ninguno. La configuración temporal entra por la entrada estándar de Docker Compose.
+  
+  Usa Chrome o Edge en Windows; las instrucciones de DevTools son las de Chromium.
+  
+  0. Comprobaciones previas
+  
+  En una terminal de VS Code dentro del dev container (Terminal → New Terminal):
+  
+  cd /workspaces/dev-portal
+  git branch --show-current      # debe mostrar pbi/486127_add-sse-timeout-and-connection-limits
+  git status --short             # deben aparecer los 10 archivos del PBI
+  
+  La API de desarrollo ejecuta dotnet watch run sobre el código de este dev container, incluidos los cambios sin commit. No edites
+  código durante la prueba: dotnet watch reiniciaría la API y cortaría los streams.
+  
+  Confirma que Alpha Tenant no tiene solicitudes. Hoy no tiene ninguna, pero comprueba que siga así:
+  
+  docker exec -e PGOPTIONS='-c default_transaction_read_only=on' dev-portal-postgres-db \
+    psql -U devPortal -d devPortal -c "select count(*) from \"DeploymentRequest\" where
+  \"TenantId\"='a0000000-0000-0000-0000-000000000005'"
+  
+  El resultado debe ser 0. Si no lo es, usa Zeta Tenant (…0010) o Clean Tenant (…0011) con la misma consulta. Los tres tienen
+  despliegues y hoy no tienen solicitudes.
+  
+  1. Arrancar la API con un timeout de 10 segundos
+  
+  cd /workspaces/dev-portal
+  printf 'services:\n  dev-portal-service:\n    environment:\n      DeploymentEventStream__ConnectionTimeout: "00:00:10"\n' \
+    | docker compose -p dev-portal -f docker-compose.yml -f - up -d dev-portal-service
+  
+  Este comando levanta la API igual que la tarea Dev: Start Services, con la variable añadida. También ejecuta Liquibase, que es su
+  dependencia en el compose. No ejecuta el seeder ni aplica los manifiestos de Kubernetes: la base ya tiene los datos de prueba y el
+  navegador llama a localhost:35000 sin pasar por Kong.
+  
+  Si la API ya estuviera corriendo, este comando la recrea.
+  
+  Espera a que la API esté lista con el script que usa la tarea:
+  
+  DEV_PORTAL_NO_BROWSER=1 bash .workspaceScripts/open-when-ready.sh http://localhost:35000/swagger/index.html 300 \
+    dev-portal-service curl -fsS -o /dev/null http://127.0.0.1:8080/readyz
+  
+  Cuando aparezca Ready:, comprueba la variable y el comportamiento del servidor sin usar el navegador:
+  
+  docker exec dev-portal-service printenv DeploymentEventStream__ConnectionTimeout
+  # esperado: 00:00:10
+  docker exec dev-portal-service curl -sS -N -o /dev/null -w '%{http_code} %{time_total}s\n' --max-time 30 \
+    http://127.0.0.1:8080/admin/api/TenantDeployment/events/a0000000-0000-0000-0000-000000000003
+  # esperado: 200 y unos 10 s (el servidor cierra el stream)
+  
+  Si el tiempo sale cercano a 30 s, el timeout no se aplicó. En ese caso detente y avísame.
+  
+  Opcional: deja abiertos en otra terminal los logs del servidor.
+  
+  docker logs -f --since 1m dev-portal-service 2>&1 | grep -E "Client subscribed|Last client disconnected|Rejected"
+  
+  2. Arrancar las interfaces
+  
+  Ejecuta la tarea Terminal → Run Task → Dev: Start UI y elige Development. Production no sirve aquí: usa las imágenes de CI, que no
+  tienen tus cambios.
+  
+  Development carga adminUi/.env.development (VITE_TESTING=true), que omite el login. La API añade una sesión de prueba
+  (TestHeaderMiddleware), y el CORS de appsettings.Development.json permite http://localhost:35001.
+  
+  3. Pantalla que debes abrir
+  
+  1. En Chrome o Edge en Windows, escribe directamente http://localhost:35001/devportal/adminui/. Si la tarea abre una pestaña sola,
+  úsala solo si su dirección es exactamente esa. Mantén una sola pestaña del Admin UI, para no gastar huecos del límite de 5
+  conexiones.
+  2. Abre DevTools (F12), pestaña Network. En el cuadro de filtro escribe TenantDeployment/events y deja el tipo en All.
+  3. En la tarjeta Customers, en el selector Select Customer, elige Test Customer.
+  
+  En ese momento la página abre el stream
+  http://localhost:35000/admin/api/TenantDeployment/events/a0000000-0000-0000-0000-000000000003.
+  
+  4. Comprobar la desconexión y la reconexión en DevTools
+  
+  Sin recargar ni tocar la página, observa la lista durante unos 40 segundos:
+  - Fila nueva: aparece una fila llamada a0000000-0000-0000-0000-000000000003, de tipo eventsource y con estado 200.
+  - Desconexión: a los 10 s aproximadamente, esa fila termina (su tiempo final ronda los 10 s). Es el cierre por timeout.
+  - Reconexión: unos segundos después, el navegador crea por sí solo otra fila con la misma URL y estado 200.
+  - Ciclo: el patrón se repite. Deberías ver al menos tres filas seguidas.
+  - Sin rechazos: ninguna fila debe tener estado 429.
+  - Consola: abre la pestaña Console y confirma que no hay errores en rojo relacionados con TenantDeployment/events.
+  
+  En los logs opcionales, cada ciclo debe mostrar Client subscribed to events for key a0000000-0000-0000-0000-000000000003 y después
+  Last client disconnected ....
+  
+  5. Comprobar que llegan eventos después de reconectar
+  
+  El evento tiene que producirse mientras está abierta una conexión que no sea la primera. Cada conexión dura unos 10 s, así que haz
+  cada acción justo después de ver aparecer una fila nueva.
+  
+  1. En el árbol de tenants de la izquierda, selecciona Alpha Tenant, o el que elegiste en el paso 0.
+  2. Abre la pestaña Products, pulsa Actions y elige Add New Products.
+  3. En el panel Add New Products, elige una versión en el Select Version de cualquier producto y pulsa Add Products. Debe aparecer el
+  aviso Draft updated.
+  4. En Network, haz clic en la fila eventsource que estaba abierta en ese momento y abre su pestaña EventStream. Debe mostrar un
+  mensaje con estos datos: {"tenantId":"a0000000-0000-0000-0000-000000000005","status":"Draft"}
+  5. Espera a que aparezca otra fila nueva. Pulsa entonces Discard en la cabecera Tenant Information y confirma con Discard en el
+  diálogo Discard All Changes. Debe aparecer Draft discarded successfully. El EventStream de la fila abierta debe mostrar:
+  {"tenantId":"a0000000-0000-0000-0000-000000000005","status":"Closed"}
+  
+  El paso 5 deja Alpha Tenant sin solicitud y sirve como segunda prueba de recepción tras otra reconexión.
+  
+  Si un mensaje no aparece: probablemente la acción cayó en los segundos de reconexión, entre dos filas. Es el riesgo residual que ya
+  aceptaste (no hay replay). Repite la acción justo después de ver una fila nueva:
+  - Si falló el mensaje Draft, cambia otra vez la versión.
+  - Si falló el mensaje Closed, vuelve a añadir un producto y a descartarlo.
+  
+  Evidencia que conviene guardar:
+  - Una captura de Network con al menos tres filas eventsource seguidas, todas con estado 200 y unos 10 s cada una.
+  - Una captura del EventStream de una fila que no sea la primera, con el mensaje Draft o Closed.
+  
+  Criterio de AC05: el stream se reabre solo tras cada cierre del servidor, sin recargar, sin errores en Console y sin 429. Además,
+  los mensajes llegan en conexiones abiertas después de una reconexión.
+  
+  6. Restaurar la configuración original
+  
+  1. Recrea la API sin la variable:
+  
+    cd /workspaces/dev-portal
+    docker compose -p dev-portal -f docker-compose.yml up -d --no-deps dev-portal-service
+    DEV_PORTAL_NO_BROWSER=1 bash .workspaceScripts/open-when-ready.sh http://localhost:35000/swagger/index.html 300 \
+      dev-portal-service curl -fsS -o /dev/null http://127.0.0.1:8080/readyz
+    docker exec dev-portal-service printenv DeploymentEventStream__ConnectionTimeout; echo "exit=$?"
+    # esperado: ninguna salida y exit=1, es decir, vuelve el valor por defecto de 30 minutos
+  
+    Comprobé con docker compose config que sin la variable el entorno queda exactamente como en docker-compose.yml: ASPNETCORE_URLS,
+  DOTNET_ENVIRONMENT y DOTNET_RUNNING_IN_CONTAINER.
+  
+  2. Confirma que Alpha Tenant volvió a su estado inicial repitiendo la consulta del paso 0. Debe dar 0.
+  3. Opcional: si quieres apagar todo, usa la tarea Dev: Stop y responde No a Delete the database?. Ten en cuenta que esa tarea
+  también detiene Postgres, que antes de empezar ya estaba encendido.
+  
+  No hay archivos que restaurar: ni el procedimiento ni yo escribimos nada en el repositorio.
+  
+  Lo que no he podido verificar
+  
+  - Comportamiento del navegador: el tiempo exacto entre reconexiones y el aspecto concreto de las filas en Network dependen del
+  navegador. No pude observarlos porque Chromium no arranca en este contenedor.
+  - Versiones disponibles: no comprobé que el panel Add New Products de Alpha Tenant ofrezca alguna versión. Si la lista sale vacía,
+  usa Zeta Tenant o Clean Tenant.
+  - Comentarios :keepalive: no aparecerán durante la prueba. El heartbeat sigue en 30 s, más que la duración de 10 s de cada conexión,
+  y además la pestaña EventStream de DevTools no muestra comentarios. Esto no afecta a AC05.
+  - Datos de la base: reflejan el estado de hoy. Por eso conviene repetir la consulta del paso 0 justo antes de empezar.
+ 
+▸ Credits: turn 38.63 • session 125.17 | Time: 5m 16s
 
-Identifica, según la configuración real del repositorio:
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◑ 30%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-- Cómo iniciar el backend y frontend localmente.
-- Cómo establecer temporalmente un timeout de 10 segundos.
-- La URL y pantalla exactas que debo abrir.
-- Cómo verificar la desconexión y reconexión en DevTools.
-- Cómo comprobar que se reciben eventos después de reconectar.
-- Cómo restaurar la configuración original.
-
-Reutiliza el entorno local y las tareas existentes de VS Code.
-
-No modifiques archivos, configuraciones persistentes ni
-bases de datos. No detengas servicios ni ejecutes acciones
-contra ambientes compartidos.
-
-Proporciona instrucciones concretas, sin suposiciones,
-para que pueda ejecutar la validación manual.
-
-No hagas commit ni push.
-Responde en español.
+›  ask a question or describe a task ↵
