@@ -1,16 +1,31 @@
-Aplica únicamente estas dos correcciones menores de
-la revisión final de estándares del AB#486127:
+• Apliqué las dos correcciones y las 22 pruebas afectadas pasan. No cambié la lógica ni toqué otros archivos.
+  
+  1. Comentario de DeploymentEventConnectionLimiter.cs (22-30). Contrasté el texto con el código del runtime en la rama release/10.0
+  de dotnet/runtime. Estos son los puntos que corregí:
+    - Middleware de rate limiting: antes decía, sin condiciones, que contaría cada rama por separado. Ahora explica el porqué: habría
+  que añadirlo en cada rama del pipeline, y cada instancia del middleware tiene sus propios limitadores.
+    - "Acquiring is atomic": ahora dice que AttemptAcquire comprueba y toma el permiso dentro del lock del limitador.
+    - "Each lease gives its permit back once": ahora dice que liberar el lease devuelve el permiso y que las liberaciones posteriores
+  no hacen nada.
+    - Desalojo de particiones: antes decía que las particiones sin lease se eliminaban solas. Ahora dice que el temporizador interno
+  del limitador elimina la partición de un cliente cuando lleva más de 10 segundos sin permisos tomados. Ese umbral es s_idleTimeLimit
+  = TimeSpan.FromSeconds(10) en DefaultPartitionedRateLimiter.cs; ConcurrencyLimiter solo se considera inactivo mientras no tiene
+  permisos tomados.
+  
+  2. Renombrado de la prueba. Defaults_AreThoseThePbiAsksFor ahora se llama Defaults_Are30MinTimeout30SecHeartbeatAnd5Connections, en
+  DeploymentEventStreamOptionsTests.cs:15. El nombre antiguo ya no aparece en el código fuente.
+  
+  Validaciones:
+  - La build Release del servicio termina sin errores y sin avisos en el archivo tocado.
+  - Pasan las 22 pruebas de DeploymentEventStreamOptionsTests y TenantDeploymentControllerStreamTests, entre ellas la prueba
+  renombrada.
+  - El archivo modificado no tiene problemas de espacios en blanco.
+  
+  No hice commit ni push.
+ 
+▸ Credits: turn 10.14 • session 152.59 | Time: 1m 14s
 
-1. Corrige el comentario técnicamente impreciso de
-   DeploymentEventConnectionLimiter.cs:24-26.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◑ 32%                /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-2. Renombra la prueba Defaults_AreThoseThePbiAsksFor
-   a Defaults_Are30MinTimeout30SecHeartbeatAnd5Connections.
-
-No modifiques la lógica funcional, no realices
-refactorizaciones ni amplíes el alcance del PBI.
-
-Ejecuta únicamente las validaciones pertinentes a
-estos cambios.
-
-No hagas commit ni push. Responde en español.
+›  ask a question or describe a task ↵
