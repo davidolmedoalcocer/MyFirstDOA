@@ -1,11 +1,9 @@
-Hi Charletta, good morning!
+Hi Jayati, I tested the Alpine base image as recommended by Chris. Here are the results:
 
-Chris Biggs recommended testing the .NET 10 Alpine base image to address the container vulnerabilities reported by Snyk in TrackGuardPortal.
+- Ubuntu container image: 14 vulnerabilities reported in the original scan.
+- Alpine container image: 1 High severity vulnerability related to BusyBox.
+- Snyk static code analysis: 0 issues within the configured severity threshold.
+- NuGet dependencies: 0 vulnerabilities reported.
+- DEV deployment and login test: successful.
 
-The intention is to temporarily deploy this change in DEV, validate the security scan results and application functionality, and then roll back to the original Ubuntu-based image.
-
-Could you please review and approve my PR if this testing can proceed during the change freeze?
-
-https://dev.azure.com/lsnatgen/Enterprise/_git/DS.Web.TrackGuardPortal/pullrequest/19967
-
-Thank you for your help!
+Would you prefer to keep the Alpine image in DEV or roll back to the original Ubuntu image while Chris's team works on updating the base images?
