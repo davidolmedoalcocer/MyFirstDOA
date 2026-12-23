@@ -1,34 +1,11 @@
-• Hice el commit con los tres archivos aprobados y sin ningún otro cambio.
-  
-  - Hash: aa329b880df5966e778527d7efb1092a5f4a953a
-  - Rama: pbi/486126_remove-test-header-middleware-from-deployed-container-images
-  - Autor: David Olmedo <david.olmedo@infios.com>, el user.name configurado en git.
-  - Archivos: TestHeaderMiddleware.cs, Program.cs y TestHeaderMiddlewareTests.cs, con 11 líneas añadidas y 1 eliminada.
-  
-  Mensaje
-  
-  Tu asunto va tal cual: [AB#486126] fix(api): exclude TestHeaderMiddleware from Release builds. Mide 70 caracteres, justo en el
-  límite del skill. Después del asunto añadí lo que el skill commit-messages exige o recomienda:
-  
-  - Un cuerpo con tres viñetas.
-  - Refs: AB#486126.
-  - El trailer Co-authored-by: Kiro (AI) <kiro-ai@noreply.infios.com>.
-  
-  El skill pide que el asunto empiece por el tipo (fix(api): …), pero seguí tu formato con el prefijo [AB#486126], que coincide con el
-  pr_title_format del equipo.
-  
-  Estado final de Git
-  
-  - git status -sb muestra la rama sin cambios pendientes, con 0 archivos modificados ni sin seguimiento.
-  - No hice push ni creé el PR. El commit está solo en local.
-  
-  El repositorio no tiene hooks en .git/hooks ni core.hooksPath, y el commit no fue bloqueado. Cuando me lo pidas, hago el push y creo
-  el PR siguiendo infios-sdlc-ado-pr.md.
- 
-  turn 1.86 credits · session 13.66 credits · 40s
+Ejecuta el PR Check oficial del proyecto para el commit aa329b880df5966e778527d7efb1092a5f4a953a de AB#486126.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 11%                                                                /workspaces/dev-portal ·
-(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
+Respeta las instrucciones del SDLC y todos los controles obligatorios aplicables.
 
-›  ask a question or describe a task ↵
+Reporta el resultado de cada gate, indicando PASS, FAIL o SKIP y su justificación.
+
+Si algún control falla, informa la causa sin modificar código ni realizar amend.
+
+No hagas push ni crees el PR todavía.
+
+Responde en español.
