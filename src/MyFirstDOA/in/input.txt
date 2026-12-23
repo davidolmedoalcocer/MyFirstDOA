@@ -1,15 +1,81 @@
-Valida exclusivamente el AC3 de AB#486126.
+• AC3 está validado: el Dev Container ejecuta dotnet watch run en Debug con el código de esta rama, y una petición sin headers recibe
+  los que inyecta TestHeaderMiddleware. No modifiqué código ni permisos, no eliminé nada y no hice commit ni push. Tampoco hubo
+  problemas de permisos.
+  
+  1. El Dev Container ejecuta la rama actual en Debug
+  
+  El contenedor dev-portal-service (stack de desarrollo de docker-compose.yml, el mismo que arranca task_startDevPortal.sh) comparte
+  este workspace. Por eso no hizo falta reiniciarlo ni reconstruirlo.
+  
+  ┌───────────────────────────────────────┬─────────────────────────┬───────────────────────────────────────────────────────────┐
+  │ Comprobación                          │ Comando                 │ Resultado                                                 │
+  ├───────────────────────────────────────┼─────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ Proceso                               │ docker exec             │ dotnet watch run --no-launch-profile --non-interactive,   │
+  │                                       │ dev-portal-service ps … │ con un hijo dotnet run --no-build -e DOTNET_WATCH=1 …     │
+  ├───────────────────────────────────────┼─────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ Entorno                               │ /proc/2535/environ      │ DOTNET_ENVIRONMENT=Development,                           │
+  │                                       │                         │ ASPNETCORE_URLS=http://+:8080                             │
+  ├───────────────────────────────────────┼─────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ Configuración                         │ Ruta y fechas de los    │ La DLL en uso está en bin/Debug/net10.0/. dotnet run sin  │
+  │                                       │ artefactos              │ -c compila Debug.                                         │
+  ├───────────────────────────────────────┼─────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ Código actualizado                    │ grep -n "AB#486126" en  │ Presente en Program.cs:218 y TestHeaderMiddleware.cs:2    │
+  │                                       │ el contenedor           │                                                           │
+  ├───────────────────────────────────────┼─────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ Cronología                            │ ls -l                   │ Program.cs modificado a las 22:40:07. watch recompiló la  │
+  │                                       │ --time-style=full-iso,  │ DLL Debug a las 22:43:18 y el proceso arrancó a las       │
+  │                                       │ ps -o lstart            │ 22:43:18, es decir, después de mi edición.                │
+  ├───────────────────────────────────────┼─────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ La compilación Debug incluye la clase │ grep -c                 │ 2                                                         │
+  │                                       │ TestHeaderMiddleware    │                                                           │
+  │                                       │ bin/Debug/…/DevPortalSe │                                                           │
+  │                                       │ rvice.dll               │                                                           │
+  ├───────────────────────────────────────┼─────────────────────────┼───────────────────────────────────────────────────────────┤
+  │ Servicio sano                         │ curl                    │ 200                                                       │
+  │                                       │ http://127.0.0.1:8080/r │                                                           │
+  │                                       │ eadyz dentro del        │                                                           │
+  │                                       │ contenedor              │                                                           │
+  └───────────────────────────────────────┴─────────────────────────┴───────────────────────────────────────────────────────────┘
+  
+  El hash de esa DLL no coincide con el de la DLL Debug de /tmp/artifacts-debug. Es normal, porque las rutas de compilación son
+  distintas y se incrustan en los metadatos. Coinciden en tamaño (1 003 520 bytes) y en la presencia de la clase.
+  
+  2. Inyección de headers sin enviarlos
+  
+  Usé GET /customer/api/Users/Current (UsersController.cs:15-28). Es una lectura que depende de los headers X-PublicTenant y
+  X-UserSessionModel. Sin ellos responde 400 Missing X-PublicTenant header..
+  
+  docker exec dev-portal-service sh -c 'curl -s -w "\nHTTP %{http_code}\n" http://127.0.0.1:8080/customer/api/Users/Current'
+  
+  {"id":"a0000000-0000-0000-0000-000000000009","name":"test-user","customer":{"id":"a0000000-0000-0000-0000-000000000003","name":"Test
+  Customer","gitHubOrganization":"test-org"}}
+  HTTP 200
+  
+  La petición no llevaba ningún header y obtuvo HTTP 200. Sin el middleware habría sido un 400. Además, el usuario devuelto es
+  test-user con id a0000000-…-009, que son los valores fijos de TestHeaderMiddleware.cs:28-29. Esos valores no vienen del cliente. El
+  middleware también resolvió el tenant público KoerberRealm hasta un cliente de prueba mapeado en la base de datos de desarrollo.
+  
+  /admin/api/Users/Current también respondió 200 sin headers.
+  
+  Notas
+  
+  - Efecto en la base de datos: el endpoint Users/Current es un GET, pero actualiza en la base de datos de desarrollo el registro de
+  test-user (UpsertFromSession). Es el mismo usuario que ya existe en los datos semilla, y no creó nada nuevo. Si prefieres un
+  endpoint sin esa escritura, hay que elegir otro que no haga upsert.
+  - Acceso: usé docker exec … curl porque localhost:35000 no responde desde este Dev Container, igual que pasó con el puerto 8080 del
+  stack Testing.
+  - Contraste: no repetí la comparación con Release. La ausencia de los headers en esa imagen ya está demostrada por las 516 pruebas
+  E2E con el bloque Testing y por la DLL sin la clase.
+  
+  Estado de los criterios
+  
+  AC1, AC2, AC3 y AC4 están validados con evidencia. El árbol de trabajo solo tiene los 3 archivos del PBI modificados y sin commit.
+  Cuando quieras, preparo el commit y el PR ([AB#486126] …, con Closes AB#486126).
+ 
+  turn 2.68 credits · session 11.80 credits · 44s
 
-Verifica que el Dev Container ejecuta dotnet watch run en Debug desde la rama actual y comprueba mediante una petición sin headers que TestHeaderMiddleware continúa inyectándolos correctamente.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 11%                                                                /workspaces/dev-portal ·
+(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
 
-Utiliza los mecanismos existentes del repositorio y un endpoint de lectura que permita demostrar ese comportamiento.
-
-Asegúrate de que la aplicación ejecuta el código actualizado.
-
-No repitas las pruebas anteriores. Si encuentras problemas de permisos, detente e informa sin modificar permisos ni eliminar archivos o volúmenes.
-
-Presenta los comandos, resultados y evidencia de AC3.
-
-Todo código y documentación debe estar en inglés. Responde en español.
-
-No modifiques código, no hagas commit ni push.
+›  ask a question or describe a task ↵
