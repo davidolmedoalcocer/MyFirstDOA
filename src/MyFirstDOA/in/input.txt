@@ -1,114 +1,16 @@
-• Revisión de estándares del AB#486127 (antes del commit)
-  
-  Conclusión: no encontré ningún incumplimiento real de estándares. Hay una recomendación menor sobre un comentario y algunas
-  preferencias que no bloquean. El gate de revisión sigue en FAIL y solo puede pasar después del commit (ver la sección del gate).
-  
-  No volví a ejecutar pruebas ni build. Uso los resultados del orquestador (2041 pruebas aprobadas, 0 fallos y build Release) y la
-  validación de AC05 que hizo David en Chrome.
-  
-  1. README, AGENTS.md e instrucciones aplicables
-  - No hay AGENTS.md ni un README propio de devPortalService. El README.md raíz solo describe carpetas y no tiene reglas de backend
-  (README.md:65-68 deja las pruebas unitarias como TODO). Las guías de .kiro/steering para e2e y uikit no aplican: el diff no toca
-  e2e/ ni el frontend.
-  - La regla de steering «Code comments say WHY» se cumple: los comentarios citan #486127 y explican el motivo, por ejemplo
-  TenantDeploymentController.cs:117-123 y DeploymentEventConnectionLimiter.cs:40-41.
-  - No cambió ningún .csproj. System.Threading.RateLimiting ya viene incluido en net10.0, así que no se agregaron dependencias.
-  - Fuera del código: el steering pide agregar las etiquetas ai-coded y ai-tested al PBI. No lo verifiqué y no lo hago yo.
-  
-  2. Consistencia con los patrones del repositorio
-  - Registro en DI: [RegisterToDI(ServiceLifetime.Singleton)] con interfaz (DeploymentEventConnectionLimiter.cs:30) sigue el patrón de
-  RequestActorResolver.
-  - Configuración: es el primer uso de AddOptions().Bind().Validate().ValidateOnStart() en el repo (Program.cs:32-37). Es la forma
-  idiomática en ASP.NET Core y no contradice ningún patrón existente. Dejar los valores por defecto en código, sin entradas en
-  appsettings, coincide con lo que pide el AC.
-  - Ubicación de las pruebas: Api.Test/Services/DeploymentEventStreamOptionsTests.cs sigue la estructura de src, igual que
-  TenantDataParserTests y RequestActorResolverTests.
-  - Prueba de arranque: DeploymentEventStreamConfigurationTests.cs:14-23 copia el patrón de CorsConfigurationTests.cs:9-31:
-  [Collection("IntegrationTests")], entorno Staging y un CreateFactory local.
-  - Ciclo de vida de las pruebas: IAsyncLifetime (TenantDeploymentControllerStreamTests.cs:21) corresponde a xUnit 2.9.2 y ya se usa
-  en ClusterDeleteRacePostgresTests.cs:21.
-  
-  3. Reutilización y duplicidades
-  - Se reutilizan PartitionedRateLimiter y ConcurrencyLimiter, tal como autorizó el ticket.
-  - StartEventStreamAsync evita repetir los headers en las dos sobrecargas.
-  - Solo se repite una línea entre las dos sobrecargas: el formato data: …\n\n.
-  - Preferencia, no incumplimiento: la sobrecarga sin límites podría delegar en la nueva pasando Timeout.InfiniteTimeSpan, que los dos
-  timers aceptan. Eso cambiaría el camino de código de ReferenceStatus, y el ticket dice «No modificar el comportamiento de
-  ReferenceStatus». Mantenerlas separadas es defendible.
-  - Duplicación previa, fuera del alcance: TenantDeploymentControllerTests.cs:277-285, 298-306, 319-327 y 340-348 ya construían el
-  controlador a mano en cuatro pruebas. El PBI solo agrega dos argumentos a cada una. No existe un helper que reutilizar, así que no
-  contradice el feedback de Eli. Crear uno sería un refactor que el ticket no pide.
-  
-  4. Simplicidad y sobreingeniería
-  - No encontré sobreingeniería. La interfaz IDeploymentEventConnectionLimiter es delgada y se usa como mock en dos archivos de
-  prueba. IsTimerDuration (DeploymentEventStreamOptions.cs:45-49) es una regla de cinco líneas que replica los límites del runtime.
-  
-  5. Calidad de las pruebas
-  - Independencia: cada instancia crea su propio broadcaster, limitador y customerId.
-  - Limpieza de recursos: DisposeAsync (StreamTests:53-63) espera cada stream antes de liberar el limitador. Esa limpieza es
-  necesaria: el limitador tiene un timer interno y los leases se liberan dentro de los streams.
-  - Falsos positivos: ya no quedan. Las pruebas comprueban RanToCompletion, el número de suscriptores y el slot ocupado.
-  - Preferencia: varias pruebas pasan _teardown.Token como token del cliente, y StartStream (StreamTests:98) vuelve a enlazarlo con
-  _teardown. Es redundante pero inofensivo. Se podría hacer opcional el parámetro clientToken.
-  - Preferencia de nombre: Defaults_AreThoseThePbiAsksFor (DeploymentEventStreamOptionsTests.cs:15) menciona el PBI en lugar de los
-  valores. Sería más claro algo como Defaults_Are30MinTimeout30SecHeartbeatAnd5Connections.
-  - Preferencia: las pruebas TheUpperBound_… y TheLowerBound_… (:50-65) prueban los timers del runtime. Se justifican porque evitan
-  que MaxTimerMilliseconds deje de coincidir con .NET sin que nadie lo note.
-  
-  6. Feedback de Eli
-  
-  No encontré su feedback de este PBI escrito en el repo. Apliqué los cinco criterios que indicas:
-  
-  ┌──────────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────┐
-  │ Criterio                                                     │ Resultado                                                     │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
-  │ Reutilizar helpers existentes                                │ Cumple: limitador del framework, LogSanitizer y               │
-  │                                                              │ StartEventStreamAsync.                                        │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
-  │ Evitar limpieza manual innecesaria                           │ Cumple: la limpieza que queda es necesaria (punto 5).         │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
-  │ Evitar duplicidades                                          │ Cumple: solo se repite una línea, de forma justificada (punto │
-  │                                                              │ 3).                                                           │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
-  │ Nombres descriptivos                                         │ Cumple, con la preferencia de nombre del punto 5.             │
-  ├──────────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────┤
-  │ Evitar comentarios o referencias arquitectónicas incorrectas │ Una recomendación, explicada abajo.                           │
-  └──────────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────┘
-  
-  Recomendación (menor, no bloquea): el comentario de DeploymentEventConnectionLimiter.cs:24-26 dice que, por las ramas del pipeline,
-  el middleware de rate limiting contaría cada rama por separado. Eso vale para las políticas por endpoint, que se crean en cada
-  instancia del middleware. No vale para un GlobalLimiter, que es una sola instancia compartida. Corrección mínima: precisar «las
-  políticas por endpoint del middleware…» o quitar el paréntesis.
-  
-  7. Cambios fuera del alcance
-  
-  No hay ninguno. El diff toca solo el controlador, la extensión SSE, Program.cs, los dos archivos nuevos y las pruebas. No cambia el
-  frontend, ReferenceStatus (ReferenceStatusController.cs:38 sigue llamando a la sobrecarga sin límites), ni las dependencias, ni
-  agrega un límite global.
-  
-  Estado del gate
-  
-  infios-sdlc prxref gate sigue en FAIL:
-  - No hay ninguna ejecución de prxref en la rama.
-  - rv-1588463de3 (B1) y rv-06972bad8d (AC05) siguen abiertos. Intenté marcarlos con --fixed, y la herramienta lo rechazó con «commit
-  the fix, then mark it fixed».
-  
-  Ese control solo se resuelve después del commit. No lo forcé.
-  
-  Siguientes pasos:
-  1. Hacer el commit.
-  2. Que un verificador marque los dos hallazgos con --fixed. La evidencia está en DeploymentEventStreamOptions.cs:40-49 y en la
-  validación de AC05 que hizo David en Chrome.
-  3. Ejecutar prxref check --phase pre, si external_review está activo. No pude confirmarlo porque config show está bloqueado en mi
-  perfil.
-  4. Confirmar que E2E (api) pasa en el CI del PR.
-  
-  NEEDS_CHANGES: el veredicto se debe solo al gate pendiente. La revisión de estándares no pide cambios en el código, y la
-  recomendación del comentario es opcional, así que el commit se puede autorizar.
- 
-▸ Credits: turn 9.77 • session 39.17 | Time: 2m 6s
+Aplica únicamente estas dos correcciones menores de
+la revisión final de estándares del AB#486127:
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · high · ◔ 19%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+1. Corrige el comentario técnicamente impreciso de
+   DeploymentEventConnectionLimiter.cs:24-26.
 
-›  ask a question or describe a task ↵
+2. Renombra la prueba Defaults_AreThoseThePbiAsksFor
+   a Defaults_Are30MinTimeout30SecHeartbeatAnd5Connections.
+
+No modifiques la lógica funcional, no realices
+refactorizaciones ni amplíes el alcance del PBI.
+
+Ejecuta únicamente las validaciones pertinentes a
+estos cambios.
+
+No hagas commit ni push. Responde en español.
