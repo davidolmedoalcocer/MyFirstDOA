@@ -1,1 +1,1 @@
-docker exec -e PGOPTIONS='-c default_transaction_read_only=on' dev-portal-postgres-db psql -U devPortal -d devPortal -c "select count(*) from \"DeploymentRequest\" where \"TenantId\"='a0000000-0000-0000-0000-000000000005'"
+printf 'services:\n  dev-portal-service:\n    environment:\n      DeploymentEventStream__ConnectionTimeout: "00:00:10"\n' | docker compose -p dev-portal -f docker-compose.yml -f - up -d dev-portal-service
