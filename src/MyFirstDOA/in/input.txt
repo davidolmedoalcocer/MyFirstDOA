@@ -1,41 +1,164 @@
-Realiza la revisión final de los hallazgos del AB#486127.
+• Veredicto final: NEEDS_CHANGES, solo por el gate. El código ya no necesita cambios: B1 y R1-R6 están corregidos y los seis criterios
+  se cumplen. Pero infios-sdlc prxref gate sigue en FAIL, y por regla un gate fallido obliga a este veredicto. No lo forcé.
+  
+  Revisé el diff actual de devPortalService/src y los dos archivos de prueba nuevos sin registrar. No volví a ejecutar pruebas. Los
+  resultados (2041 aprobadas, 0 fallos, 17 omisiones preexistentes, 63/63 afectadas, build Release, git diff --check limpio) vienen
+  del orquestador.
+  
+  Correcciones
+  
+  ┌───────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────┬───────────┐
+  │ Hallazgo      │ Evidencia                                                                                       │ Estado    │
+  ├───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ B1: la        │ DeploymentEventStreamOptions.cs: IsValid() ahora exige de 1 ms a uint.MaxValue - 1 ms en los    │ Corregido │
+  │ validación    │ dos tiempos, que son los mismos límites del runtime. El mensaje de validación de Program.cs     │           │
+  │ aceptaba      │ sale de ValidationMessage. DeploymentEventStreamOptionsTests prueba los bordes contra los       │           │
+  │ valores que   │ timers reales. DeploymentEventStreamConfigurationTests prueba el enlace de la sección y que la  │           │
+  │ fallan al     │ app no arranca con 50 días.                                                                     │           │
+  │ ejecutar      │                                                                                                 │           │
+  ├───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ R1:           │ TenantDeploymentController.cs:117-120 ya distingue lo que comparte con ReferenceStatus de lo    │ Corregido │
+  │ comentario    │ que agrega #486127.                                                                             │           │
+  │ desactualizad │                                                                                                 │           │
+  │ o             │                                                                                                 │           │
+  ├───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ R2:           │ La prueba por customer ahora comprueba el suscriptor y el slot ocupado. La de timeout comprueba │ Corregido │
+  │ aserciones    │ TaskStatus.RanToCompletion. El comentario de la prueba ya no afirma AC05.                       │           │
+  │ que no podían │                                                                                                 │           │
+  │ fallar        │                                                                                                 │           │
+  ├───────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┼───────────┤
+  │ R3: valores   │ Defaults_AreThoseThePbiAsksFor comprueba 30 min, 30 s y 5.                                      │ Corregido │
+  │ por defecto   │                                                                                                 │           │
+  ┌──────────────┬────────────────────────────────────────────────────────────────────────────────────────────┬─────────────────┐
+  │ Hallazgo     │ Evidencia                                                                                  │ Estado          │
+  ├──────────────┼────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────┤
+  │ B1: la       │ DeploymentEventStreamOptions.cs: IsValid() ahora exige de 1 ms a uint.MaxValue - 1 ms en   │ Corregido       │
+  │ validación   │ los dos tiempos, que son los mismos límites del runtime. El mensaje de validación de       │                 │
+  │ aceptaba     │ Program.cs sale de ValidationMessage. DeploymentEventStreamOptionsTests prueba los bordes  │                 │
+  │ valores que  │ contra los timers reales. DeploymentEventStreamConfigurationTests prueba el enlace de la   │                 │
+  │ fallan al    │ sección y que la app no arranca con 50 días.                                               │                 │
+  │ ejecutar     │                                                                                            │                 │
+  ├──────────────┼────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────┤
+  │ R1:          │ TenantDeploymentController.cs:117-120 ya distingue lo que comparte con ReferenceStatus de  │ Corregido       │
+  │ comentario   │ lo que agrega #486127.                                                                     │                 │
+  │ desactualiza │                                                                                            │                 │
+  │ do           │                                                                                            │                 │
+  ├──────────────┼────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────┤
+  │ R2:          │ La prueba por customer ahora comprueba el suscriptor y el slot ocupado. La de timeout      │ Corregido       │
+  │ aserciones   │ comprueba TaskStatus.RanToCompletion. El comentario de la prueba ya no afirma AC05.        │                 │
+  │ que no       │                                                                                            │                 │
+  │ podían       │                                                                                            │                 │
+  │ fallar       │                                                                                            │                 │
+  ├──────────────┼────────────────────────────────────────────────────────────────────────────────────────────┼─────────────────┤
+  │ R3: valores  │ Defaults_AreThoseThePbiAsksFor comprueba 30 min, 30 s y 5.                                 │ Corregido       │
+  │ por defecto  │                                                                                            │                 │
+  ┌────────────┬──────────────────────────────────────────────────────────────────────────┬─────────────────────────────────────┐
+  │ Hallazgo   │ Evidencia                                                                │ Estado                              │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ B1: la     │ DeploymentEventStreamOptions.cs: IsValid() ahora exige de 1 ms a         │ Corregido                           │
+  │ validación │ uint.MaxValue - 1 ms en los dos tiempos, que son los mismos límites del  │                                     │
+  │ aceptaba   │ runtime. El mensaje de validación de Program.cs sale de                  │                                     │
+  │ valores    │ ValidationMessage. DeploymentEventStreamOptionsTests prueba los bordes   │                                     │
+  │ que fallan │ contra los timers reales. DeploymentEventStreamConfigurationTests prueba │                                     │
+  │ al         │ el enlace de la sección y que la app no arranca con 50 días.             │                                     │
+  │ ejecutar   │                                                                          │                                     │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ R1:        │ TenantDeploymentController.cs:117-120 ya distingue lo que comparte con   │ Corregido                           │
+  │ comentario │ ReferenceStatus de lo que agrega #486127.                                │                                     │
+  │ desactuali │                                                                          │                                     │
+  │ zado       │                                                                          │                                     │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ R2:        │ La prueba por customer ahora comprueba el suscriptor y el slot ocupado.  │ Corregido                           │
+  │ aserciones │ La de timeout comprueba TaskStatus.RanToCompletion. El comentario de la  │                                     │
+  │ que no     │ prueba ya no afirma AC05.                                                │                                     │
+  │ podían     │                                                                          │                                     │
+  │ fallar     │                                                                          │                                     │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ R3:        │ Defaults_AreThoseThePbiAsksFor comprueba 30 min, 30 s y 5.               │ Corregido                           │
+  │ valores    │                                                                          │                                     │
+  │ por        │                                                                          │                                     │
+  │ defecto    │                                                                          │                                     │
+  │ sin probar │                                                                          │                                     │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ R4:        │ ServerSentEventsExtensions.cs: el comentario ahora explica bien que un   │ Corregido                           │
+  │ comentario │ cierre normal llega por el token y que el timeout limita lo que dura una │                                     │
+  │ impreciso  │ conexión rota.                                                           │                                     │
+  │ sobre      │                                                                          │                                     │
+  │ escrituras │                                                                          │                                     │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ R5:        │ Eliminada. Solo queda #486127.                                           │ Corregido                           │
+  │ referencia │                                                                          │                                     │
+  │ a «threat  │                                                                          │                                     │
+  │ D-1»       │                                                                          │                                     │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ R6: el     │ La clase usa IAsyncLifetime: DisposeAsync espera cada stream antes de    │ Corregido                           │
+  │ teardown   │ liberar el limitador.                                                    │                                     │
+  │ no         │                                                                          │                                     │
+  │ esperaba   │                                                                          │                                     │
+  │ los        │                                                                          │                                     │
+  │ streams    │                                                                          │                                     │
+  ├────────────┼──────────────────────────────────────────────────────────────────────────┼─────────────────────────────────────┤
+  │ B2: AC05   │ La validación manual de David en Chrome cubre lo que pedía: cierre con   │ Resuelto con la evidencia reportada │
+  │ sin        │ 200 a los 10 s, reconexión sin recargar y el evento Draft recibido       │                                     │
+  │ evidencia  │ después de reconectar. No vi las capturas.                               │                                     │
+  │ en         │                                                                          │                                     │
+  │ navegador  │                                                                          │                                     │
+  └────────────┴──────────────────────────────────────────────────────────────────────────┴─────────────────────────────────────┘
+  
+  AC coverage
+  
+  ┌───────────────────────┬─────────────────────────────────────────────────────────────┬───────────────────────────────────────┐
+  │ AC                    │ Evidencia                                                   │ Estado                                │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ AC01 timeout          │ Opciones con validación y prueba del valor por defecto. La  │ covered                               │
+  │ configurable, por     │ prueba de timeout comprueba que el stream termina sin       │                                       │
+  │ defecto 30 min        │ excepción.                                                  │                                       │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ AC02 límite por       │ El 429 sale antes de suscribir. Hay pruebas del 429 y de    │ covered                               │
+  │ customer, 429         │ que el límite se cuenta por customer.                       │                                       │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ AC03 :keepalive cada  │ Prueba del heartbeat y del valor por defecto de 30 s.       │ covered                               │
+  │ 30 s                  │                                                             │                                       │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ AC04 la cuenta baja   │ Pruebas de desconexión del cliente, de timeout y de fallo   │ covered                               │
+  │ al desconectar        │ al iniciar la respuesta.                                    │                                       │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ AC05 el frontend      │ Validación manual de David en Chrome.                       │ covered, según la evidencia reportada │
+  │ reconecta tras el     │                                                             │                                       │
+  │ timeout               │                                                             │                                       │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────────────────────┤
+  │ AC06 pruebas          │ Las pruebas anteriores, más los tests de opciones y de      │ covered                               │
+  │ unitarias             │ configuración.                                              │                                       │
+  └───────────────────────┴─────────────────────────────────────────────────────────────┴───────────────────────────────────────┘
+  
+  Lo que falta para pasar el gate
+  
+  1. Commit de las correcciones. Intenté marcar los dos hallazgos como corregidos con prxref verify rv-… --fixed, y la herramienta lo
+  rechazó: «was raised on 4ea435d92c; commit the fix, then mark it fixed». Siguen abiertos:
+    - rv-1588463de3 (B1)
+    - rv-06972bad8d (AC05)
+  
+    Después del commit, otro verificador debe marcar los dos con --fixed, usando la evidencia de esta revisión.
+  
+  2. El gate dice «no prxref run on this branch yet». No pude confirmar si external_review.enabled está activo, porque infios-sdlc
+  config show está bloqueado en mi perfil. Por eso no ejecuté prxref check --phase pre. El orquestador debe comprobarlo.
+  3. CI E2E (api) (R7). Las pruebas e2e del stream de deployments y de reference status no se han ejecutado. Corren en el CI del PR y
+  deben pasar antes del merge.
+  4. Capturas de AC05. Hay que adjuntarlas al PR como bloque Claim/Evidence/Verdict y anotar ahí que la configuración temporal ya se
+  eliminó.
+  
+  Fuera de alcance
+  
+  El error de interfaz con assignedElements no tiene relación visible con este cambio: el diff no toca frontend y el nombre apunta a
+  slots de los web components de uikit. Si se reproduce, conviene abrir un Bug aparte.
+  
+  F1-F3 de la revisión anterior siguen cubiertos por las decisiones autorizadas del ticket.
+  
+  NEEDS_CHANGES
+ 
+▸ Credits: turn 7.37 • session 29.39 | Time: 1m 13s
 
-sdlc-dev corrigió B1 y R1-R6.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◔ 16%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Resultados posteriores a las correcciones:
-
-- 2041 pruebas backend aprobadas.
-- 0 fallos y 17 omisiones preexistentes.
-- 63/63 pruebas afectadas aprobadas.
-- Cobertura estimada del diff: 98.6%.
-- Build Release satisfactorio.
-- git diff --check limpio.
-
-AC05 fue validado manualmente por David en Chrome:
-
-- Timeout temporal de 10 segundos.
-- Múltiples conexiones EventSource consecutivas con HTTP 200.
-- Duraciones de 10.00 y 10.01 segundos.
-- Reconexión automática sin recargar la página.
-- Recepción del evento Draft de Alpha Tenant después
-  de múltiples reconexiones, visible en EventStream.
-- Capturas de pantalla disponibles como evidencia.
-- Borrador descartado y base de datos verificada con
-  cero solicitudes para Alpha Tenant.
-- Configuración temporal eliminada.
-
-Se observó un error de interfaz relacionado con
-assignedElements, sin evidencia de relación con SSE.
-
-Verifica exclusivamente las correcciones realizadas,
-el cumplimiento de los seis criterios y si queda algún
-gate obligatorio pendiente.
-
-No repitas toda la investigación ni las pruebas sin
-justificación. No amplíes el alcance.
-
-Emite el veredicto final y comprueba el estado de los
-hallazgos registrados en el gate, sin evadir controles.
-
-No modifiques archivos ni hagas commit o push.
-Responde en español.
+›  ask a question or describe a task ↵
