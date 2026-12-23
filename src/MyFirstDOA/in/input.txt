@@ -1,1 +1,32 @@
-git switch -c pbi/486126_remove-test-header-middleware-from-deployed-container-images
+Vamos a trabajar en AB#486126 — Remove TestHeaderMiddleware from deployed container images.
+
+La rama independiente ya fue creada desde develop actualizado.
+
+Antes de implementar:
+
+1. Lee los README, AGENTS.md, steering y demás instrucciones aplicables del repositorio.
+2. Localiza TestHeaderMiddleware, su registro en Program.cs y todas sus referencias.
+3. Analiza las configuraciones Debug y Release, el Dockerfile, el Dev Container y el bloque Testing de Program.cs.
+4. Identifica las pruebas existentes y los mecanismos de validación reutilizables.
+5. Determina si envolver únicamente el registro con #if DEBUG es suficiente o si también debemos excluir la implementación del middleware de la compilación Release.
+
+Acceptance Criteria:
+
+- TestHeaderMiddleware is not registered in Release-configuration builds.
+- Docker image (built with dotnet publish -c Release) does not contain or execute the middleware.
+- Dev container (dotnet watch run) still has the middleware active for local development.
+- Integration tests in the Testing environment continue to pass (they set headers explicitly via the Program.cs Testing block).
+
+Presenta en español:
+
+- Comportamiento actual, sustentado con archivos y líneas.
+- Propuesta mínima de implementación.
+- Archivos que sería necesario modificar.
+- Estrategia de validación individual para cada criterio de aceptación.
+- Riesgos o dudas reales, si existen.
+
+Respeta las convenciones del proyecto. Evita duplicidades, pruebas redundantes, dependencias nuevas y refactorizaciones fuera del alcance.
+
+No modifiques archivos, no ejecutes compilaciones ni pruebas todavía y no realices commits ni push.
+
+Espera mi autorización antes de implementar.
