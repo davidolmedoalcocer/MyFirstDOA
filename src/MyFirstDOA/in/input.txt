@@ -1,30 +1,7 @@
-Work item: AB#486127
+PR Review Request – AB#486127 – SSE Timeout and Connection Limits
 
-## Summary
+Hi team, AB#486127 — Add timeout and connection limits to SSE deployment events endpoint — is ready for review.
 
-- Added a configurable SSE connection timeout (default: 30 minutes).
-- Limited concurrent connections to five per customer by default, returning HTTP 429 when the limit is reached.
-- Added heartbeat comments every 30 seconds.
-- Ensured connection resources are released on disconnection or timeout.
-- Preserved existing frontend and ReferenceStatus behavior.
+PR #419: https://github.com/infios-tools/dev-portal/pull/419
 
-## Validation
-
-- Backend tests: 2,041 passed, 0 failed, 17 pre-existing skipped.
-- Release build passed.
-- Line coverage: 90.4%.
-- Branch coverage: 77.29%.
-- Independent code review completed; all three findings resolved.
-
-### Manual validation (AC05)
-
-- **Claim:** The frontend reconnects automatically after a timeout and continues receiving events.
-- **Evidence:** Verified in Chrome using a temporary 10-second timeout. Multiple successful reconnections occurred without refreshing the page, and a deployment Draft event was received.
-- **Verdict:** PASS. Original configuration restored.
-
-## PR Check
-
-- PR size exceeds the recommended 500-line threshold, primarily due to test coverage.
-- Local test command is not configured; validation used the existing CI test command.
-- API E2E and security scan are pending CI validation.
-- PRXREF is disabled in the project configuration; an independent code review was completed instead.
+All 14 CI checks have passed. Thank you!
