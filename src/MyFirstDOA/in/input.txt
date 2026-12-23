@@ -1,74 +1,21 @@
-• Verificación del commit 74bbdb50 (AB#486127)
-  
-  Resultado: el commit 74bbdb50 contiene exactamente los cambios que aprobé en la revisión técnica final. Marqué como corregidos los
-  tres hallazgos en prxref. El gate sigue en FAIL por una sola causa, que no tiene que ver con los hallazgos ni con el código.
-  
-  Contenido del commit
-  - git status --short sale vacío: no quedó nada sin commitear. 74bbdb50 está justo encima de develop (4ea435d9).
-  - El commit toca los mismos 10 archivos que aprobé: 6 modificados y 4 nuevos, con 557 líneas agregadas y 32 eliminadas.
-  - git diff --raw 4ea435d9 74bbdb50 muestra los mismos blobs que revisé:
-  
-    ┌─────────────────────────┬──────────┬─────────────────────────────────────┐
-    │ Archivo                 │ Blob     │ Comprobación                        │
-    ├─────────────────────────┼──────────┼─────────────────────────────────────┤
-    │ Controlador             │ a5a0fa6f │ Mismo blob que en la revisión final │
-    ├─────────────────────────┼──────────┼─────────────────────────────────────┤
-    │ Extensión SSE           │ 67dfa331 │ Mismo blob que en la revisión final │
-    ├─────────────────────────┼──────────┼─────────────────────────────────────┤
-    │ Program.cs              │ 880145ad │ Mismo blob, con CRLF ya verificado  │
-    ├─────────────────────────┼──────────┼─────────────────────────────────────┤
-    │ Pruebas de ownership    │ 03758a68 │ Mismo blob                          │
-    ├─────────────────────────┼──────────┼─────────────────────────────────────┤
-    │ Pruebas del controlador │ 4b38029e │ Mismo blob                          │
-    └─────────────────────────┴──────────┴─────────────────────────────────────┘
-  
-  - Archivo del limitador: git show 74bbdb50:…/DeploymentEventConnectionLimiter.cs es idéntico a la versión aprobada. Incluye los
-  <remarks> corregidos (l. 22-29).
-  - Resto de archivos nuevos: las pruebas de stream (6ae9c446) y los demás archivos nuevos coinciden con la copia de trabajo que
-  revisé. El árbol quedó limpio después del commit.
-  
-  Una observación sobre el mensaje, sin pedir amend: el mensaje [AB#486127] fix(api): add SSE timeout and connection limits pone el ID
-  del PBI antes del tipo. Los commits recientes del repo ponen el ID al final, por ejemplo test(e2e): … (AB#518929), y el prefijo
-  [AB#…] es el formato configurado para el título del PR. Además, feat describiría mejor un PBI que agrega capacidad nueva. Si se hace
-  squash al mergear, conviene revisar el mensaje en ese momento.
-  
-  Estado de los hallazgos en prxref
-  
-  ┌──────────────────┬────────┬─────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Hallazgo         │ Estado │ Evidencia registrada                                                                            │
-  ├──────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ rv-1588463de3    │ fixed  │ IsValid acepta solo milisegundos enteros de 1 a MaxTimerMilliseconds. Las pruebas de opciones y │
-  │ (B1, validación  │        │ de arranque cubren los límites y el fallo al arrancar.                                          │
-  │ de los tiempos)  │        │                                                                                                 │
-  ├──────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ rv-06972bad8d    │ fixed  │ Validación manual de David Olmedo en Chrome. Con un timeout temporal de 10 s, el navegador      │
-  │ (AC05)           │        │ abrió varias conexiones seguidas con 200, de 10.00 y 10.01 s. Reconectó sin recargar, llegó el  │
-  │                  │        │ evento Draft de Alpha Tenant y se quitó la configuración temporal.                              │
-  ├──────────────────┼────────┼─────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ rv-7b688164c9    │ fixed  │ Los <remarks> (l. 22-29) ya no hablan del middleware, y las frases que quedan son correctas.    │
-  │ (comentario del  │        │                                                                                                 │
-  │ limitador)       │        │                                                                                                 │
-  └──────────────────┴────────┴─────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  Estado del gate
-  
-  infios-sdlc prxref gate dice: FAIL (no prxref run on this branch yet). Ya no aparece ningún hallazgo abierto ni pendiente de
-  veredicto.
-  
-  Lo único que falta es una ejecución de prxref en la rama, que normalmente es infios-sdlc prxref check --phase pre. No la ejecuté
-  porque no pude confirmar si external_review.enabled está activo: config show está bloqueado en mi perfil. Debe ejecutarla el
-  orquestador, o confirmar que no aplica.
-  
-  Siguen pendientes, fuera del gate:
-  - Que E2E (api) pase en el CI del PR.
-  - Adjuntar al PR las capturas de AC05.
-  - Agregar las etiquetas ai-coded y ai-tested al PBI.
-  
-  NEEDS_CHANGES: solo por la ejecución de prxref que falta en la rama. El código y los hallazgos no tienen nada pendiente.
- 
-▸ Credits: turn 6.61 • session 59.35 | Time: 46s
+Los tres hallazgos del AB#486127 están verificados
+y registrados como fixed.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · high · ◔ 22%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Consulta infios-sdlc config show para confirmar si
+external_review.enabled está activo.
 
-›  ask a question or describe a task ↵
+Si corresponde según la configuración del proyecto,
+ejecuta:
+
+infios-sdlc prxref check --phase pre
+
+Después verifica el estado con:
+
+infios-sdlc prxref gate
+
+Si external_review no está activo, explica si este
+control aplica al PBI.
+
+No omitas ni fuerces ningún control.
+No modifiques archivos, no hagas amend ni push.
+Responde en español.
