@@ -1,102 +1,148 @@
-Realiza una revisión técnica independiente del PBI AB#486127
-— Add timeout and connection limits to SSE deployment
-events endpoint.
+• Veredicto: NEEDS_CHANGES. Hay un defecto de código bloqueante y AC05 sigue sin evidencia en navegador. El diseño cumple lo pedido:
+  reutiliza PartitionedRateLimiter y ConcurrencyLimiter sin dependencias nuevas, devuelve el 429 antes de suscribir, un solo bucle
+  escribe en la respuesta y ReferenceStatus no cambia.
+  
+  No volví a ejecutar las pruebas. Los resultados (2025 aprobadas, 0 fallos, 17 omitidas; 8/8 específicas; build Release) vienen del
+  orquestador, según lo que reportó sdlc-dev. Revisé el diff contra develop y los dos archivos sin registrar:
+  DeploymentEventConnectionLimiter.cs y DeploymentEventStreamOptions.cs.
+  
+  AC coverage
+  
+  ┌─────────────────────────┬──────────────────────────────────────────────────────────────────────┬────────────────────────────┐
+  ┌───────────────────────┬─────────────────────────────────────────────────────────────────────────┬──────────────────────────┐
+  │ AC                    │ Código y pruebas                                                        │ Estado                   │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────────────────────┤
+  │ AC01 timeout          │ DeploymentEventStreamOptions.cs:16, Program.cs:34-38,                   │ covered. Ninguna prueba  │
+  │ configurable, por     │ ServerSentEventsExtensions.cs:65,91-94; prueba                          │ comprueba el valor por   │
+  │ defecto 30 min        │ StreamEvents_WhenTheTimeoutElapses_… (StreamTests:196)                  │ defecto (R3)             │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────────────────────┤
+  │ AC02 límite por       │ DeploymentEventConnectionLimiter.cs,                                    │ covered                  │
+  │ customer, 429         │ TenantDeploymentController.cs:124-131; pruebas en StreamTests:151 y     │                          │
+  │                       │ :165                                                                    │                          │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────────────────────┤
+  │ AC03 :keepalive cada  │ ServerSentEventsExtensions.cs:9,68,84-86,                               │ covered                  │
+  │ 30 s                  │ DeploymentEventStreamOptions.cs:19; prueba en StreamTests:213           │                          │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────────────────────┤
+  │ AC04 la cuenta baja   │ using en TenantDeploymentController.cs:124; pruebas en StreamTests:138, │ covered                  │
+  │ al desconectar        │ :178 y :196                                                             │                          │
+  │ (normal o timeout)    │                                                                         │                          │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────────────────────┤
+  │ AC05 el frontend      │ useDeploymentEvents.ts:12-20 no tiene onerror que llame a close(), así  │ partial (bloqueante,     │
+  │ reconecta tras el     │ que el EventSource nativo debería reconectar tras un fin normal. No hay │ rv-06972bad8d)           │
+  │ timeout               │ prueba ni evidencia en navegador                                        │                          │
+  ├───────────────────────┼─────────────────────────────────────────────────────────────────────────┼──────────────────────────┤
+  │ AC06 pruebas de       │ Las pruebas de StreamTests:151, :165, :178, :196 y :213                 │ covered, con las         │
+  │ timeout y de límite   │                                                                         │ observaciones R2 y R3    │
+  └───────────────────────┴─────────────────────────────────────────────────────────────────────────┴──────────────────────────┘
+  
+  Definiciones que el ticket nombra, buscadas en todo el repo:
+  - StreamEvents tiene una sola definición, en TenantDeploymentController.cs:119. La ruta llega por /admin, /customer y la raíz (Kong)
+  según Program.cs. El limitador es singleton, así que las tres rutas comparten una sola cuenta.
+  - ReferenceStatusController.Events (ReferenceStatusController.cs:38) es el endpoint SSE hermano. Queda fuera por la decisión
+  autorizada «No modificar el comportamiento de ReferenceStatus», y en efecto no cambia.
+  - Consumidores: useDeploymentEvents.ts, cuyo único uso es TenantDashboard.vue:263, y el lector de e2e
+  e2e/api/utils/EventStreamReader.ts.
+  
+  Pruebas de API:
+  - devPortalService no tiene clases *ApiTest. No hay ningún servicio hermano.
+  - Las pruebas e2e de API que pasan por el código modificado no se ejecutaron (no aparecen en el reporte): ReferenceStatus.test.ts
+  («the reader works on the deployment stream», además de los streams de products), ProductVersionSettings.test.ts:397,420 y
+  TemplateOwnSettings.test.ts:164. Ver R7.
+  
+  Defectos bloqueantes
+  
+  B1. La validación deja pasar valores que fallan en ejecución. Registrado como rv-1588463de3.
+  - Dónde: DeploymentEventStreamOptions.cs:27-28, con el fallo en ServerSentEventsExtensions.cs:65,68.
+  - Evidencia: IsValid() solo exige valores mayores que cero. Pero new PeriodicTimer(heartbeatInterval) lanza
+  ArgumentOutOfRangeException si el intervalo es menor de 1 ms o mayor de UInt32.MaxValue-1 ms. new CancellationTokenSource(timeout)
+  lanza lo mismo por encima de unos 49,7 días. Por ejemplo, HeartbeatInterval=00:00:00.0005 o ConnectionTimeout=50.00:00:00 pasan
+  ValidateOnStart.
+  - Impacto: el error salta en cada petición, después de StartEventStreamAsync (línea 63), cuando el 200 y los headers ya salieron. La
+  conexión se corta y el EventSource reintenta en bucle cada pocos segundos. El comentario de la línea 26 promete que un valor malo
+  hace fallar el deploy, no cada petición, y eso no se cumple.
+  - Corrección mínima: acotar los dos TimeSpan a [1 ms, UInt32.MaxValue-1 ms], actualizar el mensaje de Program.cs:37 y agregar una
+  prueba de esos límites (ver R3).
+  - Intento de refutarlo: releí IsValid y el orden de las líneas 63, 65 y 68. Se mantiene.
+  
+  B2. AC05 no tiene evidencia en navegador. Registrado como rv-06972bad8d.
+  - Dónde: useDeploymentEvents.ts:12.
+  - Evidencia: a nivel de código el consumidor es compatible: no cierra el stream al recibir un error, y el lector de e2e descarta los
+  bloques de comentario (dispatch(): if (!data) return). Pero el ticket no tiene texto que permita cerrar AC05 sin validarlo, y el doc
+  de la prueba en StreamTests:192-193 afirma una reconexión que una prueba unitaria no puede demostrar.
+  - Corrección mínima: capturar la evidencia en navegador. Con DeploymentEventStream__ConnectionTimeout en unos segundos, mostrar el
+  cierre con 200, la nueva petición en DevTools y que llega un evento después de reconectar.
+  
+  Recomendaciones justificadas dentro del alcance
+  
+  - R1. Comentario desactualizado en TenantDeploymentController.cs:117-118. Dice «same stream handling as ReferenceStatusController»,
+  y ahora el stream de deployments tiene límite, timeout y heartbeat que ReferenceStatus no tiene. Corrección: reescribir el
+  comentario.
+  - R2. Aserciones que no pueden fallar en StreamTests:172 y :203. StatusCode.Should().Be(200) siempre pasa, porque DefaultHttpContext
+   arranca en 200. La prueba real en :172 ya la hace StartStream, y en :203 es que el stream termine sin excepción. Corrección: quitar
+  esas dos aserciones, o cambiarlas por la comprobación de Content-Type: text/event-stream. Quitar también la mención a AC05 en
+  :192-193.
+  - R3. Valores por defecto sin probar. Nada comprueba 30 min, 30 s y 5, ni IsValid. Corrección: una sola prueba de new
+  DeploymentEventStreamOptions() y de los límites de B1.
+  - R4. Comentario impreciso en ServerSentEventsExtensions.cs:54. Dice que una escritura a una conexión caída falla y termina el
+  stream. En Kestrel, escribir en una conexión abortada no suele lanzar error: lo que termina el stream es RequestAborted
+  (cancellationToken), que el heartbeat ayuda a disparar. Corrección: reformular la frase.
+  - R5. «threat D-1» cita un documento que no está en el repo. Aparece en TenantDeploymentController.cs:121,
+  ServerSentEventsExtensions.cs:42 y DeploymentEventConnectionLimiter.cs:7. Además, D-1 ya identifica otra decisión, la del PBI 510000
+  (DeploymentEligibilityService.cs:85, DeploymentRequestWorkflowService.cs:31). Corrección: citar la fuente o dejar solo #486127.
+  - R6. El teardown no espera los streams abiertos (StreamTests:46-51). Dispose cancela y libera el limitador sin esperar a los
+  streams, así que sus tareas siguen corriendo después de la prueba con leases vivos. El riesgo es bajo. Corrección: usar
+  IAsyncLifetime y esperar las tareas antes de llamar a _limiter.Dispose().
+  - R7. Faltan las pruebas e2e de API. Son las únicas que ejercitan Kestrel real: headers, flush y heartbeat por el pipeline, y
+  StartEventStreamAsync, que también usa ReferenceStatus. Exigir que E2E (api) pase en el CI del PR antes del merge.
+  
+  Hallazgos fuera del alcance
+  
+  - F1. El límite se cuenta por el customerId de la ruta. Quien llama puede inventar GUIDs y abrir 5 conexiones por cada uno. El
+  ticket lo deja fuera con «No implementar un límite global».
+  - F2. Tras un 429 el EventSource no vuelve a intentar. Los 5 slots son del customer, compartidos entre todos sus usuarios (un stream
+  por TenantDashboard abierto). El sexto dashboard se queda sin actualizaciones en vivo y sin aviso. En e2e de tenant-ui todas las
+  pruebas usan el customer de TEST_USER, así que con más de 5 workers recibirán 429. No encontré pruebas de tenant-ui que dependan de
+  actualizaciones en vivo. El ticket lo deja fuera con «No implementar … reintentos personalizados ante HTTP 429». Conviene que el PO
+  lo sepa.
+  - F3. Se pierden los eventos de la ventana de reconexión (unos 3 s por defecto en el navegador, cada 30 min). useDeploymentEvents.ts
+   no vuelve a pedir los datos en onopen. El ticket lo deja fuera con «No implementar event replay».
+  
+  Verificación por punto
+  
+  1. Criterios: ver la tabla.
+  2. Arquitectura y convenciones: es el primer uso del patrón Options en el repo. [RegisterToDI(Singleton)] sigue la convención del
+  proyecto. No hay README que actualizar.
+  3. Reutilización: se reutiliza el limitador del framework como se autorizó. La interfaz IDeploymentEventConnectionLimiter es delgada
+  y sirve para los mocks en tres archivos de prueba; la doy por aceptable. Se mantienen las dos sobrecargas de escritura porque
+  ReferenceStatus no debe cambiar, y StartEventStreamAsync evita repetir el arranque. No tengo el texto del feedback de Eli y Peter,
+  así que apliqué sus criterios (reutilización, redundancia, calidad de pruebas) en general.
+  4. Thread safety: AttemptAcquire es atómico y el lease se libera una sola vez. Un solo bucle escribe, así que mensaje y heartbeat
+  nunca se intercalan. Unsubscribe usa Interlocked. No encontré condiciones de carrera.
+  5. Lifetime y recursos: el limitador es singleton y lo libera el contenedor. Las particiones sin leases se liberan solas. Lease,
+  suscripción, PeriodicTimer y los CTS se liberan en todas las salidas.
+  6. CancellationToken: el token enlazado y el filtro when (línea 91) distinguen bien el timeout de la desconexión del cliente. Una
+  desconexión sigue propagando OperationCanceledException, como antes. El finally (99-102) cancela antes de esperar y liberar el
+  iterador, y es correcto.
+  7. 429 antes del stream: el 429 sale en las líneas 124-131, antes de SubscribeAsync. La prueba de StreamTests:151 comprueba que no
+  arranca la respuesta, que no hay Content-Type, que no se escribe nada y que solo hay un suscriptor.
+  8. Escritura de eventos y heartbeats: ":keepalive\n\n" es un comentario SSE válido. La regex de la prueba de StreamTests:213 exige
+  bloques completos.
+  9. Valores configurables: ver B1.
+  10. ReferenceStatus: ReferenceStatusController.cs:38 sigue usando la sobrecarga sin límites, con los mismos headers en el mismo
+  orden.
+  11. Pruebas: son deterministas (esperan señales, no tiempo, con un tope de 5 s). Ver R2, R3 y R6.
+  12. Duplicación y alcance: no hay pruebas redundantes, salvo las aserciones de R2. Tampoco hay cambios fuera del alcance.
+  13. Frontend: compatible a nivel de código. Ver B2, F2 y F3.
+  14. Nombres y comentarios: ver R1, R4 y R5.
+  
+  Dejé B1 y B2 registrados en el gate como rv-1588463de3 y rv-06972bad8d; los dos esperan el veredicto de otro verificador. No revisé
+  external_review.enabled, porque infios-sdlc config show está bloqueado en este perfil. Por eso no ejecuté prxref check --phase pre.
+  
+  NEEDS_CHANGES
+ 
+▸ Credits: turn 22.02 • session 22.02 | Time: 5m 56s
 
-Rama:
-pbi/486127_add-sse-timeout-and-connection-limits
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◔ 14%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Revisa el diff real respecto a develop, incluyendo todos
-los archivos nuevos todavía no registrados en Git.
-
-Problema original:
-TenantDeploymentController.StreamEvents mantiene conexiones
-SSE abiertas indefinidamente, sin timeout ni límites
-de conexiones.
-
-Acceptance Criteria:
-
-AC01. SSE connections are automatically closed after a
-configurable timeout (default 30 minutes).
-
-AC02. Per-customer concurrent SSE connection limit enforced
-(e.g., max 5); excess connections receive 429.
-
-AC03. Heartbeat comment (:keepalive) sent every 30 seconds
-to detect dead connections.
-
-AC04. Connection count is decremented on disconnect
-(normal or timeout).
-
-AC05. Existing frontend SSE consumer handles reconnection
-after server-side timeout gracefully.
-
-AC06. Unit test verifies timeout behavior and connection
-limit enforcement.
-
-Decisiones autorizadas:
-
-- Timeout configurable de 30 minutos.
-- Límite configurable de cinco conexiones por customerId.
-- Reutilizar PartitionedRateLimiter y ConcurrencyLimiter.
-- Heartbeat cada 30 segundos.
-- No agregar dependencias.
-- No implementar un límite global.
-- No modificar el comportamiento de ReferenceStatus.
-- No implementar event replay ni reintentos personalizados
-  ante HTTP 429.
-- No ampliar el alcance.
-
-Resultados reportados por sdlc-dev:
-
-- 2025 pruebas backend aprobadas, 0 fallos y 17 omisiones
-  preexistentes.
-- 8/8 pruebas específicas aprobadas.
-- Cobertura global: 90.39% de líneas y 77.18% de ramas.
-- Cobertura estimada del diff: 98.6%.
-- Build Release satisfactorio.
-- AC05 pendiente de validación real en navegador.
-
-No aceptes estos resultados automáticamente como evidencia
-suficiente. Revisa el código y las aserciones reales.
-
-Verifica:
-
-1. Cumplimiento individual de los seis criterios.
-2. Arquitectura, READMEs y convenciones aplicables.
-3. Reutilización de código y ausencia de abstracciones
-   innecesarias.
-4. Thread safety, atomicidad y posibles race conditions.
-5. Lifetime del limitador y liberación de recursos.
-6. Propagación y manejo correcto de CancellationToken.
-7. HTTP 429 antes de iniciar el stream.
-8. Escritura segura de eventos y heartbeats.
-9. Validación de los valores configurables, incluyendo
-   valores que podrían provocar excepciones en ejecución.
-10. Que ReferenceStatus conserve su comportamiento.
-11. Calidad y estabilidad de las pruebas unitarias.
-12. Ausencia de duplicación, pruebas redundantes,
-    falsos positivos y cambios fuera del alcance.
-13. Compatibilidad con los consumidores frontend.
-14. Precisión de nombres y comentarios.
-
-Considera el feedback previo de Eli y Peter sobre
-reutilización, mantenibilidad, redundancia y calidad
-de las pruebas.
-
-Clasifica cada hallazgo como:
-
-- Defecto bloqueante.
-- Recomendación justificada dentro del alcance.
-- Hallazgo fuera del alcance.
-
-Sustenta cada hallazgo con archivo, línea, evidencia,
-impacto y corrección mínima recomendada.
-
-No repitas validaciones ya ejecutadas salvo que exista
-una justificación concreta.
-
-No declares AC05 cumplido sin evidencia en navegador.
-No modifiques archivos, no hagas commit, push ni cambios
-administrativos.
-
-Responde en español.
+›  ask a question or describe a task ↵
