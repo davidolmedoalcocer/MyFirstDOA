@@ -1,19 +1,43 @@
-Autorizo realizar el commit local del PBI AB#486127.
+• Las tres coincidencias que quedan son CreateLinkedTokenSource y un comentario ("its token fires"); no hay secretos ni marcadores de
+  conflicto. Hago el commit.
+    ▸ 2 steps · ran 2 commands                                                                                                    0.1s
 
-Incluye exclusivamente los 10 archivos revisados
-y aprobados. Verifica el contenido del staging
-y conserva los finales de línea existentes.
+• Hice el commit local 74bbdb50f94d57ee7f565e5923803f233ed96b23 en la rama pbi/486127_add-sse-timeout-and-connection-limits. Es el
+  único commit por encima de develop.
+  
+  Mensaje del commit:
+  
+  [AB#486127] fix(api): add SSE timeout and connection limits
+  
+  Co-authored-by: Kiro (AI) <kiro-ai@noreply.infios.com>
+  
+  El asunto es exactamente el que indicaste. Añadí la línea Co-authored-by porque el skill commit-messages del equipo la exige cuando
+  un agente de IA escribe el código, y está en 190 de los últimos 300 commits de develop. No añadí Refs: AB#486127, porque el asunto
+  ya lleva la referencia. Si prefieres el mensaje sin esa línea, dímelo y la quito con un git commit --amend local.
+  
+  Staging, comprobado antes del commit:
+  - Archivos: exactamente los 10 aprobados (6 modificados y 4 nuevos), con 557 inserciones y 32 eliminaciones. No quedó nada fuera del
+  staging ni sin seguimiento, y el staging era idéntico al árbol de trabajo.
+  - Finales de línea: no hay .gitattributes y core.autocrlf no está configurado, así que Git guarda los bytes tal cual. Program.cs
+  mantiene CRLF en el commit (236 de 236 líneas), como en develop (229 de 229). Los otros 9 archivos son LF, igual que en el árbol de
+  trabajo.
+  - Espacios en blanco: git diff --cached --check, tratando los CRLF como válidos, salió limpio.
+  - Secretos y marcadores de conflicto: no hay ninguno. El primer filtro coincidió con CancellationToken; al excluirlo solo quedan
+  CreateLinkedTokenSource y un comentario.
+  
+  Controles de Git: no hay hooks activos (.git/hooks solo tiene ejemplos y core.hooksPath no está configurado), así que no hubo
+  controles que pasar, omitir ni forzar. El commit terminó con código 0.
+  
+  git status:
+  
+  On branch pbi/486127_add-sse-timeout-and-connection-limits
+  nothing to commit, working tree clean
+  
+  No hice push ni creé el PR.
+ 
+▸ Credits: turn 12.85 • session 172.96 | Time: 57s
 
-Utiliza el siguiente mensaje de commit, siguiendo
-las convenciones del repositorio:
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◑ 33%                /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-[AB#486127] fix(api): add SSE timeout and connection limits
-
-No modifiques código adicional.
-No omitas ni fuerces controles de Git.
-Si algún control falla, detente e informa.
-
-Confirma el hash del commit y ejecuta git status.
-
-No hagas push ni crees el PR todavía.
-Responde en español.
+›  ask a question or describe a task ↵
