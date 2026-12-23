@@ -1,1 +1,1 @@
-git switch develop && git pull --ff-only origin develop
+git switch -c pbi/486126_remove-test-header-middleware-from-deployed-container-images
