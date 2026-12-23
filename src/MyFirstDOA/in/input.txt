@@ -1,21 +1,66 @@
-Los tres hallazgos del AB#486127 están verificados
-y registrados como fixed.
+• external_review no está activo en este proyecto, así que no ejecuté infios-sdlc prxref check --phase pre. Sí ejecuté infios-sdlc
+  prxref gate, que solo lee el estado: devuelve FAIL con código 1, pero no por ningún hallazgo abierto. El motivo es no prxref run on
+  this branch yet.
+  
+  Configuración
+  
+  - infios-sdlc config show no incluye ninguna clave external_review, e infios-sdlc config get external_review.enabled devuelve Config
+  key external_review.enabled is not configured.
+  - .kiro/team-config.yaml, .ai/config.yaml y .ai/local.yaml no tienen ningún bloque external_review.
+  - infios-sdlc prxref status muestra cómo está la herramienta:
+    - Config    disabled in team-config (mode: advisory, …)
+    - CLI       not installed
+    - Endpoint  unset (PRXREF_LLM_BASE_URL), Models    unset (PRXREF_LLM_MODELS)
+    - Ready     no
+  
+  Por qué no ejecuté prxref check --phase pre
+  
+  El skill /dev:pr-check limita prxref a los proyectos que lo tienen activado. Su paso 5 dice "If team-config
+  external_review.enabled", y la línea 41 añade: "Not enabled: the reviewer subagent or a review skill is the review, and steps 5 and
+  6 do not run".
+  
+  Además, ejecutarlo habría exigido instalar la CLI y configurar el endpoint y los modelos. Eso cambiaría el entorno sin autorización
+  y equivaldría a forzar un control que no aplica.
+  
+  Resultado de infios-sdlc prxref gate
+  
+  El gate registra los tres hallazgos del revisor como [reviewer fixed], con su evidencia:
+  
+  ┌──────────────────────────┬────────────────────────────────────────┬──────────────────────────────────────────────────────────┐
+  │ Hallazgo                 │ Archivo                                │ Evidencia registrada                                     │
+  ├──────────────────────────┼────────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+  │ rv-1588463de3 (B1)       │ DeploymentEventStreamOptions.cs:27     │ Commit 74bbdb50: límites de 1 ms a uint.MaxValue - 1 ms, │
+  │                          │                                        │ con pruebas de límites y de fallo al arrancar.           │
+  ├──────────────────────────┼────────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+  │ rv-06972bad8d (B2, AC05) │ useDeploymentEvents.ts:12              │ Validación manual en Chrome de David Olmedo: conexiones  │
+  │                          │                                        │ de 10,00 y 10,01 s, reconexión sin recargar y evento     │
+  │                          │                                        │ Draft recibido tras varias reconexiones.                 │
+  ├──────────────────────────┼────────────────────────────────────────┼──────────────────────────────────────────────────────────┤
+  │ rv-7b688164c9            │ DeploymentEventConnectionLimiter.cs:25 │ Commit 74bbdb50: se eliminó la frase sobre el            │
+  │                          │                                        │ middleware.                                              │
+  └──────────────────────────┴────────────────────────────────────────┴──────────────────────────────────────────────────────────┘
+  
+  No queda ningún hallazgo rojo, confirmado o sin verificar. El FAIL se debe únicamente a que prxref nunca se ha ejecutado en esta
+  rama, y no puede ejecutarse porque está desactivado.
+  
+  ¿Aplica este control al PBI?
+  
+  No como control que bloquee. Con external_review desactivado, la revisión del PBI es la del revisor independiente. Esa revisión ya
+  está hecha y sus tres hallazgos constan como corregidos en el propio gate.
+  
+  Mi recomendación, basada en el paso 10 del skill: indicar en el cuerpo del PR que el control prxref no aplica (external_review
+  desactivado y prxref no configurado) y que la revisión la hizo el revisor, con los tres hallazgos corregidos. El paso 10 trata
+  "prxref unavailable" como un aviso (WARN) que se declara en el PR, no como un bloqueo.
+  
+  Hay una ambigüedad en el skill: ese mismo paso 10 también dice "FAIL while infios-sdlc prxref gate exits non-zero". Si el equipo
+  exige que el gate salga con código 0 incluso con prxref desactivado, haría falta activar y configurar external_review. Eso es una
+  decisión de configuración del equipo, no de este PBI.
+  
+  No modifiqué archivos, no hice amend ni push. El árbol sigue limpio en 74bbdb50.
+ 
+▸ Credits: turn 10.59 • session 183.56 | Time: 47s
 
-Consulta infios-sdlc config show para confirmar si
-external_review.enabled está activo.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · medium · ◑ 34%                /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Si corresponde según la configuración del proyecto,
-ejecuta:
-
-infios-sdlc prxref check --phase pre
-
-Después verifica el estado con:
-
-infios-sdlc prxref gate
-
-Si external_review no está activo, explica si este
-control aplica al PBI.
-
-No omitas ni fuerces ningún control.
-No modifiques archivos, no hagas amend ni push.
-Responde en español.
+›  ask a question or describe a task ↵
