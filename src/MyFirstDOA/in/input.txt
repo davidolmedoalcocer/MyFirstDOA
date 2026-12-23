@@ -1,84 +1,24 @@
-• El PR Check oficial pasa sin fallos para aa329b88 (infios-sdlc pr-check, resultado pass, código de salida 0). Tiene cinco SKIP y una
-  duda sobre el estado del work item. No modifiqué código, no hice amend, no hice push y no creé el PR.
-  
-  Contexto
-  - Commit y base: HEAD es aa329b880df5966e778527d7efb1092a5f4a953a. La base resuelta es origin/develop (5937b7d1), que coincide con
-  el merge-base, así que la rama no está desactualizada. Ejecuté un git fetch previo, que solo actualizó la referencia remota.
-  - Diff del PR: 3 archivos, 12 líneas, solo backend. El árbol de trabajo está limpio.
-  - Comando: infios-sdlc pr-check --no-pr --base origin/develop. Usé --no-pr porque el PR no existe. Lo repetí con --coverage
-  devPortalService/test/coverage/coverage.cobertura.xml, el informe Cobertura que generó mi ejecución en Release.
-  
-  Resultado por gate
-  
-  ┌───────────────────────────────────┬───────────────────────┬──────────────────────────────────────────────────────────────────┐
-  │ Gate                              │ Resultado             │ Justificación                                                    │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ secrets (bloqueante)              │ PASS                  │ Sin secretos ni .env en el diff. También con gate-checks.cjs     │
-  │                                   │                       │ --gate secrets.                                                  │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ conflict-markers (bloqueante)     │ PASS                  │ Sin marcadores de conflicto.                                     │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ work-item-link (bloqueante)       │ PASS                  │ El commit nombra AB#486126.                                      │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ ai-review (bloqueante)            │ SKIP                  │ Se comprueba sobre el PR cuando exista (--no-pr).                │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ prxref-review (bloqueante)        │ SKIP                  │ external_review no está habilitado en ninguna capa de            │
-  │                                   │                       │ configuración. Por eso no aplican los pasos de prxref ni su      │
-  │                                   │                       │ verificación de rojos.                                           │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ tests-with-code                   │ PASS                  │ El cambio incluye el archivo de pruebas.                         │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ coverage                          │ PASS (con el informe) │ Sin informe: SKIP. Con el informe de Release: PASS contra los    │
-  │                                   │                       │ umbrales del equipo.                                             │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ todo-ticket / skipped-tests       │ PASS                  │ Sin TODO ni pruebas omitidas nuevos.                             │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ test-anti-patterns / ui-locators  │ PASS                  │ Sin patrones problemáticos en las líneas añadidas.               │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ pr-size                           │ PASS                  │ 12 líneas, 3 archivos (el límite de quality_gates es 500).       │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ branch-name                       │ PASS                  │ pbi/486126_… cumple el patrón del equipo (pbi/). Confirmado con  │
-  │                                   │                       │ branch-naming.cjs check --flow feature.                          │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ claim-language                    │ SKIP                  │ No hay cuerpo de PR todavía.                                     │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ context-budget                    │ SKIP                  │ El diff no toca archivos de contexto siempre activo.             │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ approval                          │ SKIP                  │ Se comprueba sobre el PR cuando exista.                          │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Evidencia UI (pr-evidence decide) │ SKIP                  │ No aplica: no hay archivos de frontend ni criterios de UI.       │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Runtime A/B (pr-ab cev --decide)  │ SKIP                  │ Este repositorio no tiene .infios/pr-ab.json. El comando         │
-  │                                   │                       │ registró esa decisión en .claude-flow/pr-ab/<rama>/step.json,    │
-  │                                   │                       │ que está ignorado por git.                                       │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Pruebas                           │ PASS                  │ Ejecutadas antes de este check, sobre el mismo código. Release:  │
-  │                                   │                       │ 2021 aprobadas, 0 fallidas, 17 omitidas (Postgres, con variable  │
-  │                                   │                       │ de entorno ausente). Middleware en Debug: 7 de 7. E2E API en     │
-  │                                   │                       │ Testing: 516 aprobadas. Esto no se repitió.                      │
-  ├───────────────────────────────────┼───────────────────────┼──────────────────────────────────────────────────────────────────┤
-  │ Revisión propia (sin prxref)      │ PASS                  │ Sin secretos ni TODO. El cambio no añade entradas ni consultas,  │
-  │                                   │                       │ y reduce la superficie expuesta porque quita el inyector de      │
-  │                                   │                       │ identidad de test de las imágenes Release.                       │
-  └───────────────────────────────────┴───────────────────────┴──────────────────────────────────────────────────────────────────┘
-  
-  Puntos abiertos
-  - testing.test_command no está configurado. Usé los comandos de ci.yml en lugar de inventar uno. No es bloqueante, pero hay que
-  decirlo en el PR.
-  - Estado del work item sin verificar. Es el paso 8 del procedimiento (comprobar que está Active o In Progress). infios-sdlc workitem
-  get no tiene credenciales de ADO en el entorno, y yo no tengo el MCP de ADO conectado en esta sesión. Queda como desconocido y no
-  bloquea. Si puedes comprobarlo tú, o conectar el MCP, lo reviso.
-  - Etiquetas de IA en AB#486126. Faltan ai-coded y ai-tested, que el steering pide añadir sin sobrescribir las existentes. No pude
-  añadirlas por el mismo motivo.
-  - diff-cover de CI (90 %). No lo ejecuté localmente. El cambio solo añade directivas #if y comentarios, y no añade código ejecutable
-  nuevo en Release.
-  
-  El estado global es PASS y el PR puede crearse cuando lo autorices.
- 
-  turn 2.04 credits · session 15.71 credits · 31s
+Autorizo publicar la rama de AB#486126 y crear el Pull Request hacia develop.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 12%                                                                /workspaces/dev-portal ·
-(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
+Sigue el procedimiento infios-sdlc-ado-pr.md y las convenciones del repositorio.
 
-›  ask a question or describe a task ↵
+Título:
+
+[AB#486126] fix(api): exclude TestHeaderMiddleware from Release builds
+
+Incluye en la descripción:
+
+- Summary.
+- Evidencia individual de los cuatro criterios de aceptación.
+- Resultados reales de las pruebas y justificación de las 17 pruebas omitidas.
+- Resultado del PR Check.
+- Revisión técnica independiente aprobada.
+- Referencia Closes AB#486126.
+
+Indica que el PBI está en estado Committed y que las etiquetas ai-coded y ai-tested ya fueron registradas manualmente en Azure DevOps.
+
+Ejecuta los controles obligatorios posteriores a la creación del PR.
+
+Escribe el título y la descripción en inglés. Reporta en español el número, URL y estado del PR.
+
+No modifiques código, no realices amend ni merge.
