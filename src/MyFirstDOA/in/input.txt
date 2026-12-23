@@ -1,65 +1,19 @@
-• Verificación final de rv-7b688164c9 (AB#486127)
-  
-  Veredicto técnico: aprobado. El hallazgo rv-7b688164c9 quedó corregido, no hay cambios funcionales y Program.cs mantiene CRLF igual
-  que develop. Desde el punto de vista técnico, el commit se puede autorizar.
-  
-  1. Corrección del hallazgo
-  
-  Se eliminó la frase que atribuía limitadores propios a cada instancia del middleware de rate limiting. El bloque <remarks>
-  (DeploymentEventConnectionLimiter.cs:22-29) ya no menciona el middleware, así que desaparece la confusión entre las políticas por
-  endpoint y el GlobalLimiter.
-  
-  Lo que queda del comentario es correcto:
-  
-  ┌───────┬─────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────┐
-  │ Línea │ Afirmación                                              │ Por qué es correcta                                       │
-  ├───────┼─────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ 23    │ Singleton, una sola cuenta por customer sin importar la │ El contenedor crea una sola instancia, compartida por las │
-  │       │ ruta por la que llega la petición                       │ ramas /admin, /customer y la raíz.                        │
-  ├───────┼─────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ 24-25 │ AttemptAcquire comprueba y toma el permiso bajo el lock │ La comprobación y la toma definitivas ocurren dentro del  │
-  │       │ del limitador                                           │ lock del ConcurrencyLimiter.                              │
-  ├───────┼─────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ 25-26 │ Liberar el lease devuelve el permiso, y liberarlo otra  │ El lease devuelve su permiso una sola vez.                │
-  │       │ vez no hace nada                                        │                                                           │
-  ├───────┼─────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ 26-27 │ El timer del limitador elimina la partición tras más de │ Coincide con la implementación actual de .NET.            │
-  │       │ 10 s sin permisos tomados                               │                                                           │
-  ├───────┼─────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────┤
-  │ 28    │ El contenedor lo libera al cerrar la aplicación         │ Es un singleton IDisposable creado por el contenedor.     │
-  └───────┴─────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────┘
-  
-  Opcional, sin bloquear: los 10 s son un valor interno de .NET y podrían cambiar en otra versión.
-  
-  2. Sin cambios funcionales
-  - git diff develop --stat sigue igual que en la revisión anterior: 6 archivos registrados, 336 líneas agregadas y 32 eliminadas.
-  - Los tres archivos de src con diff conservan los mismos blobs: el controlador (a5a0fa6f), la extensión SSE (67dfa331) y Program.cs
-  (880145ad).
-  - En DeploymentEventConnectionLimiter.cs solo cambió el bloque <remarks>. El código de la clase (l. 30-50) es igual a la versión
-  anterior: PermitLimit, QueueLimit = 0, AttemptAcquire y Dispose.
-  - git status muestra los mismos 10 archivos: 6 modificados y 4 nuevos. No apareció ningún archivo nuevo.
-  
-  3. Finales de línea CRLF en Program.cs
-  - En develop, las 229 líneas terminan en CRLF (git grep --count -P "\r$" develop -- … da 229, igual que el total de líneas).
-  - En el directorio de trabajo, las 236 líneas terminan en CRLF (236 de 236): son las 229 originales más las 7 nuevas (l. 32-38).
-  - El diff contra develop solo muestra esas 7 líneas agregadas. Si cambiaran los finales de línea del archivo, aparecería el archivo
-  completo, así que el commit conservará el formato CRLF.
-  
-  Controles de proceso pendientes (no afectan al veredicto técnico)
-  1. Hacer el commit.
-  2. Que un verificador independiente marque con --fixed los hallazgos rv-1588463de3, rv-06972bad8d y rv-7b688164c9. La herramienta
-  exige el commit antes de aceptar --fixed.
-  3. Ejecutar prxref check --phase pre, si external_review está activo.
-  4. Que E2E (api) pase en el CI del PR.
-  5. Adjuntar al PR las capturas de AC05.
-  6. Agregar las etiquetas ai-coded y ai-tested al PBI.
-  
-  El gate sigue en FAIL hasta que se hagan los pasos 1 y 2. Por la regla del framework sobre gates fallidos, lo marco como
-  NEEDS_CHANGES, pero solo se refiere a ese control de proceso: el código no necesita cambios.
- 
-▸ Credits: turn 6.50 • session 52.73 | Time: 48s
+Autorizo realizar el commit local del PBI AB#486127.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · high · ◔ 21%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Incluye exclusivamente los 10 archivos revisados
+y aprobados. Verifica el contenido del staging
+y conserva los finales de línea existentes.
 
-›  ask a question or describe a task ↵
+Utiliza el siguiente mensaje de commit, siguiendo
+las convenciones del repositorio:
+
+[AB#486127] fix(api): add SSE timeout and connection limits
+
+No modifiques código adicional.
+No omitas ni fuerces controles de Git.
+Si algún control falla, detente e informa.
+
+Confirma el hash del commit y ejecuta git status.
+
+No hagas push ni crees el PR todavía.
+Responde en español.
