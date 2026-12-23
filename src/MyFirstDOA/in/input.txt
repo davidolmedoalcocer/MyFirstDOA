@@ -1,1 +1,1 @@
-printf 'services:\n  dev-portal-service:\n    environment:\n      DeploymentEventStream__ConnectionTimeout: "00:00:10"\n' | docker compose -p dev-portal -f docker-compose.yml -f - up -d dev-portal-service
+DEV_PORTAL_NO_BROWSER=1 bash .workspaceScripts/open-when-ready.sh http://localhost:35000/swagger/index.html 300 dev-portal-service curl -fsS -o /dev/null http://127.0.0.1:8080/readyz
