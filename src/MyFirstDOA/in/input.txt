@@ -1,1 +1,1 @@
-docker compose -p dev-portal -f docker-compose.yml up -d --no-deps dev-portal-service
+docker exec dev-portal-service printenv DeploymentEventStream__ConnectionTimeout; echo "exit=$?"
