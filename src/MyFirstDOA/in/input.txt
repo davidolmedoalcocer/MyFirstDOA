@@ -1,1 +1,1 @@
-docker exec dev-portal-service printenv DeploymentEventStream__ConnectionTimeout
+docker exec dev-portal-service curl -sS -N -o /dev/null -w '%{http_code} %{time_total}s\n' --max-time 30 http://127.0.0.1:8080/admin/api/TenantDeployment/events/a0000000-0000-0000-0000-000000000003
