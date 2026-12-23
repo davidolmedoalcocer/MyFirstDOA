@@ -1,102 +1,20 @@
-node ➜ /workspaces/dev-portal (pbi/486127_add-sse-timeout-and-connection-limits) $ docker logs --tail 100 dev-portal-service
-curl: (60) SSL certificate problem: unable to get local issuer certificate
-More details here: https://curl.se/docs/sslcerts.html
+El backend está levantado con
+DeploymentEventStream__ConnectionTimeout=00:00:10.
 
-curl failed to verify the legitimacy of the server and therefore could not
-establish a secure connection to it. To learn more about this situation and
-how to fix it, please visit the web page mentioned above.
-  Determining projects to restore...
-/app/dev-portal/devPortalService/src/DevPortalService.csproj : warning NU1903: Package 'YamlDotNet' 18.1.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-r5w3-c3gf-w53h
-  Restored /app/dev-portal/devPortalService/src/DevPortalService.csproj (in 5.58 sec).
-dotnet watch ⌚ Polling file watcher is enabled
-dotnet watch 🔥 Hot reload enabled. For a list of supported edits, see https://aka.ms/dotnet/hot-reload.
-dotnet watch 💡 Press Ctrl+R to restart.
-  Determining projects to restore...
-/app/dev-portal/devPortalService/src/DevPortalService.csproj : warning NU1903: Package 'YamlDotNet' 18.1.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-r5w3-c3gf-w53h
-  All projects are up-to-date for restore.
-/app/dev-portal/devPortalService/src/DevPortalService.csproj : warning NU1903: Package 'YamlDotNet' 18.1.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-r5w3-c3gf-w53h
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/TenantRepository.cs(6,126): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/DeploymentRequestRepository.cs(5,49): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/DeploymentRequestSettingVersionRepository.cs(5,63): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/ProductBuildRepository.cs(6,144): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/ProductVersionRepository.cs(7,46): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The valuemight be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs(5,38): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value mightbe captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/TenantProductBuildRepository.cs(7,52): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-  DevPortalService -> /app/dev-portal/devPortalService/src/bin/Debug/net10.0/DevPortalService.dll
+La API está Ready y la variable está confirmada.
 
-Build succeeded.
+Sin embargo, al ejecutar curl contra el endpoint SSE,
+no aparecen las cabeceras HTTP y la conexión termina
+en 0.567 segundos.
 
-/app/dev-portal/devPortalService/src/DevPortalService.csproj : warning NU1903: Package 'YamlDotNet' 18.1.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-r5w3-c3gf-w53h
-/app/dev-portal/devPortalService/src/DevPortalService.csproj : warning NU1903: Package 'YamlDotNet' 18.1.1 has a known high severity vulnerability, https://github.com/advisories/GHSA-r5w3-c3gf-w53h
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/TenantRepository.cs(6,126): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/DeploymentRequestRepository.cs(5,49): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/DeploymentRequestSettingVersionRepository.cs(5,63): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/ProductBuildRepository.cs(6,144): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/ProductVersionRepository.cs(7,46): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The valuemight be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/TemplateRepository.cs(5,38): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value mightbe captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-/app/dev-portal/devPortalService/src/Infrastructure/Repositories/TenantProductBuildRepository.cs(7,52): warning CS9107: Parameter 'DevPortalDbContext context' is captured into the state of the enclosing type and its value is also passed to the base constructor. The value might be captured by the base class as well. [/app/dev-portal/devPortalService/src/DevPortalService.csproj]
-    9 Warning(s)
-    0 Error(s)
+Los logs del backend muestran Client subscribed y
+Last client disconnected, sin excepciones asociadas.
 
-Time Elapsed 00:00:04.21
-dotnet watch ⌚ Loading projects ...
-dotnet watch ⌚ Loaded 1 project(s) in 0.3s.
-dotnet watch ⌚ Waiting for changes
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/DeploymentRequests({key})/[action]' on the action 'DiscardDraft' in controller 'DeploymentRequests' isnot a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Products({key})/[action]' on the action 'HasReferences' in controller 'Products' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/ProductVersions({key})/[action]' on the action 'Release' in controller 'ProductVersions' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/ProductVersions({key})/[action]' on the action 'Deprecate' in controller 'ProductVersions' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/ProductVersions({key})/[action]' on the action 'Remove' in controller 'ProductVersions' is not a validOData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Settings({key})/[action]' on the action 'HasReferences' in controller 'Settings' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Settings/[action]' on the action 'CreateWithInitialVersion' in controller 'Settings' is not a valid OData path template. Bad Request - Error in query syntax.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Templates({key})/[action]' on the action 'GetTemplateProducts' in controller 'Templates' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Templates({key})/[action]' on the action 'GetTemplateConfigurations' in controller 'Templates' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Templates({key})/[action]' on the action 'GetTemplateSecrets' in controller 'Templates' is not a validOData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Templates({key})/[action]' on the action 'GetTemplateEligibleProductVersions' in controller 'Templates' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Templates/[action]' on the action 'GetDataSourceOptions' in controller 'Templates' is not a valid OData path template. Bad Request - Error in query syntax.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Tenants({key})/[action]' on the action 'GetTenantSecrets' in controller 'Tenants' is not a valid ODatapath template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Tenants({key})/[action]' on the action 'GetTenantConfigurations' in controller 'Tenants' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Tenants({key})/[action]' on the action 'GetEligibleProductVersions' in controller 'Tenants' is not a valid OData path template. Resource not found for the segment '[action]'.
-warn: Microsoft.AspNetCore.OData.Routing.Conventions.AttributeRoutingConvention[0]
-      The path template 'OData/Tenants/CopyFromExistingTenant({key})' on the action 'CopyFromExistingTenant' in controller 'Tenants' is not a valid OData path template. Bad Request - Error in query syntax.
-warn: Microsoft.AspNetCore.Hosting.Diagnostics[15]
-      Overriding HTTP_PORTS '8080' and HTTPS_PORTS ''. Binding to values defined by URLS instead 'http://+:8080'.
-info: Microsoft.Hosting.Lifetime[14]
-      Now listening on: http://[::]:8080
-info: Microsoft.Hosting.Lifetime[0]
-      Application started. Press Ctrl+C to shut down.
-info: Microsoft.Hosting.Lifetime[0]
-      Hosting environment: Development
-info: Microsoft.Hosting.Lifetime[0]
-      Content root path: /app/dev-portal/devPortalService/src
-warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]
-      Failed to determine the https port for redirect.
-info: Microsoft.EntityFrameworkCore.Database.Command[20101]
-      Executed DbCommand (11ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
-      SELECT 1
-warn: Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware[3]
-      Failed to determine the https port for redirect.
-info: DevPortalService.Domain.Services.EventBroadcastService[0]
-      Client subscribed to events for key a0000000-0000-0000-0000-000000000003
-info: DevPortalService.Domain.Services.EventBroadcastService[0]
-      Last client disconnected from events for key a0000000-0000-0000-0000-000000000003
-info: DevPortalService.Domain.Services.EventBroadcastService[0]
-      Client subscribed to events for key a0000000-0000-0000-0000-000000000003
-info: DevPortalService.Domain.Services.EventBroadcastService[0]
-      Last client disconnected from events for key a0000000-0000-0000-0000-000000000003
-node ➜ /workspaces/dev-portal (pbi/486127_add-sse-timeout-and-connection-limits) $ 
+Investiga directamente la causa en el entorno local.
+Comprueba por qué el resultado difiere del esperado.
+
+No modifiques código, certificados, dependencias ni
+configuraciones. No reinicies servicios sin autorización.
+
+Entrega el diagnóstico con evidencia y la acción mínima
+necesaria para continuar la validación de AC05.
