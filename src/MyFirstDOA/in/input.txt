@@ -1,93 +1,10 @@
-• Revisión técnica de AB#486126: APPROVED
-  
-  Veredicto: APPROVED. No encontré defectos que requieran cambios. No emito NEEDS_CHANGES. No registré hallazgos en el gate de prxref,
-  que no tiene ninguna corrida en esta rama.
-  
-  Límites de esta revisión
-  - Criterios de aceptación: no recibí el texto de los cuatro criterios. No venían en la tarea y no hay un archivo de ticket en el
-  repo (git grep 486126 solo encuentra los comentarios nuevos). La tabla de abajo infiere los criterios a partir del título y de tu
-  lista de evidencias. Confírmalos contra el ticket.
-  - Feedback previo de Eli: no pude consultar PRs. Los comandos permitidos solo cubren git local y prxref. En git log
-  --grep=TestHeader solo aparece c60e9848, un commit de seed de BD sin relación con este cambio.
-  - Pruebas: no ejecuté ninguna. Los resultados (Release, 2,021 pruebas .NET, 7 del middleware, 516 E2E, DLL sin el middleware) vienen
-  del orquestador. Los contrasté con el código. Con las herramientas que tenía disponibles no pude buscar en todo el repo las
-  definiciones de TestHeaderMiddleware fuera del diff, salvo con git grep. Ese git grep solo encontró los tres archivos tocados y una
-  mención en un comentario de e2e/shared/Sessions.ts:19.
-  - Pruebas de API de módulos: no pude listar las clases *ApiTest. Las pruebas de API de este cambio son las E2E de Playwright (516
-  aprobadas, según el orquestador).
-  
-  Cobertura de AC (inferida)
-  
-  ┌─────────────────────┬────────────────────────────────────────────────────────────────────┬──────────────────────────────────┐
-  │ Criterio inferido   │ Archivos y pruebas                                                 │ Estado                           │
-  ├─────────────────────┼────────────────────────────────────────────────────────────────────┼──────────────────────────────────┤
-  │ El middleware no    │ TestHeaderMiddleware.cs:1,37 (#if DEBUG … #endif).                 │ Cubierto                         │
-  │ está en la imagen   │ devPortalService/src/Dockerfile:11 publica con -c Release.         │                                  │
-  │ Docker de Release   │ Evidencia: DLL Release sin el middleware, con control positivo     │                                  │
-  │                     │ Debug.                                                             │                                  │
-  ├─────────────────────┼────────────────────────────────────────────────────────────────────┼──────────────────────────────────┤
-  │ Program.cs no       │ Program.cs:217-224. Release compila.                               │ Cubierto                         │
-  │ referencia el tipo  │                                                                    │                                  │
-  │ en Release          │                                                                    │                                  │
-  ├─────────────────────┼────────────────────────────────────────────────────────────────────┼──────────────────────────────────┤
-  │ Debug (dev          │ docker-compose.yml:113 ejecuta dotnet watch run, que compila en    │ Cubierto                         │
-  │ container) sigue    │ Debug. Evidencia de ejecución en dev container.                    │                                  │
-  │ inyectando headers  │                                                                    │                                  │
-  ├─────────────────────┼────────────────────────────────────────────────────────────────────┼──────────────────────────────────┤
-  │ Sin regresión en    │ ci.yml:310-315 compila y prueba en Release. 2,021 pruebas y 516    │ Cubierto, con la nota 1 de abajo │
-  │ CI, pruebas ni E2E  │ E2E aprobadas. Las 7 pruebas del middleware pasan en Debug         │                                  │
-  │                     │ (TestHeaderMiddlewareTests.cs:1,119).                              │                                  │
-  └─────────────────────┴────────────────────────────────────────────────────────────────────┴──────────────────────────────────┘
-  
-  Verificaciones que hice
-  
-  1. El E2E sí depende de la imagen Release, y no se rompe.
-  - docker-compose-testing.yml construye el servicio con el mismo src/Dockerfile (Release) y DOTNET_ENVIRONMENT=Testing.
-  - Con este cambio, esa imagen ya no tiene el middleware.
-  - Los headers los sigue inyectando el bloque inline de Program.cs:165-178 (IsEnvironment("Testing")). Ese bloque corre antes del
-  middleware y no cambió.
-  - Esto es coherente con los 516 E2E aprobadas.
-  - Si alguien borrara ese bloque Testing creyendo que duplica el middleware, el E2E dejaría de funcionar.
-  
-  2. Las directivas #if DEBUG son correctas y mínimas.
-  - Envuelven el archivo completo, la única referencia en Program.cs y el archivo de pruebas.
-  - No hay otros usos del tipo (git grep), así que no hay referencias huérfanas en Release.
-  - En Release, Program.cs conserva GlobalExceptionHandlerMiddleware y los demás middlewares, así que el using del namespace sigue
-  siendo necesario.
-  
-  3. CI.
-  - CI prueba y publica en Release, así que el middleware queda fuera de la DLL publicada.
-  - Las líneas bajo #if DEBUG no están en el reporte de cobertura de Release. La puerta de diff-cover (90 %, ci.yml) no cuenta esas
-  líneas, y las líneas de producción cambiadas no añaden ramas sin cubrir.
-  
-  4. Formato.
-  - git diff --check marca espacios finales solo en Program.cs (líneas 217-224). Son el \r de un archivo CRLF, coherente con el resto
-  del archivo y con tu verificación CRLF.
-  - TestHeaderMiddleware.cs no se marca, así que está en LF, y el cambio añade el salto final que le faltaba.
-  
-  5. Alcance. Son 3 archivos y 11 líneas añadidas, sin refactors ni cambios ajenos.
-  
-  Recomendaciones opcionales (no bloquean)
-  1. Las 7 pruebas del middleware ya no corren en CI. CI ejecuta en Release, así que quedan excluidas. Ya pasan en local con Debug. Un
-  paso de CI con -c Debug solo para esas pruebas, o aceptar el riesgo de forma explícita, evitaría que el middleware se rompa sin que
-  nadie lo vea. Nada protege tampoco contra que alguien quite el #if DEBUG en el futuro. Es una decisión de equipo.
-  2. Comentarios. Los tres comentarios AB#486126 repiten la misma razón.
-    - El del archivo de pruebas (TestHeaderMiddlewareTests.cs:2) aporta poco, porque el #if DEBUG ya lo dice.
-    - Los de TestHeaderMiddleware.cs:2 y Program.cs:218-219 sí explican el porqué.
-    - Si hay que recortar, quita el del archivo de pruebas.
-  
-  3. Chequeos de entorno redundantes en Debug. Tanto Program.cs:221 (!IsProduction()) como Invoke (env.IsProduction()) son ahora
-  innecesarios en la práctica. Son defensa en profundidad inofensiva y quitarlos sería un cambio de comportamiento, así que no lo
-  pediría aquí.
-  
-  Fuera de alcance
-  - Program.cs:165-178 duplica la lógica del middleware con valores distintos. Usa test-devportal para los tenants, mientras el
-  middleware usa KoerberRealm. Ya existía y el ticket no lo pide. Se podría abrir un ticket aparte para unificarlo.
- 
-  turn 3.60 credits · session 3.60 credits · 1m 16s
+Estos son los criterios de aceptación originales de AB#486126:
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-sonnet-5.5 · medium · ◔ 6%                                                            /workspaces/dev-portal ·
-(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
+1. TestHeaderMiddleware is not registered in Release-configuration builds.
+2. Docker image (built with dotnet publish -c Release) does not contain or execute the middleware.
+3. Dev container (dotnet watch run) still has the middleware active for local development.
+4. Integration tests in the Testing environment continue to pass (they set headers explicitly via the Program.cs Testing block).
 
-›  ask a question or describe a task ↵
+Confirma si tu veredicto APPROVED se mantiene al contrastar estos criterios literales con la evidencia ya revisada.
+
+No repitas el análisis ni las pruebas. No modifiques archivos. Responde brevemente en español.
