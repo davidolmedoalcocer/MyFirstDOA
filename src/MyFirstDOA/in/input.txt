@@ -1,9 +1,58 @@
-Investiga el procedimiento oficial para satisfacer el gate ai-review del PR #420.
+• No hay un mecanismo oficial para registrar tu revisión APPROVED en el PR, y este repositorio no tiene nada configurado que genere el
+  check sdlc-review. No modifiqué nada y no creé checks.
+  
+  Qué exige el gate
+  
+  - Qué comprueba: ai-review es un gate bloqueante que ignora [gate-exempt] y enforcement.mode (.kiro/helpers/pr-check.cjs:21). Busca
+  un check run llamado sdlc-review en el commit de cabeza del PR, creado por la app github-actions (pr-check.cjs:134-141).
+  - Configuración del equipo: no cambia esos valores. No hay quality_gates.pr_check propio, así que valen los de
+  core/defaults/config.yaml:554 del framework (review_check_name: sdlc-review, review_check_app: github-actions).
+  - Estado del PR #420: aa329b88 tiene 12 check runs, todos de CI (API, E2E, Wiz y UIs), y ninguno es sdlc-review.
+  
+  Qué dice la documentación oficial
+  
+  La documentación está en docs/PR_CHECK_CI.md del paquete @infios/agentic-sdlc-flow
+  (/usr/local/share/npm-global/lib/node_modules/@infios/agentic-sdlc-flow/).
+  
+  - Quién lo publica: el check lo publica "the AI reviewer", un servicio, no el desarrollador. La evidencia de diseño
+  (docs/design/github-ai-reviewer-504035-evidence.md) lo describe como un worker de GitHub (services/github-review-worker en
+  archer-sdlc) con una política .github/sdlc-review/policy.json fijada en la base del PR. En esa evidencia, un estado
+  sdlc-review=success puesto con un token de usuario no satisface el check. Esto es evidencia de un diseño, no una instrucción para
+  esta repo.
+  - Mi ejecución local: PR_CHECK_CI.md dice que mi ejecución local de pr-check es solo una vista previa: "Only the CI run counts,
+  because only the CI identity can post it".
+  - Workflows: el framework no escribe el workflow del reviewer en el repo consumidor (docs/PRXREF.md, sección "CI (GitHub Actions)").
+  Solo da un ejemplo de prxref review, que publica comentarios y no un check.
+  - Comandos del CLI: ninguno publica un resultado de revisión como check en un PR. prxref verify, prxref finding y prxref gate solo
+  guardan estado local. lifecycle record es un alias de lifecycle move, que mueve el work item entre etapas. Ninguno de estos alimenta
+  pr-check.
+  
+  Por eso tu revisión APPROVED, hecha en esta sesión o por otra vía, no tiene dónde registrarse. No conviene crear un check manual: lo
+  publicaría otra identidad y no sería de github-actions, así que no cumpliría la regla.
+  
+  Evidencia de que el gate no se aplica en este repo
+  
+  - Ningún workflow lo produce ni lo ejecuta: grep en .github/workflows/*.yml no encuentra sdlc-review, pr-check ni prxref. Tampoco
+  existe .github/sdlc-review/.
+  - El gate no bloquea el merge en GitHub: el ruleset activo 8889824 pide 0 aprobaciones y solo estos checks: Admin UI (pnpm), Tenant
+  UI (pnpm) y API (.NET).
+  - Los PRs recientes tampoco lo tienen: #416, #415 y #411 no tienen ningún check sdlc-review en su cabeza. Así llegaron a develop.
+  
+  El FAIL de ai-review aparece en mi ejecución local de pr-check y no en un requisito del repo.
+  
+  Siguiente acción concreta
+  
+  1. Aprobación de CODEOWNERS. Pide la aprobación de @infios-tools/neptune-devs. quality_gates.code_review.min_approvals del equipo es
+  1 y el check approval está en WARN. El ruleset no la exige, pero es la política del equipo.
+  2. Seguimiento fuera del PR. Pregunta en Neptune o en el equipo del framework si sdlc-review debe activarse en
+  infios-tools/dev-portal. Hoy no hay workflow ni política. Ese cambio sería de configuración y de CI, y lo decidiría el equipo.
+  3. Mi parte. Cuando termine el CI, que ahora tiene 4 jobs en curso, vuelvo a ejecutar pr-check --pr 420. Si quieres, dejo constancia
+  de este hallazgo en la descripción del PR. No lo hice porque no lo pediste.
+ 
+  turn 5.02 credits · session 24.79 credits · 58s
 
-Revisa las instrucciones del SDLC, los skills aplicables y la configuración del equipo Neptune para identificar cómo se genera el check sdlc-review sobre el commit aa329b88.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 17%                                                                /workspaces/dev-portal ·
+(pbi/486126_remove-test-header-middleware-from-deployed-container-images)
 
-Ya contamos con una revisión independiente APPROVED. Determina si existe un mecanismo oficial para registrar ese resultado en el PR.
-
-No asumas que requiere un bot externo sin evidencia. No repitas la revisión técnica, no crees checks manuales, no omitas controles ni modifiques código o configuración.
-
-Reporta el procedimiento documentado y la siguiente acción concreta en español.
+›  ask a question or describe a task ↵
