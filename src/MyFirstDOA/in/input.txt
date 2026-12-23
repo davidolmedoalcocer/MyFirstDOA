@@ -1,149 +1,16 @@
-• Revisión técnica final del AB#486127 (antes del commit)
-  
-  Veredicto técnico: NEEDS_CHANGES, por un solo defecto en un comentario. El comentario de DeploymentEventConnectionLimiter.cs todavía
-  no distingue las políticas por endpoint del GlobalLimiter, que era justo lo que pedía la corrección. No afecta al funcionamiento: se
-  arregla reescribiendo una frase. El resto del diff está bien y se puede hacer el commit en cuanto se corrija esa frase. Este
-  veredicto no depende del prxref gate.
-  
-  No volví a ejecutar pruebas. Desde mi revisión anterior no cambió código ejecutable, solo un comentario y el nombre de una prueba.
-  
-  1. Comentarios de DeploymentEventConnectionLimiter.cs:23-29
-  
-  ┌────────────────────────┬────────────────────────────────────────────────────────────────────┬───────────────────────────────┐
-  │ Afirmación             │ Verificación                                                       │ Resultado                     │
-  ├────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────────────────────────┤
-  │ «Singleton, so every   │ El singleton es una sola instancia para las ramas /admin,          │ Correcta                      │
-  │ request shares one     │ /customer y raíz (Program.cs, el bucle app.Map y                   │                               │
-  │ count per customer     │ ConfigureBranch(app)).                                             │                               │
-  │ whichever route        │                                                                    │                               │
-  │ segment…» (l. 24)      │                                                                    │                               │
-  ├────────────────────────┼────────────────────────────────────────────────────────────────────┼───────────────────────────────┤
-  │ «it would have to be   │ UseRouting y UseEndpoints están dentro de ConfigureBranch, que se  │ Correcta                      │
-  ┌────────────────────────────┬────────────────────────────────────────────────────────────────┬───────────────────────────────┐
-  │ Afirmación                 │ Verificación                                                   │ Resultado                     │
-  ├────────────────────────────┼────────────────────────────────────────────────────────────────┼───────────────────────────────┤
-  │ «Singleton, so every       │ El singleton es una sola instancia para las ramas /admin,      │ Correcta                      │
-  │ request shares one count   │ /customer y raíz (Program.cs, el bucle app.Map y               │                               │
-  │ per customer whichever     │ ConfigureBranch(app)).                                         │                               │
-  │ route segment…» (l. 24)    │                                                                │                               │
-  ├────────────────────────────┼────────────────────────────────────────────────────────────────┼───────────────────────────────┤
-  │ «it would have to be added │ UseRouting y UseEndpoints están dentro de ConfigureBranch, que │ Correcta                      │
-  │ to each pipeline branch»   │ se llama una vez por rama. Un middleware que necesite el       │                               │
-  │ (l. 25)                    │ endpoint tendría que ir en cada rama.                          │                               │
-  ├────────────────────────────┼────────────────────────────────────────────────────────────────┼───────────────────────────────┤
-  ┌─────────────────────────┬────────────────────────────────────────────────────────────┬──────────────────────────────────────┐
-  │ Afirmación              │ Verificación                                               │ Resultado                            │
-  ├─────────────────────────┼────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ «Singleton, so every    │ El singleton es una sola instancia para las ramas /admin,  │ Correcta                             │
-  │ request shares one      │ /customer y raíz (Program.cs, el bucle app.Map y           │                                      │
-  │ count per customer      │ ConfigureBranch(app)).                                     │                                      │
-  │ whichever route         │                                                            │                                      │
-  │ segment…» (l. 24)       │                                                            │                                      │
-  ├─────────────────────────┼────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ «it would have to be    │ UseRouting y UseEndpoints están dentro de ConfigureBranch, │ Correcta                             │
-  │ added to each pipeline  │ que se llama una vez por rama. Un middleware que necesite  │                                      │
-  │ branch» (l. 25)         │ el endpoint tendría que ir en cada rama.                   │                                      │
-  ├─────────────────────────┼────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
-  │ «each middleware        │ Solo vale para las políticas por endpoint                  │ Incorrecta para GlobalLimiter        │
-  │ instance keeps its own  │ ([EnableRateLimiting]): cada instancia de                  │                                      │
-  │ 25-26)                      │ para ellas. El GlobalLimiter es un único objeto en                  │                        │
-  │                             │ RateLimiterOptions y todas las instancias lo leen, así que se       │                        │
-  │                             │ comparte entre ramas.                                               │                        │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ «AttemptAcquire checks and  │ ConcurrencyLimiter comprueba antes sin lock, pero la comprobación y │ Correcta               │
-  │ takes a permit under the    │ la toma definitivas ocurren dentro del lock.                        │                        │
-  │ limiter's lock» (l. 26-27)  │                                                                     │                        │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ «disposing a lease returns  │ El lease de concurrencia se marca como liberado y devuelve el       │ Correcta               │
-  │ its permit (later disposals │ permiso una sola vez.                                               │                        │
-  │ do nothing)» (l. 27)        │                                                                     │                        │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ «background timer drops a   │ Coincide con la implementación actual del runtime: un timer cada    │ Correcta. Opcional:    │
-  │ customer's partition once   │ 100 ms y un límite de inactividad de 10 s.                          │ ese 10 es un detalle   │
-  │ it has held no permit for   │                                                                     │ interno de .NET y      │
-  │ more than 10 seconds» (l.   │                                                                     │ podría cambiar en otra │
-  │ 27-28)                      │                                                                     │ versión.               │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────┼────────────────────────┤
-  │ «The container disposes it  │ Es un singleton IDisposable creado por el contenedor.               │ Correcta               │
-  │ at shutdown» (l. 29)        │                                                                     │                        │
-  └─────────────────────────────┴─────────────────────────────────────────────────────────────────────┴────────────────────────┘
-  
-  Defecto (comentario, sin efecto funcional). Lo registré como rv-7b688164c9.
-  - Impacto: el comentario justifica la decisión de diseño con algo falso. Quien lo lea puede creer que un GlobalLimiter tampoco
-  serviría, cuando sí se comparte entre ramas. Es la misma categoría de comentario incorrecto que Eli ya señaló.
-  - Corrección mínima: reescribir la frase, por ejemplo: «The rate limiting middleware would not: it would have to be added to each
-  pipeline branch, and each instance builds its own limiters for named endpoint policies. Only a GlobalLimiter is shared, and it would
-  apply to every request rather than to this endpoint.»
-  - Intento de refutarlo: releí Program.cs (cada rama llama a ConfigureBranch) y la forma en que el middleware obtiene sus
-  limitadores: las políticas se crean en cada instancia, el global sale de las opciones compartidas. El defecto se mantiene.
-  
-  2. Cambio de nombre de la prueba
-  
-  La prueba de valores por defecto ahora se llama Defaults_Are30MinTimeout30SecHeartbeatAnd5Connections
-  (DeploymentEventStreamOptionsTests.cs:15). Lo único que cambió es el nombre. El atributo [Fact] y las cuatro aserciones (l. 17-22)
-  son idénticos a la versión anterior: 30 min, 30 s, 5 e IsValid() verdadero. El nombre nuevo describe los valores, como pedía el
-  feedback de Eli.
-  
-  3. Sin regresiones ni cambios funcionales
-  - git diff develop -- devPortalService/src muestra los mismos blobs que en la revisión anterior: a5a0fa6f (controlador), 67dfa331
-  (extensión SSE) y 880145ad (Program.cs).
-  - DeploymentEventStreamOptions.cs, DeploymentEventStreamConfigurationTests.cs y TenantDeploymentControllerStreamTests.cs no
-  cambiaron: la herramienta de lectura los reporta sin cambios desde que los leí.
-  - Las otras dos pruebas de controlador mantienen el mismo --stat (+4/-1 y +20/-5).
-  - En el limitador, el código entre las líneas 32 y 50 no cambió, solo el bloque <remarks>.
-  
-  4. Criterios de aceptación, estándares y feedback de Eli
-  
-  ┌──────┬──────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────────┐
-  │ AC   │ Evidencia                                                                    │ Estado                                 │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
-  │ AC01 │ El timeout se aplica en ServerSentEventsExtensions.cs. El valor por defecto, │ Cumplido                               │
-  │      │ la validación y el enlace a la configuración tienen pruebas.                 │                                        │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
-  │ AC02 │ El lease y el 429 están en TenantDeploymentController.cs:124-131, antes de   │ Cumplido                               │
-  │      │ suscribir. Hay pruebas del 429 y del límite por customer.                    │                                        │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
-  │ AC03 │ KeepaliveComment y PeriodicTimer. Hay prueba de bloques completos y del      │ Cumplido                               │
-  │      │ valor por defecto de 30 s.                                                   │                                        │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
-  │ AC04 │ El using del lease. Hay pruebas de desconexión, de timeout y de fallo al     │ Cumplido                               │
-  │      │ iniciar la respuesta.                                                        │                                        │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
-  │ AC05 │ Validación manual de David en Chrome.                                        │ Cumplido, según la evidencia reportada │
-  ├──────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────────┤
-  │ AC06 │ Las pruebas de stream, de opciones y de arranque.                            │ Cumplido                               │
-  └──────┴──────────────────────────────────────────────────────────────────────────────┴────────────────────────────────────────┘
-  
-  Los estándares del repo se siguen cumpliendo como en la revisión anterior: DI con [RegisterToDI], Options con ValidateOnStart,
-  pruebas que siguen la estructura de src, el patrón de CorsConfigurationTests y IAsyncLifetime con xUnit 2. Del feedback de Eli,
-  cuatro criterios se cumplen: reutilización, limpieza justificada, sin duplicación y nombres descriptivos. El quinto, comentarios
-  correctos, está pendiente del defecto del punto 1.
-  
-  5. Cambios innecesarios o fuera del alcance
-  
-  No hay ninguno. El diff toca los mismos 10 archivos de antes: 6 modificados y 4 nuevos. No cambian el frontend, ReferenceStatus, ni
-  las dependencias (ningún .csproj en el diff), y no hay límite global.
-  
-  Recomendaciones opcionales (no bloquean)
-  - Comentario del punto 1: escribir «after a short idle period» en lugar del número 10, que es un valor interno del runtime.
-  - Las preferencias de la revisión anterior siguen siendo opcionales: el parámetro clientToken redundante en StartStream, y que las
-  pruebas de los límites de los timers prueban el runtime.
-  
-  Controles de proceso pendientes
-  1. Corregir la frase del comentario y hacer el commit.
-  2. Que un verificador independiente marque con --fixed rv-1588463de3 (B1), rv-06972bad8d (AC05) y rv-7b688164c9 (comentario). La
-  herramienta exige el commit antes de aceptar --fixed. El gate muestra hoy tres hallazgos abiertos y aún no hay ninguna ejecución de
-  prxref en la rama.
-  3. Ejecutar prxref check --phase pre, si external_review está activo. No pude comprobarlo.
-  4. Que E2E (api) pase en el CI del PR.
-  5. Adjuntar al PR las capturas de AC05 como bloque Claim/Evidence/Verdict.
-  6. Agregar las etiquetas ai-coded y ai-tested al PBI.
-  
-  NEEDS_CHANGES
- 
-▸ Credits: turn 7.05 • session 46.23 | Time: 1m 11s
+Corrige exclusivamente el hallazgo rv-7b688164c9.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · high · ◔ 21%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+En DeploymentEventConnectionLimiter.cs elimina la frase
+que compara nuestra implementación con el middleware
+de rate limiting.
 
-›  ask a question or describe a task ↵
+Conserva la explicación existente del singleton y
+todos los demás comentarios.
+
+No agregues explicaciones alternativas, no modifiques
+la lógica, las pruebas ni otros archivos.
+
+Verifica el diff y ejecuta git diff --check.
+No repitas las pruebas porque no cambia código ejecutable.
+
+No hagas commit ni push. Responde en español.
