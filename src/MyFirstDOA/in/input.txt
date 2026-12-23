@@ -1,58 +1,141 @@
-La revisión independiente del AB#486127 obtuvo NEEDS_CHANGES.
+• Las 24 pruebas nuevas o modificadas se ejecutaron y pasan. Ahora la suite completa con la cobertura de CI y la cobertura de las
+  líneas cambiadas.
+    ▸ 3 steps · ran 3 commands                                                                                                   20.8s
 
-Atiende exclusivamente los siguientes hallazgos:
+• He corregido los hallazgos B1, R1–R6 y la suite backend completa pasa: 2041 pruebas aprobadas, 0 fallos y 17 omitidas, que ya se
+  omitían porque requieren Postgres. B2 (la reconexión de AC05 en navegador) sigue pendiente de validación manual. No toqué el
+  frontend, F1–F3 ni R7, no añadí dependencias y no hice commit, push ni cambios en ADO.
+  
+  Matriz de hallazgos
+  
+  ┌────────────┬────────────────────────────────────────────────────────────┬────────────┬────────────────────────────────────────────
+  ─┐
+  │ Hallazgo   │ Corrección                                                 │ Archivo:lí │ Evidencia
+                                     │
+  │            │                                                            │ nea        │
+                                               │
+  ├────────────┼────────────────────────────────────────────────────────────┼────────────┼────────────────────────────────────────────
+  ─┤
+  │ B1 Valores │ Comprobé los límites en el runtime del proyecto (.NET      │ Deployment │ IsValid_AcceptsATimerDurationOnlyWithinTheR
+   │
+  │ de tiempo  │ 10.0.15) con un programa temporal en /tmp, ya borrado.     │ EventStrea │ untimeLimits cubre 8 casos: 1 ms, el máximo
+  │
+  │ que el     │ Resultado: PeriodicTimer rechaza todo lo menor de 1 ms;    │ mOptions.c │ y el máximo + 0,5 ms se aceptan; 0,9999 ms,
+  │
+  │ runtime    │ los dos temporizadores rechazan más de uint.MaxValue - 1   │ s:17,22-24 │ 0, −1 ms, máximo + 1 ms y TimeSpan.MaxValue
+   │
+  │ rechaza    │ ms (unos 49,7 días); ambos truncan a milisegundos enteros. │ ,40-49;    │ se rechazan. Dos pruebas más contrastan los
+  │
+  │            │ La validación ahora replica eso: los dos TimeSpan deben    │ Program.cs │ límites con los temporizadores reales. En
+  │
+  │            │ estar entre 1 ms y 4294967294 ms tras truncar, y el máximo │ :36        │ el arranque,
+  │
+  │            │ de conexiones debe ser al menos 1. También se rechaza      │            │ AValueTheTimersCantTake_StopsTheAppAtStartu
+   │
+  │            │ Timeout.InfiniteTimeSpan, porque anularía el timeout o el  │            │ p comprueba que
+  │
+  │            │ heartbeat. El mensaje nuevo indica todos los rangos.       │            │ HeartbeatInterval=50.00:00:00 lanza
+  │
+  │            │                                                            │            │ OptionsValidationException con el mensaje
+  │
+  │            │                                                            │            │ exacto.
+                                       │
+  ├────────────┼────────────────────────────────────────────────────────────┼────────────┼────────────────────────────────────────────
+  ─┤
+  │ R1         │ El comentario ahora dice que el controlador usa el mismo   │ TenantDepl │ Revisión del diff.
+                            │
+  │ Comentario │ ServerSentEventsExtensions que ReferenceStatusController,  │ oymentCont │
+                                               │
+  │ desactuali │ y que #486127 añade el límite, el timeout y el heartbeat   │ roller.cs: │
+                                               │
+  │ zado       │ que ReferenceStatus no tiene.                              │ 117-120    │
+                                               │
+  ├────────────┼────────────────────────────────────────────────────────────┼────────────┼────────────────────────────────────────────
+  ─┤
+  │ R2         │ Prueba de límite por cliente: la aserción de 200 se        │ Pruebas:   │
+                                               │
+  │ Aserciones │ sustituye por dos comprobaciones reales. El stream del     │            │
+  │            │                                                       │                │ mensaje exacto.                          │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────┼──────────────────────────────────────────┤
+  │ R1         │ El comentario ahora dice que el controlador usa el    │ TenantDeployme │ Revisión del diff.                       │
+  │ Comentario │ mismo ServerSentEventsExtensions que                  │ ntController.c │                                          │
+  │ desactuali │ ReferenceStatusController, y que #486127 añade el     │ s:117-120      │                                          │
+  │ zado       │ límite, el timeout y el heartbeat que ReferenceStatus │                │                                          │
+  │            │ no tiene.                                             │                │                                          │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────┼──────────────────────────────────────────┤
+  │ R2         │ Prueba de límite por cliente: la aserción de 200 se   │ Pruebas:       │ No queda ningún 200, reconnect ni        │
+  │ Aserciones │ sustituye por dos comprobaciones reales. El stream    │ TenantDeployme │ EventSource en los archivos tocados (lo  │
+  │ de 200 que │ del otro cliente tiene un suscriptor y el primer      │ ntControllerSt │ comprobé con grep). Las 8 pruebas del    │
+  │ siempre    │ cliente sigue sin hueco libre. Que ese stream llegó a │ reamTests.cs:1 │ stream pasan.                            │
+  │ pasaban y  │ iniciarse ya lo exige StartStream. Prueba de timeout: │ 91-192,210-223 │                                          │
+  │ la         │ se comprueba TaskStatus.RanToCompletion, es decir,    │ . Comentarios: │                                          │
+  │ afirmación │ que el stream terminó sin excepción. Eliminé las      │ ServerSentEven │                                          │
+  │ sobre AC05 │ frases que decían que el navegador reconecta: el      │ tsExtensions.c │                                          │
+  │            │ comentario de la prueba ahora indica que AC05 no se   │ s:46-48,       │                                          │
+  │            │ comprueba ahí, y el comentario de las opciones solo   │ DeploymentEven │                                          │
+  │            │ dice que el servidor cierra el stream sin error.      │ tStreamOptions │                                          │
+  │            │                                                       │ .cs:26-28      │                                          │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────┼──────────────────────────────────────────┤
+  │ R3 Valores │ Defaults_AreThoseThePbiAsksFor comprueba 30 min, 30 s │ DeploymentEven │ Pasan.                                   │
+  │ por        │ y 5 conexiones, y que esos valores son válidos.       │ tStreamOptions │                                          │
+  │ defecto y  │ TheSection_SetsTheLimits comprueba que la sección     │ Tests.cs:15,35 │                                          │
+  │ configurac │ DeploymentEventStream se enlaza en el contenedor      │ ,47;           │                                          │
+  │ ión        │ real. Los casos válidos e inválidos van en las        │ Startup.Test/D │                                          │
+  │ admisible  │ teorías de B1 para no duplicarlos.                    │ eploymentEvent │                                          │
+  │            │                                                       │ StreamConfigur │                                          │
+  │            │                                                       │ ationTests.cs: │                                          │
+  │            │                                                       │ 26             │                                          │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────┼──────────────────────────────────────────┤
+  │ R4         │ El texto nuevo describe el comportamiento real: un    │ ServerSentEven │ Revisión del diff.                       │
+  │ Comentario │ cierre normal del cliente se notifica por el token    │ tsExtensions.c │                                          │
+  │ sobre el   │ sin necesidad de escribir. El heartbeat mantiene      │ s:54-62        │                                          │
+  │ heartbeat  │ abierto un stream inactivo detrás de proxies y obliga │                │                                          │
+  │            │ a escribir con regularidad, de modo que la conexión   │                │                                          │
+  │            │ se cierra cuando el transporte informa el fallo. Ese  │                │                                          │
+  │            │ aviso puede llegar después del siguiente heartbeat, y │                │                                          │
+  │            │ el timeout acota cuánto tiempo ocupa el hueco esa     │                │                                          │
+  │            │ conexión.                                             │                │                                          │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────┼──────────────────────────────────────────┤
+  │ R5         │ Eliminadas de los tres archivos. Conservé la          │ TenantDeployme │ grep de D-1|threat sin resultados.       │
+  │ Referencia │ referencia al PBI con el formato #486127 que usa el   │ ntController.c │                                          │
+  │ s a        │ repositorio (por ejemplo #512476).                    │ s:123,         │                                          │
+  │ "threat    │                                                       │ ServerSentEven │                                          │
+  │ D-1"       │                                                       │ tsExtensions.c │                                          │
+  │            │                                                       │ s:42,          │                                          │
+  │            │                                                       │ DeploymentEven │                                          │
+  │            │                                                       │ tConnectionLim │                                          │
+  │            │                                                       │ iter.cs:7      │                                          │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────┼──────────────────────────────────────────┤
+  │ R6         │ La clase usa ahora IAsyncLifetime, igual que          │ TenantDeployme │ Las pruebas que dejan streams abiertos   │
+  │ Teardown   │ ClusterDeleteRacePostgresTests. StartStream enlaza el │ ntControllerSt │ (429 y límite por cliente) pasan y su    │
+  │            │ token de cada stream con el de teardown y registra la │ reamTests.cs:2 │ teardown termina.                        │
+  │            │ tarea. DisposeAsync cancela, espera a que termine     │ 1,54-63,101-10 │                                          │
+  │            │ cada stream (hasta 5 s; si no termina, la prueba      │ 3              │                                          │
+  │            │ falla) y solo después libera los CTS enlazados, el    │                │                                          │
+  │            │ CTS de teardown y el limitador.                       │                │                                          │
+  └────────────┴───────────────────────────────────────────────────────┴────────────────┴──────────────────────────────────────────┘
+  
+  Validaciones ejecutadas
+  
+  - Pruebas afectadas: 63/63, entre ellas las 24 nuevas o modificadas, que listé una a una.
+  - Suite completa con el comando y la cobertura de CI: 2041 aprobadas, 0 fallos y 17 omitidas. Cobertura total: 90,4 % de líneas y
+  77,29 % de ramas; los umbrales de CI son 60 % y 40 %.
+  - Líneas cambiadas: 73/74 cubiertas (98,6 %). Lo calculé yo sobre el cobertura de coverlet, emulando diff-cover, que no está
+  instalado. La única línea sin marcar sigue siendo el catch ... when del timeout (ahora la 97), aunque esa prueba recorre ese camino.
+  - Build Release: sin advertencias en los archivos tocados.
+  - git diff --check: limpio. Program.cs conserva CRLF en sus 236 líneas.
+  - No repetí las pruebas de estrés ni de mutaciones, porque estos cambios no tocan la lógica del stream.
+  
+  Pendientes
+  
+  - B2 (AC05): validación manual en navegador.
+  - R7: E2E en CI antes del merge.
+  - Comportamiento nuevo del arranque: por la corrección de B1, un ConnectionTimeout o HeartbeatInterval menor de 1 ms o mayor de unos
+  49,7 días ahora detiene el arranque del servicio. Antes ese valor pasaba la validación y fallaba en cada petición.
+ 
+▸ Credits: turn 23.91 • session 86.54 | Time: 21m 43s
 
-B1. DeploymentEventStreamOptions.IsValid permite valores
-temporales que pueden provocar ArgumentOutOfRangeException
-en CancellationTokenSource y PeriodicTimer.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◔ 24%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Verifica los límites reales del runtime utilizado por el
-proyecto, corrige la validación al arrancar y actualiza
-el mensaje correspondiente. Agrega cobertura de los
-límites válidos e inválidos.
-
-R1. Corrige el comentario desactualizado del
-TenantDeploymentController sobre ReferenceStatusController.
-
-R2. Elimina o sustituye las aserciones de HTTP 200 que
-pasan por el estado predeterminado de DefaultHttpContext.
-Comprueba comportamientos reales y elimina cualquier
-afirmación incorrecta sobre la validación de AC05.
-
-R3. Valida los valores predeterminados requeridos por el
-PBI y la configuración admisible, sin pruebas redundantes.
-Integra esta cobertura con B1 cuando resulte apropiado.
-
-R4. Corrige el comentario sobre heartbeat y detección
-de conexiones abandonadas para que describa con precisión
-el comportamiento real.
-
-R5. Elimina las referencias ambiguas a threat D-1 en los
-comentarios y conserva la referencia al AB#486127.
-
-R6. Corrige el teardown de TenantDeploymentControllerStreamTests
-para garantizar que las tareas de los streams hayan terminado
-antes de liberar el limitador. Reutiliza los patrones existentes
-del repositorio.
-
-B2 (AC05) queda pendiente de validación manual en navegador.
-No modifiques el frontend para resolver B2 sin evidencia
-de un defecto.
-
-R7 se verificará mediante las validaciones E2E de CI
-antes del merge.
-
-No atiendas los hallazgos F1, F2 y F3 dentro de este PBI.
-No amplíes el alcance ni incorpores dependencias nuevas.
-
-Ejecuta las pruebas afectadas y las validaciones de
-backend correspondientes a los cambios realizados.
-
-No repitas pruebas de estrés o mutaciones sin una
-justificación concreta.
-
-Entrega una matriz con cada hallazgo, su corrección,
-archivo, línea y evidencia de validación.
-
-No hagas commit, push ni cambios administrativos.
-Responde en español. Código y comentarios en inglés.
+›  ask a question or describe a task ↵
