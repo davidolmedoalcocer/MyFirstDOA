@@ -1,12 +1,14 @@
-SWATH: 4
+**SWATH:** 4
 
-What's Up:
-- Addressed Eli's review feedback on AB#518928 — Automate manual Tenants API test cases in Playwright. Merged PR #411 into develop with all 14 CI checks passing and moved the PBI to QA Ready.
-- Received Eli's approval for AB#486117 — Enforce OData MaxTop limit to prevent unbounded query results. Merged PR #415 into develop with all 10 CI checks passing and moved the PBI to QA Ready.
-- Completed the initial technical investigation for AB#486127 — Add timeout and connection limits to SSE deployment events endpoint, identifying reusable components and defining an implementation approach aligned with the acceptance criteria.
-- Assisted Oscar with upgrading his Kiro plan.
-Top Priority:
-Continue with the implementation and validation of AB#486127.
+**What's Up:**
 
-Blockers:
+- Completed AB#486127 — Add SSE timeout and connection limits. Created PR #419 with all 14 CI checks passing.
+- Completed AB#486126 — Remove TestHeaderMiddleware from deployed container images. Validated all acceptance criteria and created PR #420 with all 14 CI checks passing.
+
+**Top Priority:**
+
+Start working on AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs.
+
+**Blockers:**
+
 No blockers.
