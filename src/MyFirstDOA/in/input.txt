@@ -1,19 +1,56 @@
-Verifica exclusivamente que el hallazgo D-1 de tu
-última revisión del AB#486127 quedó corregido.
+◦ ran 3 commands · 1 failed                                                                                                      37.5s
 
-Revisa la comprobación de streamToken antes de las
-escrituras y la nueva prueba de regresión.
+• Verificación de D-1 en AB#486127 (ServerSentEventsExtensions.cs y la nueva prueba de regresión)
+  
+  Veredicto sobre D-1: APPROVED. El hallazgo quedó corregido. Las pruebas no las repetí: los resultados son del desarrollador (2034
+  aprobadas, 0 fallidas, 17 omitidas, build Release correcto, 5/5 E2E) y la validación en Chrome es tuya.
+  
+  La corrección
+  
+  streamToken.ThrowIfCancellationRequested() está justo antes de cada escritura: la de mensajes en ServerSentEventsExtensions.cs:97 y
+  la del heartbeat en :104.
+  
+  Así funciona ahora cuando vence el timeout:
+  1. La escritura en curso termina con cancellationToken. Esto mantiene la corrección del cierre abrupto.
+  2. En la siguiente vuelta, WhenAny puede devolver un mensaje que ya estaba en cola, porque ReadAllAsync lo entrega sin revisar el
+  token.
+  3. La comprobación de la línea 97 lanza la excepción antes de escribirlo.
+  4. El filtro de la línea 111 la trata como timeout, ya que streamSource está cancelado y el cliente no. El stream termina
+  normalmente.
+  5. El finally libera la suscripción y el controller devuelve el permiso del limitador.
+  
+  Después del timeout se escribe como máximo la escritura que ya estaba en curso. Si el timeout vence justo entre la comprobación y
+  WriteAsync, entra una escritura más, y después el stream termina. Una escritura bloqueada sigue terminando por la desconexión del
+  cliente o por MinResponseDataRate. La cota del timeout vuelve a cumplirse.
+  
+  Refute check: intenté encontrar otro camino de escritura sin la comprobación y no lo hay. Solo existen las dos escrituras del bucle.
+  El flush de la línea 108 no consume mensajes de la cola.
+  
+  La prueba de regresión
+  
+  StreamEvents_WhenTheTimeoutElapsesWithMessagesQueued_WritesNoMoreAndGivesTheSlotBack (TenantDeploymentControllerStreamTests.cs:318):
+  
+  - Discrimina: los 3 broadcasts entran en la cola durante StartAsync, antes de que arranque el timeout. La primera escritura tarda
+  200 ms y el timeout es de 100 ms. La prueba exige exactamente "data: {\"n\":1}\n\n":
+    - La versión anterior, sin la comprobación, habría escrito también n=2 y n=3, y la prueba fallaría.
+    - La versión original, que escribía con streamToken, habría cancelado la escritura de n=1, sin nada escrito, y la prueba también
+  fallaría.
+  
+  - Es determinista en la práctica: la primera escritura empieza de forma síncrona, porque el mensaje ya está en cola. El margen hasta
+  el timeout es de casi 100 ms, a diferencia de la prueba del heartbeat. Un retraso extremo solo la haría fallar; no puede dar un
+  falso positivo.
+  - Verifica la liberación de recursos: comprueba RanToCompletion, que no queda suscriptor y que el permiso queda libre.
+  
+  Comentarios y gate
+  
+  - Comentarios: el comentario de las líneas 95-96 y el de las líneas 51-54 ("messages already queued by then are not written") ahora
+  son correctos.
+  - Gate: D-1 nunca se registró en el gate, así que no hay ningún rv- que verificar. El FAIL del gate sigue siendo solo "no prxref run
+  on this branch yet".
+ 
+  turn 4.44 credits · session 32.57 credits · 46s
 
-El desarrollador reportó 2034 pruebas aprobadas,
-0 fallidas, 17 omitidas, build Release exitoso
-y 5/5 pruebas E2E aprobadas.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◔ 18%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-También confirmé manualmente en Chrome el timeout,
-la reconexión automática y la recepción de los
-eventos Closed y Draft.
-
-No repitas la revisión completa ni las suites de
-pruebas. No amplíes el alcance ni modifiques archivos.
-
-Emite el veredicto final sobre D-1.
-No hagas commit ni push.
+›  ask a question or describe a task ↵
