@@ -1,8 +1,1 @@
-PR #419 – AB#486127 – Ready for re-review
-
-
-Eli's code review feedback has been addressed, and the validation results have been updated. Follow-up PBIs are pending confirmation.
-
-PR: https://github.com/infios-tools/dev-portal/pull/419
-
-Ready for re-review. Thank you!
+That's a fair point. Since the middleware is still required for local development, I would keep the seven tests to validate its behavior locally, while acknowledging that they no longer provide automated CI coverage.
