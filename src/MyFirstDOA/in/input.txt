@@ -1,15 +1,56 @@
-Confirma que el código, los comentarios y los nombres
-de pruebas añadidos están en inglés.
+◦ ran 8 commands                                                                                                                 44.0s
 
-Actualiza la evidencia local de prxref para el commit
-068dc4a65216a449a7f4da040e92c98bbd5cfc29:
+• Commit 068dc4a6 de AB#486127: idioma y evidencia local de prxref
+  
+  El código, los comentarios y los nombres de pruebas que añade el commit están en inglés, y las tres evidencias de prxref quedaron
+  actualizadas. El working tree está limpio: no modifiqué código, no hice commit ni push y no repetí pruebas.
+  
+  Idioma
+  
+  Revisé todas las líneas que añade el commit (git show -U0) y no hay ninguna en español:
+  - Código: los atributos [Range], los parámetros [FromServices] y las llamadas ThrowIfCancellationRequested.
+  - Comentarios y documentación XML: los de ServerSentEventsExtensions.cs, DeploymentEventConnectionLimiter.cs,
+  DeploymentEventStreamOptions.cs y Program.cs.
+  - Nombres de pruebas nuevas: StreamEvents_WhenTheTimeoutElapsesDuringAWrite_FinishesTheWriteAndEndsTheStreamNormally,
+  StreamEvents_WhenTheClientDisconnectsDuringAWrite_CancelsTheWriteAndGivesTheSlotBack y
+  StreamEvents_WhenTheTimeoutElapsesWithMessagesQueued_WritesNoMoreAndGivesTheSlotBack.
+  - Theory de arranque: AnInvalidValue_StopsTheAppAtStartup, con sus mensajes esperados.
+  - Mensaje del commit.
+  
+  Evidencia de prxref actualizada para 068dc4a6
+  
+  Los tres hallazgos quedan como fixed:
+  
+  ┌────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────┐
+  │ Hallazgo                               │ Evidencia registrada                                                                │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────┤
+  │ rv-1588463de3 (validación de opciones) │ DeploymentEventStreamOptions.cs:17, :24, :30 con [Range], y Program.cs:36-39 con    │
+  │                                        │ ValidateDataAnnotations, la regla HeartbeatInterval < ConnectionTimeout y           │
+  │                                        │ ValidateOnStart. DeploymentEventStreamConfigurationTests.cs:47-50 prueba un fallo   │
+  │                                        │ de arranque por cada regla. Ya no cita IsValid, que se eliminó.                     │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────┤
+  │ rv-7b688164c9 (remarks del limitador)  │ DeploymentEventConnectionLimiter.cs:24-26 justifica el singleton solo con las       │
+  │                                        │ endpoint policies, porque ConfigureBranch se ejecuta en cada uno de los tres        │
+  │                                        │ pipelines. Ya no afirma nada sobre GlobalLimiter.                                   │
+  ├────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────┤
+  │ rv-06972bad8d (AC05)                   │ Tu validación manual en Chrome: timeout, reconexión automática y recepción de los   │
+  │                                        │ eventos Closed y Draft. También ServerSentEventsExtensions.cs:111 y las dos pruebas │
+  │                                        │ del timeout. Se conserva como antecedente la validación de David Olmedo sobre       │
+  │                                        │ 74bbdb50.                                                                           │
+  └────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Para rv-06972bad8d tuve que registrar la evidencia dos veces. La primera vez escribí que los eventos llegaron "on the new
+  connection", y eso tú no lo dijiste. La segunda versión, que es la que queda, usa solo lo que reportaste.
+  
+  Estado del gate
+  
+  gate: FAIL (no prxref run on this branch yet). No queda ningún hallazgo rv- abierto ni confirmado sin resolver. El FAIL se debe solo
+  a que nunca se ha ejecutado la revisión externa en esta rama, y external_review sigue deshabilitado: no lo activé ni ejecuté prxref
+  check.
+ 
+  turn 7.53 credits · session 40.10 credits · 50s
 
-- rv-1588463de3: validación de opciones.
-- rv-7b688164c9: remarks del limitador.
-- rv-06972bad8d: AC05, validado manualmente en Chrome
-  con reconexión automática y eventos Closed y Draft.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-reviewer · claude-opus-5.5 · high · ◔ 20%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Verifica el estado del gate sin activar external_review.
-
-No repitas pruebas ni revisiones completas.
-No modifiques código ni hagas commit o push.
+›  ask a question or describe a task ↵
