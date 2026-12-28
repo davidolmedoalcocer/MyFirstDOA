@@ -1,83 +1,33 @@
-• Revisión focalizada de AB#486127: escrituras con cancellationToken en ServerSentEventsExtensions.cs y sus dos pruebas de regresión
-  
-  Veredicto: NEEDS_CHANGES, por un solo defecto real (D-1). Los demás puntos se sostienen.
-  
-  Los resultados de pruebas vienen de sdlc-dev y no los repetí: 2033 aprobadas, 0 fallidas, 17 omitidas; build Release correcto; 5 E2E
-  de API aprobadas; 210 conexiones reales sin cortes.
-  
-  D-1 (media, defecto): con mensajes en cola, el timeout ya no limita la vida del stream
-  
-  Ubicación: ServerSentEventsExtensions.cs:91-95, y el comentario de la línea 53.
-  
-  Mecanismo:
-  1. Vence el timeout (streamSource cancelado) mientras el canal del suscriptor tiene mensajes pendientes. El canal es
-  Channel.CreateUnbounded (EventBroadcastService.cs:36), así que puede acumularlos.
-  2. messages.MoveNextAsync() no revisa el token mientras haya elementos. Subscription.GetAsyncEnumerator recorre ReadAllAsync, y
-  ReadAllAsync solo revisa el token en WaitToReadAsync. Su bucle interno while (TryRead(...)) yield return entrega cada mensaje en
-  cola de forma síncrona.
-  3. nextBeat ya está cancelado, pero Task.WhenAny(nextMessage, nextBeat) con las dos tareas completas devuelve la primera,
-  nextMessage. Se escribe con cancellationToken, que el timeout no cancela, y el ciclo se repite.
-  4. Antes de esta corrección, esa escritura usaba streamToken, que ya estaba cancelado, y el stream terminaba. Es una regresión de la
-  cota que introduce este cambio.
-  
-  Impacto: el stream, la suscripción y el permiso del limitador (using var connectionLease del controller) siguen ocupados después del
-  timeout mientras quede cola. Llega a ser indefinido si los broadcasts de ese cliente llegan más rápido de lo que el cliente lee, y
-  el cliente lee al menos 240 B/s para no disparar MinResponseDataRate. Un cliente autenticado puede generar broadcasts: hacer staging
-  de builds emite eventos Draft, como muestra e2e/api/tests/ReferenceStatus.test.ts. Eso contradice el punto 3 y la frase de la línea
-  53: "A write in flight at the timeout finishes first and the stream then ends".
-  
-  Refute check: busqué un punto que revise el token entre elementos en cola y no lo hay. El atajo de Task.WhenAny con dos argumentos
-  revisa primero task1. El hallazgo se mantiene. Las 210 conexiones no lo cubren porque requiere cola acumulada justo al vencer el
-  timeout.
-  
-  Corrección mínima sugerida:
-  - Revisar streamToken antes de cada escritura, por ejemplo streamToken.ThrowIfCancellationRequested(); al inicio del while. El
-  filtro de la línea 106 ya trata esa excepción como timeout.
-  - Agregar una prueba: con la primera escritura retenida más allá del timeout, hacer dos broadcasts y verificar que solo se escribe
-  un data:.
-  
-  No lo registré en el gate porque pediste no modificar nada. Comando para el implementador: infios-sdlc prxref finding --file
-  devPortalService/src/Api/Extensions/ServerSentEventsExtensions.cs --line 94 --title "After the timeout, queued messages keep being
-  written because MoveNextAsync yields buffered items without checking streamToken, so the stream and its connection slot outlive
-  ConnectionTimeout"
-  
-  Los puntos pedidos
-  
-  1. Corrección del cierre abrupto: correcta. Kestrel aborta la conexión cuando se cancela un flush en curso (TimingPipeFlusher,
-  ConnectionOrStreamAbortedByCancellationToken). Las esperas, que son MoveNextAsync y WaitForNextTickAsync, siguen con streamToken,
-  así que un stream ocioso termina al timeout. La excepción es la cola de mensajes (D-1).
-  2. Garantías de MinResponseDataRate: válidas para la configuración efectiva que hay en el repositorio.
-    - Kestrel escucha en HTTP plano: ASPNETCORE_URLS: http://+:8080 en los compose, imagen aspnet:10.0.
-    - No hay sección Kestrel, ni ConfigureKestrel, ni uso de MinResponseDataRate o IHttpMinResponseDataRateFeature.
-    - Sin TLS, Http1AndHttp2 negocia solo HTTP/1.1, y Kong va al upstream con konghq.com/protocols: http.
-    - En HTTP/1.x, el valor por defecto (240 B/s con 5 s de gracia) aborta un flush retenido por backpressure. La fórmula del
-  comentario es aproximadamente correcta: Kestrel suma hasta 1 s de resolución y acumula escrituras consecutivas.
-    - Límite de la verificación: los manifiestos de producción no están en el repositorio, así que no puedo descartar variables
-  Kestrel__Limits__* allí. El comentario no dice que su garantía depende de HTTP/1.1. Es una imprecisión baja y no bloquea con la
-  configuración actual.
-  
-  3. Conexiones o permisos indefinidos: una escritura bloqueada termina por la desconexión del cliente o por MinResponseDataRate, y
-  las esperas terminan por el timeout. No se cumple en el caso de D-1.
-  4. Pruebas de regresión:
-    - ..._WhenTheTimeoutElapsesDuringAWrite_... (línea 265) distingue el antes y el después. Con el código anterior, Delay se cancela,
-  no se escribe nada y la regex ^(:keepalive\n\n)+$ falla.
-    - ..._WhenTheClientDisconnectsDuringAWrite_... (línea 292) es determinista porque espera a la TCS writing, y evita que las
-  escrituras queden sin token.
-    - No hay sobreingeniería: BeforeWrite es un hook mínimo.
-    - Nota baja, no bloqueante: la primera prueba depende de que el primer heartbeat (10 ms) se procese antes del timeout (100 ms), un
-  margen de unos 90 ms. Si el thread pool se atrasa más que eso, WhenAny elige nextMessage cancelado, nada se escribe y la prueba
-  falla. Puede fallar sin motivo, pero no da falsos positivos.
-    - Ninguna de las dos prueba el caso D-1.
-  
-  5. ReferenceStatus: conserva su comportamiento. ReferenceStatusController.cs y ReferenceStatusControllerTests.cs no tienen diff
-  contra la base. El overload sin límites (líneas 22-37) sigue escribiendo con cancellationToken como antes; solo se extrajo
-  StartEventStreamAsync.
-  6. Comentarios: son correctos, salvo la línea 53, que es falsa con mensajes en cola (D-1), y la falta de mencionar el protocolo en
-  las líneas 54-56. El resumen de la prueba en la línea 260 es correcto.
- 
-  turn 13.13 credits · session 28.12 credits · 4m 23s
+Corrige exclusivamente el hallazgo D-1 de la revisión focalizada
+del AB#486127.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · high · ◔ 16%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+En ServerSentEventsExtensions.cs, verifica streamToken antes de
+iniciar cada escritura, tanto de mensajes como de heartbeats,
+sin cancelar una escritura que ya esté en curso exclusivamente
+por el timeout.
 
-›  ask a question or describe a task ↵
+El stream debe terminar después de completar esa escritura,
+sin continuar procesando mensajes pendientes.
+
+Agrega una única prueba de regresión que reproduzca el caso
+de mensajes acumulados cuando vence el timeout y compruebe
+que no se escriben mensajes adicionales y se liberan el
+suscriptor y el permiso del limitador.
+
+Aprovecha los helpers existentes y evita pruebas frágiles
+dependientes de tiempos arbitrarios.
+
+Precisa el comentario sobre MinResponseDataRate para limitar
+su afirmación a HTTP/1.1 y la configuración efectiva verificada.
+
+Conserva las correcciones solicitadas por Eli, ReferenceStatus
+y todos los acceptance criteria originales.
+
+Demuestra que la prueba de regresión falla antes del fix
+y pasa después. Ejecuta las pruebas del backend y build Release.
+
+No introduzcas nuevas abstracciones, dependencias ni cambios
+fuera del alcance.
+
+No hagas commit ni push.
+No toques el stash del AB#486130.
