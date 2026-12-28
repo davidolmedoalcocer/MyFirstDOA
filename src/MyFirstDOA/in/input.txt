@@ -1,1 +1,5 @@
-That's a fair point. Since the middleware is still required for local development, I would keep the seven tests to validate its behavior locally, while acknowledging that they no longer provide automated CI coverage.
+AB#486126 — QA Ready
+
+Hi team, PR #420 has been merged into develop, and AB#486126 is now QA Ready. All 14 CI checks passed.
+
+https://github.com/infios-tools/dev-portal/pull/420
