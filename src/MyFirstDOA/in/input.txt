@@ -1,1 +1,26 @@
-git switch -c pbi/486130_add-content-security-policy-headers
+Vamos a trabajar en AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs.
+
+Lee primero los README, AGENTS.md, steering files y las convenciones aplicables del repositorio.
+
+Analiza los siguientes criterios de aceptación:
+
+1. Content-Security-Policy header added to Admin UI nginx.conf.
+2. Content-Security-Policy header added to Tenant UI nginx.conf.
+3. X-Content-Type-Options: nosniff header added to both.
+4. X-Frame-Options: DENY header added to both.
+5. Referrer-Policy: strict-origin-when-cross-origin header added to both.
+6. CSP policy does not break uikit component rendering (test all major views).
+7. CSP policy does not break API calls (connect-src allows backend).
+8. (P2) Deploy initially as Content-Security-Policy-Report-Only to validate before enforcing.
+
+Revisa las configuraciones actuales de Nginx, UIKit, Kong, las conexiones al backend y los mecanismos de validación existentes en el stack Testing.
+
+Determina también cómo validar Report-Only localmente, sin asumir que necesitamos desplegar en Kubernetes.
+
+Presenta una propuesta mínima sustentada en evidencia y una estrategia de validación individual para los ocho criterios.
+
+No inventes directivas, orígenes permitidos ni excepciones de seguridad. Si necesitas el texto literal del Proposed Fix para resolver alguna duda, indícalo.
+
+No amplíes el alcance, no modifiques archivos y no realices commits.
+
+Responde en español.
