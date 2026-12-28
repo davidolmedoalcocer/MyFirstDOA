@@ -1,70 +1,15 @@
-• Corregí el hallazgo D-1: ahora el stream comprueba el timeout antes de cada escritura, así que los mensajes que quedan en cola al
-  vencer el timeout ya no se escriben. La prueba de regresión nueva falla con el código anterior y pasa con el fix. El build Release
-  compila y la suite completa pasa. No hice commit ni push, y el stash de AB#486130 sigue intacto.
-  
-  La causa
-  
-  La suscripción entrega sin esperar los mensajes que ya están en el canal, aunque el token esté cancelado: ReadAllAsync solo revisa
-  el token cuando tiene que esperar un mensaje nuevo. Si el timeout vencía durante una escritura, el bucle seguía escribiendo todos
-  los mensajes que ya estaban en cola. Ocurría desde que las escrituras pasaron a usar el token del cliente.
-  
-  El fix, en ServerSentEventsExtensions.cs
-  
-  - La comprobación: añadí streamToken.ThrowIfCancellationRequested() justo antes de cada WriteAsync, tanto de mensajes como de
-  heartbeats. Eso es todo el cambio de lógica.
-    - La escritura en curso no se cancela, porque sigue usando cancellationToken. Termina, hace su flush, y la siguiente vuelta del
-  bucle se detiene antes de escribir.
-    - Si fue el timeout, la excepción la recoge el catch existente y el stream termina con normalidad. Si se desconectó el cliente, la
-  excepción sigue llegando hasta arriba, como antes.
-    - El finally existente sigue liberando el suscriptor, y el using del controlador sigue devolviendo el permiso del limitador.
-  
-  - El comentario de MinResponseDataRate: ahora habla solo de conexiones HTTP/1.1 y de la configuración que comprobé. No hay límites
-  de Kestrel en el código, en appsettings*.json, en los manifiestos de k8s/ ni en los archivos de compose, y el contenedor de testing
-  tampoco tiene variables de Kestrel.
-  - Lo que no cambia: ReferenceStatus (su sobrecarga no se tocó), las correcciones de Eli y los acceptance criteria.
-  
-  Prueba de regresión
-  
-  StreamEvents_WhenTheTimeoutElapsesWithMessagesQueued_WritesNoMoreAndGivesTheSlotBack usa los helpers que ya existían (StartStream
-  con afterStart, WriteNotifyingStream.BeforeWrite, Written y SlotIsFree):
-  
-  1. Al iniciar el stream se encolan tres mensajes.
-  2. La primera escritura tarda el doble del timeout, así que el timeout vence mientras está en curso y los otros dos mensajes siguen
-  en cola.
-  3. Comprueba que el stream terminó como RanToCompletion, que solo se escribió el primer mensaje, que no queda suscriptor y que el
-  permiso del limitador quedó libre.
-  
-  ┌─────────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │                 │ Resultado                                                                                                  │
-  ├─────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Antes del fix   │ Falla. Se escribió data: {"n":1}, luego data: {"n":2} y siguió con los demás, cuando se esperaba solo el   │
-  │                 │ primero.                                                                                                   │
-  ├─────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Después del fix │ Pasa.                                                                                                      │
-  └─────────────────┴────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  
-  La prueba no tiene esperas fijas. Depende de un solo dato de tiempo: que un timeout de 100 ms vence antes de que termine una
-  escritura de 200 ms. La prueba de la ronda anterior para la escritura en curso usa ese mismo patrón. Repetí 10 veces las pruebas de
-  stream, ReferenceStatus y opciones (52 por ejecución) y no hubo fallos.
-  
-  Validación
-  
-  - Build Release: 0 errores. Los warnings ya estaban en develop y ninguno viene de los archivos modificados.
-  - Suite del backend: 2.034 correctas, 0 fallidas y las mismas 17 omitidas.
-  - Las pruebas de stream de rondas anteriores siguen pasando, incluidas la de escritura en curso al vencer el timeout y la de
-  desconexión del cliente durante una escritura.
-  - Program.cs sigue en CRLF.
-  
-  Pendiente
-  
-  - La API del stack de testing todavía corre la versión anterior a este fix, con el override de 10 s y 2 s. Si quieres repetir la
-  validación manual en Chrome, tengo que reconstruirla primero.
-  - Después del commit, hay que actualizar en prxref la evidencia de rv-06972bad8d (AC05) junto con las otras dos que te indiqué
-  antes.
- 
-  turn 15.99 credits · session 86.97 credits · 4m 30s
+Reconstruye la API del ambiente de testing con la última
+corrección del AB#486127.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◑ 25%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Ejecuta las pruebas E2E API con @pbi-512476.
 
-›  ask a question or describe a task ↵
+Después prepara la validación manual en Chrome con un timeout
+temporal de 30 segundos y heartbeat de 2 segundos.
+Usaremos 30 segundos para tener suficiente tiempo de generar
+un evento mientras la conexión SSE esté activa.
+
+Conserva los datos existentes, incluido el borrador de Alpha Tenant.
+No modifiques archivos versionados ni toques el stash del AB#486130.
+No hagas commit ni push.
+
+Confirma cuando el ambiente esté listo.
