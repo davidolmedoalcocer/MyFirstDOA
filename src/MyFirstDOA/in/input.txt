@@ -1,13 +1,24 @@
-La validación manual de AC05 fue exitosa en Chrome.
-Confirmé el timeout de 30 segundos, la reconexión
-automática y la recepción de los eventos Closed y Draft.
+• El stack de testing volvió a su configuración original, sin el override temporal. El stash de AB#486130 sigue intacto.
+  
+  - API recreada sin override: usé el mismo comando de compose del repo, pero sin el archivo extra. dev-portal-service-testing volvió
+  a arrancar a las 22:55:01 UTC y quedó healthy. Reinicié la Tenant UI para que su nginx encuentre la API nueva, y también está
+  healthy.
+  - Timeout y heartbeat originales: el contenedor de la API no tiene ninguna variable DeploymentEventStream__*, y no hay ninguna
+  sección DeploymentEventStream en appsettings*.json, los archivos de compose ni k8s/. Por eso rigen los valores por defecto del
+  código:
+    - ConnectionTimeout: 30 minutos.
+    - HeartbeatInterval: 30 segundos.
+    - MaxConnectionsPerCustomer: 5.
+  
+  - Versión de la API: la DLL desplegada es idéntica, byte a byte, a la que pasó las pruebas E2E @pbi-512476.
+  - Override temporal: borré /tmp/ac05-486127/sse-override.yml. Los logs de diagnóstico siguen en /tmp/ac05-486127/, fuera del repo.
+  - Stash de AB#486130: stash@{0} sigue siendo "On pbi/486130_add-content-security-policy-headers: WIP AB#486130 - CSP headers"
+  (commit efebaabc…), y la lista sigue con las mismas 6 entradas que al inicio de la sesión.
+  - Repositorio: los 10 archivos modificados del AB#486127 siguen sin commit y no hice push.
+ 
+  turn 5.40 credits · session 101.98 credits · 39s
 
-Retiré el producto agregado durante la prueba.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◑ 26%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Restaura la configuración original del stack de testing,
-sin el override temporal. Verifica los valores originales
-de timeout y heartbeat y confirma que el stash de
-AB#486130 permanece intacto.
-
-No modifiques código, no repitas pruebas, no hagas
-commit ni push. Reporta únicamente los resultados.
+›  ask a question or describe a task ↵
