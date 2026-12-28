@@ -1,1 +1,31 @@
-git push origin pbi/486127_add-sse-timeout-and-connection-limits
+## Summary
+
+- Added a configurable SSE timeout (default: 30 minutes), a per-customer connection limit (default: 5), and heartbeat comments (default: 30 seconds).
+- Addressed review feedback by simplifying configuration validation, dependency injection, and cancellation handling.
+- Added regression tests for graceful stream termination and resource cleanup.
+- Preserved existing frontend and ReferenceStatus behavior.
+
+## Validation
+
+- Backend tests: 2,034 passed, 0 failed, 17 pre-existing skipped.
+- API E2E tests: 5/5 passed (@pbi-512476).
+- Release build passed.
+- Independent code review completed; all recorded findings resolved.
+
+## Manual validation (AC05)
+
+**PASS:** Chrome confirmed automatic reconnection after a temporary 30-second timeout and successful reception of Closed and Draft events. Original configuration restored.
+
+## Known limitations
+
+- HTTP 429 stops native EventSource reconnection until the connection is recreated.
+- Events broadcast during reconnection are not replayed.
+
+## Follow-up
+
+- Global SSE connection limit: separate PBI pending confirmation.
+- ReferenceStatus SSE limits: proposed separate PBI.
+
+## PR Check
+
+External PRXREF review is disabled in the project configuration. An independent code review was completed instead.
