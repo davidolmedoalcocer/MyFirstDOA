@@ -1,1 +1,7 @@
-git stash apply 'stash@{0}' && git status --short
+Retomamos AB#486130. Los diez archivos fueron recuperados del stash.
+
+Completa la comparación de los errores de TypeScript y ESLint contra HEAD y la verificación de los encabezados HTTP en respuestas 404 reales.
+
+Si ya realizaste estas comprobaciones, presenta los resultados sin repetirlas.
+
+No modifiques archivos, no repitas las pruebas exitosas y no realices commit ni push. Responde en español.
