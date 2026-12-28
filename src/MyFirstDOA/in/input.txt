@@ -1,11 +1,8 @@
-I agree with tracking the global connection limit separately to keep this PR within the existing acceptance criteria. Could you confirm who should create the follow-up PBI? I'll link it in the PR description.
+PR #419 – AB#486127 – Ready for re-review
 
 
+Eli's code review feedback has been addressed, and the validation results have been updated. Follow-up PBIs are pending confirmation.
 
-Updated as suggested. Replaced custom validation with DataAnnotations, added the heartbeat interval validation, and simplified the tests.
+PR: https://github.com/infios-tools/dev-portal/pull/419
 
-
-Updated to use [FromServices] in StreamEvents and restored the original constructor and unrelated tests.
-
-
-Thanks, Eli. I've addressed the code feedback in commit 068dc4a6, including the singleton remarks and cancellation handling. The PR description includes the known limitations and updated validation results. I agree with tracking the ReferenceStatus changes separately as well. Could you please review the updated PR?
+Ready for re-review. Thank you!
