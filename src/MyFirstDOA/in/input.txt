@@ -1,139 +1,26 @@
-• Dejé el repo sin cambios (git status limpio), sin commits. La única prueba que ejecuté fue una config nginx temporal en /tmp, dentro
-  de un contenedor desechable.
-  
-  1. Lo que leí
-  
-  - Leí README.md, e2e/README.md, e2e/ui/README.md, ADR-005, .kiro/steering/e2e-tests.md, infios-sdlc.md y uikit-usage.md.
-  - No existe AGENTS.md ni CLAUDE.md en el repo.
-  - Busqué menciones previas de CSP, X-Frame-Options o nosniff en el repo, sin contar node_modules. No hay ninguna en nginx, Kong ni
-  CI.
-  - Revisé adminUi/ y tenantUi/: nginx.conf, nginx.testing.conf, Dockerfile, entrypoint.sh e index.html.
-  - Revisé los docker-compose-*.yml, k8s/*.yaml, .github/workflows/{ci,cd}.yml, .workspaceScripts/ y sharedUIComponents/src.
-  - Revisé el uikit 15.600.0 instalado en sharedUIComponents/node_modules.
-  
-  2. Hallazgos que condicionan el diseño
-  
-  1. Hay cuatro archivos nginx, no dos. nginx.conf es producción. nginx.testing.conf es la config del stack de Testing. Los Dockerfile
-   copian la de testing sobre default.conf cuando VITE_TESTING=true. Si solo edito nginx.conf, el stack e2e no valida nada.
-  2. add_header no se hereda cuando un location define el suyo. Ambos nginx.conf tienen location /assets con add_header Cache-Control.
-  Lo comprobé con nginx 1.31.9 de la imagen del repo: una cabecera a nivel server no aparece en /assets/*.js. Hay que repetir las
-  cabeceras en ese location, o nosniff no llegaría a los JS y CSS. Esa misma prueba no me sirvió para confirmar el efecto de always en
-  respuestas de error (403/404). El wget -S no mostró la cabecera de prueba ni con always. Eso queda por validar en la implementación.
-  3. index.html se genera al arrancar el contenedor. El entrypoint.sh aplica envsubst sobre index.html.template. El <script> inline de
-  index.html contiene valores por entorno (UI_BASE_PATH, BACKEND_SERVICE_URL), así que un hash estático en nginx no sirve. Es la
-  decisión de CSP más delicada y no se resuelve con evidencia del repo.
-  4. Las llamadas al backend y a la autenticación son same-origin.
-    - BACKEND_SERVICE_URL vale /devportal/service/admin o /devportal/service/customer, relativo al mismo origen. Vienen de
-  docker-compose-produi.yml, docker-compose-testing.yml y los defaults del entrypoint.sh.
-    - La autenticación usa window.location.origin + /mobile-bff/v1/auth/* (sharedUIComponents/src/auth/auth.ts), también same-origin.
-    - El fallback http://localhost:35000/... de index.html solo aplica si no hubo sustitución, es decir, con Vite en desarrollo, que
-  no pasa por nginx.
-    - Si algún entorno configura una URL absoluta de backend, connect-src necesitaría ese origen. No lo puedo saber desde el repo.
-  
-  5. Posibles fuentes de bloqueo, a confirmar con Report-Only:
-    - Hay style="..." y :style en muchas plantillas (ConfirmationDialog.vue, BaseLayout.vue, DeleteTemplateDialog.vue y otras).
-    - Varios chunks del uikit usan adoptedStyleSheets o <style> dinámicos.
-    - El logo de BaseLayout.vue pesa 1,8 KB, menos que el límite de inlining de Vite. El dist existente tiene data:image/svg+xml en
-  AdminLayout-*.js. Ese dist es antiguo (diciembre), así que es una pista y no una prueba.
-    - Las fuentes (woff2) y el JS/CSS salen de /assets, mismo origen.
-    - No encontré eval, new Function, iframe ni infios-include en src, y tampoco eval ni new Function en el JS del uikit.
-    - window.open('https://github.com/…') en CustomerDashboardView.vue es una navegación, no una carga de recurso.
-  
-  6. Kong no añade cabeceras de seguridad en este repo. Los YAML de k8s/ no tienen response-transformer. Solo request-transformer pone
-  X-Route-Segment. Los plugins kong-*-platform están definidos fuera del repo, así que no sé si la plataforma ya inyecta CSP u otras
-  cabeceras. Eso podría duplicarlas.
-  7. Los e2e no vigilan CSP. Ningún test escucha console ni securitypolicyviolation. Pero playwright.config.ts usa trace: 'on' en
-  local, y el trace guarda los mensajes de consola, donde Chromium escribe [Report Only] Refused to ….
-  
-  3. Propuesta mínima
-  
-  Los criterios 3, 4 y 5 vienen literales en los AC, así que esos valores no se discuten. Cambios previstos:
-  
-  ┌─────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────┐
-  │ Archivo                                                 │ Cambio                                                             │
-  ├─────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ adminUi/nginx.conf, tenantUi/nginx.conf                 │ Bloque de cabeceras a nivel server. Se repite en location /assets. │
-  │                                                         │ Contiene Content-Security-Policy-Report-Only,                      │
-  │                                                         │ X-Content-Type-Options: nosniff, X-Frame-Options: DENY y           │
-  │                                                         │ Referrer-Policy: strict-origin-when-cross-origin.                  │
-  ├─────────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
-  │ adminUi/nginx.testing.conf, tenantUi/nginx.testing.conf │ Las mismas cabeceras. Es lo único que permite validar vistas y     │
-  │                                                         │ llamadas API localmente, porque el stack de Testing usa esta       │
-  │                                                         │ config.                                                            │
-  └─────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────┘
-  
-  - Archivos nginx: no tocaría Dockerfile, entrypoint.sh, k8s/ ni e2e/. Eso son 4 archivos.
-  - Directivas de CSP: no las escribo. Con la evidencia solo puedo decir qué categorías hay que decidir: default-src, script-src (por
-  el script inline de index.html), style-src (por los style=), img-src (por el posible data:), font-src y connect-src. Qué valores van
-  en cada una lo decide el Proposed Fix, o las violaciones observadas con aprobación explícita.
-  - Duplicación: un include compartido evitaría repetir el bloque cuatro veces. Pero tocaría los Dockerfile y está fuera del mínimo.
-  
-  4. Validación local sin Kubernetes
-  
-  Docker del host está disponible. Los bind mounts no funcionan porque el Docker es del host. Hay que usar docker cp, como avisa
-  .workspaceScripts/task_e2eRun.sh.
-  
-  - Headers y sintaxis (prod): construir la imagen con docker build -f adminUi/Dockerfile --build-arg VITE_TESTING=false --secret
-  id=azure_token,env=AZURE_TOKEN . (y la equivalente de tenantUi). Luego docker exec <c> nginx -t y wget -S sobre / y
-  /assets/<archivo>. No necesita Kong. En esa imagen el login real redirige a /mobile-bff, así que sirve solo para cabeceras, no para
-  recorrer vistas.
-  - Vistas y API: levantar el stack de Testing con la tarea E2E: Run Tests. VITE_TESTING=true salta el login. Los tests corren con
-  trace: 'on'.
-  - Sin cambios en e2e/: buscar [Report Only] o Content Security Policy en los traces. Un script ad hoc fuera del repo con un listener
-  de securitypolicyviolation da el mismo resultado.
-  - Dónde se ve: report-uri y report-to necesitan un endpoint que no existe en el repo. En local basta la consola del navegador.
-  
-  5. Validación por criterio
-  
-  ┌─────┬───────────────────────┬───────────────────────────────────────────────────┬───────────────────────────────────────────┐
-  │ #   │ Criterio              │ Cómo se valida                                    │ Pasa si                                   │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 1   │ CSP en Admin UI       │ wget -S a / y a /assets/<archivo> en el           │ Hay cabecera CSP en ambas rutas.          │
-  │     │                       │ contenedor construido desde adminUi. nginx -t     │                                           │
-  │     │                       │ antes.                                            │                                           │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 2   │ CSP en Tenant UI      │ Igual con tenantUi.                               │ Ídem.                                     │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 3   │ nosniff en ambos      │ wget -S en / y /assets/*, en los dos              │ Valor exacto en ambas rutas (el /assets   │
-  │     │                       │ contenedores.                                     │ cubre el hallazgo 2).                     │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 4   │ X-Frame-Options: DENY │ Ídem.                                             │ Valor exacto.                             │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 5   │ Referrer-Policy       │ Ídem.                                             │ strict-origin-when-cross-origin.          │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 6   │ CSP no rompe uikit    │ Stack de Testing con Report-Only y los 18 tests   │ Los tests pasan y no hay violaciones      │
-  │     │                       │ UI existentes (10 en adminUi, 8 en tenantUi).     │ nuevas. Además hay que comprobar que los  │
-  │     │                       │ Después, grep de [Report Only] en los traces.     │ tests cubren dashboard, templates,        │
-  │     │                       │ Como prueba previa al enforcement, correr una vez │ productos, settings, revisiones, drawers, │
-  │     │                       │ con la cabecera renombrada a                      │ diálogos y menús. No verifiqué esa        │
-  │     │                       │ Content-Security-Policy.                          │ cobertura.                                │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 7   │ CSP no rompe API      │ Los mismos tests, que llaman por                  │ Cero violaciones de connect-src con los   │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 7   │ CSP no rompe API      │ Los mismos tests, que llaman por                  │ Cero violaciones de connect-src con los   │
-  │     │                       │ /devportal/service/ (proxy del                    │ tests verdes.                             │
-  │     │                       │ nginx.testing.conf). Buscar violaciones           │                                           │
-  │     │                       │ connect-src en los traces.                        │                                           │
-  ├─────┼───────────────────────┼───────────────────────────────────────────────────┼───────────────────────────────────────────┤
-  │ 8   │ Report-Only primero   │ wget -S: debe existir                             │ Solo la variante Report-Only.             │
-  │     │                       │ Content-Security-Policy-Report-Only y no          │                                           │
-  │     │                       │ Content-Security-Policy.                          │                                           │
-  └─────┴───────────────────────┴───────────────────────────────────────────────────┴───────────────────────────────────────────┘
-  
-  Limitaciones: el stack local no usa Kong ni la identidad real. El flujo /mobile-bff de producción y las cabeceras que añada Kong no
-  se prueban localmente. Eso queda para el despliegue Report-Only en un entorno real (criterio 8, P2).
-  
-  6. Qué necesito de ti
-  
-  1. El texto literal del Proposed Fix. Es lo único que me falta para el valor de la CSP.
-  2. Si tenemos que añadir las cabeceras también a nginx.testing.conf. Yo lo recomiendo, porque sin eso los criterios 6 y 7 no se
-  pueden validar localmente.
-  3. Si la plataforma ya añade CSP u otras cabeceras en Kong o en un ingress externo. Ese plugin no está en este repo.
-  4. Si algún entorno usa una URL absoluta para BACKEND_SERVICE_URL. Cambiaría connect-src.
- 
-  turn 6.73 credits · session 6.73 credits · 2m 37s
+Problem
+The Admin UI and Tenant UI nginx containers serve SPAs without Content-Security-Policy (CSP) headers. Combined with SameSite=None on the session cookie, an XSS vulnerability in the SPA or a loaded third-party script could:
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 10%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
+Exfiltrate the session cookie via document.cookie replay (cookie is HttpOnly, but session tokens might be accessible in other ways)
+Make authenticated API requests on behalf of the user
+Inject malicious content into the portal
+The current nginx.conf files for both UIs contain only basic proxy/routing config with no security headers.
 
-›  ask a question or describe a task ↵
+Threat Reference
+S-2 — Session cookie theft via XSS 
+
+Proposed Fix
+Add security headers to adminUi/nginx.conf and tenantUi/nginx.conf:
+
+
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+Notes:
+
+style-src 'unsafe-inline' may be required for uikit web components that inject scoped styles. Test and refine.
+connect-src must include the backend API origin (same-origin given Kong routing, so 'self' should suffice).
+frame-ancestors 'none' prevents clickjacking.
+Start with Report-Only mode (Content-Security-Policy-Report-Only) to identify violations before enforcing.
