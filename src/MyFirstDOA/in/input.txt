@@ -1,9 +1,1 @@
-Compara los errores de TypeScript y ESLint contra HEAD, utilizando las mismas dependencias y condiciones de ejecución.
-
-Determina si todos los errores son preexistentes o si nuestra implementación introdujo alguno.
-
-Completa la comprobación de los encabezados de seguridad en respuestas HTTP 404 reales si el ambiente lo permite.
-
-No modifiques archivos, no corrijas defectos preexistentes y no repitas las pruebas exitosas.
-
-Presenta únicamente los resultados de estas verificaciones. No realices commit ni push.
+git stash push -u -m "WIP AB#486130 - CSP headers"
