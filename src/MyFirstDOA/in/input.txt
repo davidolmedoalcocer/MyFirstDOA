@@ -1,87 +1,26 @@
-• Las dos cosas tienen causa clara en los logs. El evento Draft se perdió porque el alta ocurrió justo mientras el navegador se estaba
-  reconectando y no había ningún suscriptor. La conexión fallida es un problema real del backend: cuando el último heartbeat coincide
-  con el timeout, Kestrel corta la conexión en lugar de cerrarla limpiamente. Solo hice lecturas: logs de la API y de nginx, código
-  fuente y una consulta SELECT.
-  
-  1. El evento Draft se emitió cuando el navegador no estaba conectado
-  
-  Esta es la secuencia según los logs de la API y de nginx:
-  
-  ┌──────────────┬────────────────────────────────────────────────────────────────────────────┐
-  │ Hora (UTC)   │ Qué pasó                                                                   │
-  ├──────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 20:26:34.520 │ La API cierra el stream anterior por timeout ("Last client disconnected"). │
-  ├──────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 20:26:36.913 │ Se insertan DeploymentRequest y DeploymentRequestProductBuild.             │
-  ├──────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 20:26:36.958 │ nginx registra POST /odata/deploymentRequests con 201.                     │
-  ├──────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 20:26:36.960 │ Se consulta el tenant para saber a qué cliente enviar el evento.           │
-  ├──────────────┼────────────────────────────────────────────────────────────────────────────┤
-  │ 20:26:37.554 │ El navegador vuelve a suscribirse ("Client subscribed").                   │
-  └──────────────┴────────────────────────────────────────────────────────────────────────────┘
-  
-  - DeploymentRequestService.cs:108 llama a eventService.Broadcast(..., Draft) después del commit.
-  - EventBroadcastService.Broadcast termina sin hacer nada si en ese momento no hay suscriptores, y no guarda eventos para reenviarlos
-  después.
-  - El evento se emitió entre 36.96 y 36.97, unos 0,6 s antes de la nueva suscripción, así que se perdió.
-  - Descarté otras causas:
-    - No hay warnings de "Broadcast skipped" ni "Broadcast failed".
-    - La base confirma que existe Alpha Tenant | a0000000-…-0003 | Draft creado a las 20:26:36.82, y ese es el cliente del stream.
-  
-  El ritmo de las conexiones es constante en las 50: 10,00 s abierta y 3,01 s sin conexión. Esos 3 s son la espera de reconexión por
-  defecto de EventSource, porque el servidor no envía retry:. Con un timeout de 10 s, el navegador está sin conexión cerca del 23 %
-  del tiempo. Con el valor de producción (30 min) sería un 0,17 %.
-  
-  Esto no es un defecto del AC05, que pide reconectar. Es una limitación del diseño actual: cualquier evento emitido durante una
-  reconexión se pierde. Conviene mencionarlo en el PR junto con la nota del 429.
-  
-  Para repetir la prueba, haz el cambio justo después de que aparezca una nueva petición events/... en Network, dentro de sus primeros
-  7 segundos. Ese paso crea o modifica datos del stack de testing, así que la decisión es tuya.
-  
-  2. La conexión fallida es un corte cuando el heartbeat coincide con el timeout
-  
-  - nginx registró tres errores recv() failed (104: Connection reset by peer) while reading upstream: a las 20:23:45.362, 20:25:29.464
-  y 20:31:46.876. Cada uno coincide al milisegundo con el cierre de su stream por timeout en la API.
-  - En el access log de nginx, 48 streams enviaron 90 bytes: cinco :keepalive más el cierre del chunked. Los tres que fallaron
-  enviaron 68 bytes: cuatro :keepalive y sin el chunk final. Chrome recibe una respuesta incompleta, la marca como fallida y vuelve a
-  conectar a los 3 s, que es lo que viste.
-  
-  La causa está en ServerSentEventsExtensions.cs:
-  - WriteAsync y FlushAsync reciben streamToken, que incluye el timeout.
-  - Con un heartbeat de 2 s y un timeout de 10 s, el quinto heartbeat cae casi en el mismo instante que CancelAfter. En la prueba con
-  curl de la sesión anterior se vio: el último :keepalive llegó a los 10,05 s y el cierre a los 10,06 s.
-  - Si el token se cancela mientras hay un flush pendiente, Kestrel corta la conexión. Lo confirmé en TimingPipeFlusher
-  (release/10.0): Abort(new ConnectionAbortedException(...ConnectionOrStreamAbortedByCancellationToken...),
-  ConnectionEndReason.WriteCanceled).
-  - En nuestro código, el catch lo trata como un timeout normal, por eso la API no registra ningún error.
-  
-  Esto importa más allá de la prueba:
-  - No viene del cambio del punto 4. La versión 74bbdb50 ya pasaba ese mismo token a las escrituras.
-  - Puede pasar en producción. Con los valores por defecto, 30 min es exactamente 60 heartbeats de 30 s, así que el último heartbeat
-  también coincide con el timeout.
-  - El impacto es pequeño. El navegador se reconecta igual. Pero el AC "end the stream normally" no se cumple en esos casos (3 de unos
-  50 en esta prueba), y nginx registra un error.
-  
-  Propuesta de corrección, sin aplicar: pasar el token del cliente (cancellationToken) a WriteAsync y FlushAsync, y dejar streamToken
-  solo para las esperas (MoveNextAsync y WaitForNextTickAsync). Es un cambio de código en el PR, así que necesito tu autorización
-  antes de hacerlo.
-  
-  Otros datos de los logs
-  
-  - libgssapi_krb5.so.2 (Npgsql), Failed to determine the https port y Overriding HTTP_PORTS son mensajes del arranque y no tienen
-  relación con estos dos comportamientos.
-  - No hay respuestas 429 ni otros errores en la API.
-  
-  Estado del ambiente
-  
-  - La API de testing sigue con el override temporal de 10 s y 2 s.
-  - No modifiqué archivos versionados ni datos. El stash de AB#486130 sigue intacto.
-  - Las copias de los logs están en /tmp/ac05-486127/, fuera del repo.
- 
-  turn 11.59 credits · session 45.82 credits · 2m 7s
+El corte abrupto al coincidir heartbeat y timeout debe corregirse
+dentro del AB#486127.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◔ 17%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Antes de implementar la solución propuesta, verifica que utilizar
+cancellationToken en WriteAsync y FlushAsync no comprometa
+el timeout ni permita mantener conexiones bloqueadas indefinidamente.
 
-›  ask a question or describe a task ↵
+Identifica e implementa la solución mínima que preserve:
+
+- El cierre normal del stream por timeout.
+- El propósito de seguridad del límite temporal.
+- La cancelación por desconexión del cliente.
+- La liberación de conexiones y suscriptores.
+- El comportamiento existente de ReferenceStatus.
+
+Reutiliza las pruebas y helpers existentes. Agrega únicamente
+la cobertura de regresión necesaria para el defecto identificado.
+
+Si la solución requiere ampliar el alcance o comprometer
+alguno de los requisitos, detente y explica por qué.
+
+No implementes almacenamiento ni reenvío de eventos SSE.
+Documenta esa limitación para la descripción del PR.
+
+No hagas commit ni push.
+No toques el stash del AB#486130.
