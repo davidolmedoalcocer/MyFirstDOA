@@ -1,60 +1,107 @@
-Vamos a atender los comentarios de Eli Kramme sobre el PR #419,
-correspondiente al AB#486127.
+• Atendí los seis comentarios de Eli sobre el PR #419. El build Release compila sin errores y la suite completa pasa: 2.029 pruebas
+  correctas, 0 fallidas y 17 omitidas (las mismas 17 que ya se omitían antes). Los cambios están en el working tree, sin commit ni
+  push.
+  
+  Comprobaciones previas: la rama era pbi/486127_add-sse-timeout-and-connection-limits, el working tree estaba limpio y la rama solo
+  tiene el commit 74bbdb50 sobre develop. Revisé el README.md, devPortalService/readme, el steering de infios, los comandos de ci.yml
+  y los patrones del repo. No usé ValidateDataAnnotations ni [FromServices] en ningún otro sitio. ValidateDataAnnotations ya viene en
+  el framework compartido de ASP.NET Core, así que no cambié ninguna dependencia.
+  
+  Cada comentario y su corrección
+  
+  ┌─────┬────────────┬──────────────────────────────────────────────────────────────────────────┬────────────────────────────────────┐
+  │ #   │ Comentario │ Corrección                                                               │ Evidencia                          │
+  │     │ de Eli     │                                                                          │                                    │
+  ├─────┼────────────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 1   │ Simplifica │ En DeploymentEventStreamOptions.cs: [Range(typeof(TimeSpan), "00:00:01", │ Las pruebas de defaults, del       │
+  │     │ r          │ "1.00:00:00")] en las dos duraciones y [Range(1, int.MaxValue)] en el    │ binding de la sección y los dos    │
+  │     │ Deployment │ número de conexiones. Eliminé MaxTimerMilliseconds, ValidationMessage,   │ casos de arranque pasan. Las 238   │
+  │     │ EventStrea │ IsValid() e IsTimerDuration(). En Program.cs:36-38:                      │ líneas de Program.cs siguen en     │
+  │     │ mOptions   │ .ValidateDataAnnotations() más un único .Validate(...) que exige que     │ CRLF.                              │
+  │     │            │ HeartbeatInterval sea menor que ConnectionTimeout, y luego               │                                    │
+  │     │            │ .ValidateOnStart(). En las pruebas de opciones solo queda la de          │                                    │
+  │     │            │ defaults; eliminé las 13 que probaban límites del runtime. La prueba de  │                                    │
+  │     │            │ arranque es ahora una theory con dos casos: un valor fuera de rango y un │                                    │
+  │     │            │ heartbeat igual al timeout.                                              │                                    │
+  ├─────┼────────────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 2   │ Usar       │ TenantDeploymentController.cs:123-124 recibe el limitador y las opciones │ git diff 4ea435d9 no muestra       │
+  │     │ [FromServi │ como parámetros de la acción. El constructor y las seis llamadas en      │ diferencias en esos dos archivos   │
+  │     │ ces] en    │ TenantDeploymentControllerTests (5) y                                    │ de pruebas. Además hice una prueba │
+  │     │ StreamEven │ TenantDeploymentControllerOwnershipTests (1) volvieron a la versión de   │ temporal de extremo a extremo con  │
+  │     │ ts         │ develop. Las pruebas de stream reales solo cambian para pasar esos dos   │ WebApplicationFactory y la borré   │
+  │     │            │ argumentos.                                                              │ después: el primer stream devolvió │
+  │     │            │                                                                          │ 200 con text/event-stream, el      │
+  │     │            │                                                                          │ segundo 429, llegaron dos          │
+  │     │            │                                                                          │ :keepalive y el stream terminó a   │
+  │     │            │                                                                          │ los 3 s.                           │
+  ├─────┼────────────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 3   │ Explicar   │ En DeploymentEventConnectionLimiter.cs:24 expliqué que ConfigureBranch   │ Lo comprobé en el código de        │
+  │     │ en los     │ monta por separado los pipelines /admin, /customer y raíz. Con           │ ASP.NET Core: _globalLimiter =     │
+  │     │ remarks    │ UseRateLimiter habría un middleware por pipeline, y cada uno crea su     │ options.Value.GlobalLimiter,       │
+  │     │ por qué es │ propio limitador para las políticas de endpoint, así que contaría los    │ mientras que                       │
+  │     │ un         │ streams de un cliente por pipeline. No menciono GlobalLimiter: según el  │ CreateEndpointLimiter() se ejecuta │
+  │     │ singleton  │ código de RateLimitingMiddleware (release/10.0), ese limitador es una    │ una vez por instancia del          │
+  │     │            │ única instancia compartida, así que el argumento no aplica a él.         │ middleware.                        │
+  ├─────┼────────────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 4   │ Timeout    │ En ServerSentEventsExtensions.cs:72-73:                                  │ Pasan las pruebas de timeout, de   │
+  │     │ con un     │ CreateLinkedTokenSource(cancellationToken) más CancelAfter(timeout). El  │ desconexión, de heartbeat y de     │
+  │     │ solo CTS   │ filtro de la línea 98 es streamSource.IsCancellationRequested &&         │ fallo al iniciar la respuesta.     │
+  │     │            │ !cancellationToken.IsCancellationRequested. Añadí la primera condición a │                                    │
+  │     │            │ la propuesta de Eli para que una OperationCanceledException sin relación │                                    │
+  │     │            │ con el stream no se trague como si fuera el timeout; así el              │                                    │
+  │     │            │ comportamiento queda igual que antes.                                    │                                    │
+  ├─────┼────────────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 5   │ Documentar │ Texto abajo. No toqué el frontend.                                       │ En useDeploymentEvents.ts no hay   │
+  │     │ el 429 con │                                                                          │ onerror ni reintento; solo se      │
+  │     │ EventSourc │                                                                          │ reconecta cuando cambia customerId │
+  │     │ e          │                                                                          │ o al volver a montar el            │
+  │     │            │                                                                          │ componente.                        │
+  ├─────┼────────────┼──────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 6   │ Límite     │ Quedan fuera del PR. Abajo están las dos propuestas de PBI, sin crear y  │ El único que usa todavía la        │
+  │     │ global y   │ sin ID.                                                                  │ sobrecarga sin límites es          │
+  │     │ ReferenceS │                                                                          │ ReferenceStatusController.cs:38.   │
+  │     │ tatus      │                                                                          │                                    │
+  └─────┴────────────┴──────────────────────────────────────────────────────────────────────────┴────────────────────────────────────┘
+  
+  Otros datos:
+  - El stash de AB#486130 (stash@{0}) sigue intacto.
+  - Los warnings del build ya estaban en develop y ninguno viene de los archivos modificados.
+  - Hay un cambio de comportamiento que pidió Eli: antes la validación aceptaba de 1 ms a unos 49,7 días; ahora acepta de 1 s a 1 día
+  y exige que el heartbeat sea menor que el timeout. Los valores por defecto y los acceptance criteria no cambian.
+  
+  Texto para la descripción del PR
+  
+  ### Known limitation: HTTP 429 and EventSource
+  
+  A native `EventSource` that gets a non-200 response (including the 429 returned once a customer
+  already has `MaxConnectionsPerCustomer` open streams) fails permanently and does not retry.
+  `useDeploymentEvents` has no error handler, so a tab opened past the limit (the sixth, by default)
+  gets no live deployment updates until the page is reloaded or the customer changes. Data loaded
+  by normal requests is unaffected. The frontend is unchanged in this PR.
+  
+  También conviene actualizar la sección Validation: 2,029 passed, 0 failed, 17 skipped. No volví a medir la cobertura, así que los
+  porcentajes actuales (90,4 % de líneas y 77,29 % de ramas) son los de la versión anterior.
+  
+  Propuestas de PBI de seguimiento
+  
+  1. Add a global connection limit to deployment event streams
+  - Problem: customerId comes from the route and is not checked, so a client can open MaxConnectionsPerCustomer streams for every
+  random GUID. This leaves threat D-1 (denial of service) only partly mitigated.
+  - Scope: chain a global concurrency limiter in front of the per-customer one with PartitionedRateLimiter.CreateChained, add a
+  MaxConnections option with startup validation, and add one stream test.
+  - AC: once the global limit is reached, any new stream gets a 429 whatever its customerId; the per-customer limit keeps working.
+  
+  2. Move ReferenceStatus streams to the limited SSE writer
+  - Problem: ReferenceStatusController still uses the overload without timeout or heartbeat, so the admin streams have the same
+  exposure to idle proxies and dead connections.
+  - Scope: move it to the overload with timeout and heartbeat, then delete the unlimited overload of WriteServerSentEventsAsync.
+  - AC: ReferenceStatus streams end at the configured timeout and send heartbeats; nothing calls the old overload anymore.
+  
+  En la descripción del PR se pueden enlazar estas propuestas cuando existan los PBIs reales.
+ 
+  turn 15.66 credits · session 15.66 credits · 7m 3s
 
-Rama: pbi/486127_add-sse-timeout-and-connection-limits
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◔ 10%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Antes de modificar código, verifica que estamos en la rama correcta,
-que el working tree está limpio y revisa los README, steering,
-instrucciones aplicables y patrones existentes del repositorio.
-
-Atiende específicamente los siguientes comentarios de Eli:
-
-1. Simplificar DeploymentEventStreamOptions:
-   - Utilizar Range y ValidateDataAnnotations.
-   - Duraciones entre 1 segundo y 1 día.
-   - Validar que HeartbeatInterval sea menor que ConnectionTimeout.
-   - Eliminar la validación personalizada innecesaria.
-   - Eliminar pruebas redundantes que verifican el runtime de .NET
-     en lugar de nuestro código.
-   - Conservar las pruebas de defaults, validación de arranque
-     y comportamiento propio.
-
-2. Inyectar IDeploymentEventConnectionLimiter e
-   IOptions<DeploymentEventStreamOptions> mediante [FromServices]
-   directamente en StreamEvents.
-   Restaurar el constructor y las seis instancias de pruebas
-   no relacionadas, eliminando únicamente nuestros cambios.
-
-3. Agregar una explicación breve y técnicamente correcta en los
-   remarks del singleton sobre los limitadores por rama del pipeline.
-   No generalizar incorrectamente el comportamiento de GlobalLimiter.
-
-4. Simplificar el timeout utilizando un solo linked
-   CancellationTokenSource con CancelAfter, conservando
-   el comportamiento existente.
-
-5. Preparar el texto para documentar en el PR que EventSource
-   no reintenta automáticamente después de recibir HTTP 429.
-   No modificar el frontend.
-
-6. Respecto al límite global de conexiones y ReferenceStatus,
-   Eli acepta manejarlos mediante PBIs separados.
-   Mantenerlos fuera de esta implementación y preparar propuestas
-   de seguimiento. No crear PBIs ni inventar identificadores.
-
-Restricciones:
-- No ampliar el alcance.
-- Reutilizar funcionalidades existentes del framework.
-- Evitar sobreingeniería, duplicidades y pruebas innecesarias.
-- Mantener todos los comentarios y código en inglés.
-- Preservar los acceptance criteria originales.
-- Conservar las pruebas de streams reales que Eli destacó
-  positivamente.
-- No modificar dependencias sin justificación y autorización.
-- Preservar los finales CRLF de Program.cs.
-- No tocar el stash del AB#486130.
-- No hacer commit, push, amend ni merge.
-
-Implementa las correcciones, ejecuta las pruebas correspondientes
-y el build Release. Entrega un resumen que relacione cada comentario
-de Eli con su corrección y evidencia de validación.
+›  ask a question or describe a task ↵
