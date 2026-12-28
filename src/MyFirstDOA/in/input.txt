@@ -1,13 +1,110 @@
-Nuestro objetivo es cumplir los ocho criterios de aceptación sin posponer requisitos.
+• El script inline de index.html rompe las dos UIs en Enforcement con la política literal del PBI. En Report-Only solo genera una
+  violación y la app funciona. Un bootstrap externo cumple script-src 'self' sin cambiar la política.
+  
+  1. Método
+  
+  - Stack: usé el stack Testing existente (imágenes ya construidas, sin --build) y arranqué los contenedores
+  dev-portal-admin-ui-testing, dev-portal-tenant-ui-testing y dev-portal-service-testing.
+  - Políticas temporales: generé copias de nginx.testing.conf en /tmp con las cuatro cabeceras literales del PBI. Las copié a los
+  contenedores con docker cp y recargué nginx.
+  - Medición: una sonda Playwright en un contenedor temporal con la imagen de e2e. Cargó /devportal/adminui/ y /devportal/tenantui/ en
+  cada escenario. Registró eventos securitypolicyviolation, consola, errores de página, llamadas API y estado de
+  window.__BACKEND_SERVICE_URL__, window.__UI_BASE_PATH__ y <base>.
+  - Alcance: solo carga inicial de cada UI. No ejecuté la suite.
+  
+  2. Evidencia
+  
+  ┌───────────────┬─────────────────┬───────────────────┬────────────────┬──────────────────┬─────────────────────────────────┐
+  │ Escenario     │ Cabecera CSP    │ Violaciones       │ __BACKEND_SERV │ App renderizada  │ Llamadas API                    │
+  │               │                 │                   │ ICE_URL__ /    │                  │                                 │
+  │               │                 │                   │ <base>         │                  │                                 │
+  ├───────────────┼─────────────────┼───────────────────┼────────────────┼──────────────────┼─────────────────────────────────┤
+  │ Línea base    │ ninguna         │ 0                 │ definidos      │ sí               │ admin 2×200, tenant 10×200      │
+  │ (sin          │                 │                   │                │ (infios-page-fra │                                 │
+  │ cabeceras)    │                 │                   │                │ me)              │                                 │
+  ├───────────────┼─────────────────┼───────────────────┼────────────────┼──────────────────┼─────────────────────────────────┤
+  │ Report-Only   │ Content-Securit │ 1 por UI: report  │ definidos      │ sí               │ 200                             │
+  │ (política     │ y-Policy-Report │ script-src-elem   │                │                  │                                 │
+  │ literal)      │ -Only           │ inline            │                │                  │                                 │
+  ├───────────────┼─────────────────┼───────────────────┼────────────────┼──────────────────┼─────────────────────────────────┤
+  │ Enforcement   │ Content-Securit │ 1 por UI: enforce │ undefined /    │ no (#app vacío,  │ solo                            │
+  │ (política     │ y-Policy        │ script-src-elem   │ sin <base>     │ sin              │ .../adminui/undefined/api/users │
+  │ literal)      │                 │ inline            │                │ infios-page-fram │ /current y su equivalente en    │
+  │               │                 │                   │                │ e)               │ tenant                          │
+  ├───────────────┼─────────────────┼───────────────────┼────────────────┼──────────────────┼─────────────────────────────────┤
+  │ Enforcement + │ Content-Securit │ 0                 │ definidos      │ sí               │ idéntico a la línea base        │
+  │ bootstrap     │ y-Policy        │                   │                │                  │                                 │
+  │ externo       │                 │                   │                │                  │                                 │
+  └───────────────┴─────────────────┴───────────────────┴────────────────┴──────────────────┴─────────────────────────────────┘
+  
+  - Mensaje de Chromium en Enforcement: Executing inline script violates ... 'script-src 'self''. Either the 'unsafe-inline' keyword,
+  a hash ('sha256-...'), or a nonce ... is required. Los hashes que sugiere el navegador son distintos en admin y tenant, y el script
+  se genera en el arranque, así que un hash fijo en nginx no sirve.
+  - El 200 de undefined/api/...: el que devuelve nginx es el index.html por el try_files de SPA, no una respuesta de la API.
+  - Todo lo demás pasó: en esas cargas no hubo violaciones de style-src, img-src, font-src ni connect-src. Eso no cubre los demás
+  flujos de pantalla (drawers, diálogos, menús), que siguen pendientes de la suite.
+  - Error previo en tenant: TypeError ... 'assignedElements' aparece también en la línea base. No lo causa la CSP. Conviene tenerlo en
+  cuenta al leer los resultados.
+  
+  3. Solución mínima recomendada
+  
+  Mover el script de arranque a un archivo .js propio del mismo origen, generado en el arranque del contenedor. Mantiene script-src
+  'self' y la política literal sin tocar.
+  
+  Prueba temporal: en cada contenedor copié el cuerpo del script inline actual a bootstrap.js. En index.html sustituí el inline por
+  <script src="/devportal/adminui/bootstrap.js"> (y su equivalente en tenant), antes del <script type="module">. Con la CSP en
+  Enforcement, la sonda no registró violaciones, la app renderizó y las llamadas API devolvieron lo mismo que en la línea base.
+  
+  Archivos a modificar (6 en total, 3 por UI):
+  
+  ┌─────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                     │ Cambio                                                                        │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ adminUi/nginx.conf y tenantUi/nginx.conf    │ Las cuatro cabeceras literales, con la CSP como Report-Only. Se repiten en    │
+  │                                             │ location /assets.                                                             │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ adminUi/index.html y tenantUi/index.html    │ Se sustituye el <script> inline por <script                                   │
+  │                                             │ src="$UI_BASE_PATH/bootstrap.js">. envsubst ya sustituye $UI_BASE_PATH al     │
+  │                                             │ arrancar.                                                                     │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ adminUi/public/bootstrap.js.template y      │ Mismo código del inline actual. Vite copia public/ a dist sin cambios y el    │
+  │ tenantUi/public/bootstrap.js.template       │ Dockerfile ya copia dist completo, así que no hace falta tocar el Dockerfile. │
+  │ (nuevos)                                    │                                                                               │
+  ├─────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────┤
+  │ adminUi/entrypoint.sh y                     │ Una línea más de envsubst para generar bootstrap.js desde la plantilla, con   │
+  │ tenantUi/entrypoint.sh                      │ las mismas dos variables.                                                     │
+  └─────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────┘
+  
+  Con esto nginx.testing.conf sigue sin cambios permanentes.
+  
+  Riesgo abierto: pnpm dev (Vite) sirve index.html sin pasar por envsubst. Con src="$UI_BASE_PATH/bootstrap.js" literal, el modo
+  desarrollo probablemente no cargaría el script, igual que pasa hoy con el inline cuando las variables no se sustituyen (hoy lo
+  resuelve el fallback del propio script). No lo he probado y no hay evidencia de que funcione. Hay que comprobarlo al implementar y,
+  si falla, decidir cómo mantener el modo desarrollo.
+  
+  Descartadas:
+  - 'unsafe-inline' en script-src debilita la directiva y se aparta del Proposed Fix.
+  - Un hash o nonce dinámico exige más piezas (entrypoint calculando el hash e inyectándolo en la cabecera) y cambia la política
+  literal.
+  
+  4. Restauración
+  
+  - Configuración de nginx: copié de vuelta los default.conf originales. Un cmp contra la copia que guardé al principio da idéntico en
+  ambos.
+  - index.html: restauré el original y borré bootstrap.js. Ya no queda residuo.
+  - Confirmación: una última pasada de la sonda coincide con la línea base (sin cabeceras, 0 violaciones).
+  - Contenedores: los UI y el servicio estaban parados antes de empezar, así que los volví a parar. Postgres seguía en marcha y no lo
+  toqué.
+  - Limpieza: borré el runner de Playwright y /tmp/csp-lab. git status está limpio y no hice commits.
+  
+  5. Decisión que necesito
+  
+  ¿Apruebo la solución de los 6 archivos? Con ella los ocho criterios se cumplen en este PBI, sin posponer el enforcement por el
+  script inline. Si es así, antes de implementar compruebo cómo queda pnpm dev.
+ 
+  turn 8.27 credits · session 16.85 credits · 3m 8s
 
-Utiliza el stack Testing y configuraciones temporales para comprobar el comportamiento de ambas aplicaciones con la política literal del PBI, primero en Report-Only y después en Enforcement.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 13%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
 
-Realiza únicamente las pruebas necesarias para confirmar el problema del script inline.
-
-Si se confirma, recomienda la solución mínima que permita mantener script-src 'self' sin debilitar la seguridad.
-
-Presenta evidencia y especifica qué archivos sería necesario modificar. Restaura las configuraciones temporales al finalizar.
-
-No modifiques archivos del repositorio, no ejecutes todavía la suite completa y no realices commits.
-
-Responde en español.
+›  ask a question or describe a task ↵
