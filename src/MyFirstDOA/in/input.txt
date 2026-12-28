@@ -1,15 +1,41 @@
-Reconstruye la API del ambiente de testing con la última
-corrección del AB#486127.
+• El ambiente de testing está listo para la validación manual en Chrome. La API corre la última corrección con un timeout temporal de
+  30 s y heartbeat de 2 s, y las pruebas E2E @pbi-512476 pasan.
+  
+  Reconstrucción y pruebas E2E
+  
+  - Usé el procedimiento del repo, task_e2eRun.sh --project=api --grep @pbi-512476. Recopiló el código fuente actual (COPY src/, sin
+  caché, y dotnet publish -c Release) y recreó dev-portal-service-testing.
+  - Resultado: 5 de 5 pruebas correctas en 3,9 s, incluida "the reader works on the deployment stream".
+  - La DLL desplegada incluye la corrección D-1 (ThrowIfCancellationRequested), que no estaba en la versión anterior. La DLL que corre
+  ahora es idéntica, byte a byte, a la que pasó las E2E.
+  
+  Configuración para la validación
+  
+  - El override temporal está fuera del repo, en /tmp/ac05-486127/sse-override.yml. El contenedor muestra
+  DeploymentEventStream__ConnectionTimeout=00:00:30 y DeploymentEventStream__HeartbeatInterval=00:00:02.
+  - La API y la Tenant UI están healthy. Reinicié la Tenant UI para que su nginx encuentre la API recreada.
+  - Abrí un stream de prueba a través del proxy de la Tenant UI: respondió 200 con text/event-stream, envió 14 :keepalive (de 2 s a 28
+  s) y el servidor lo cerró limpiamente a los 30,02 s.
+  
+  Datos y repositorio
+  
+  - El borrador de Alpha Tenant sigue igual que antes de empezar: a80789cf-…, Draft, creado a las 20:26:36, con 1 producto.
+  - No modifiqué archivos versionados. El stash de AB#486130 sigue intacto y no hice commit ni push.
+  
+  Antes de empezar en Chrome
+  
+  1. Recarga la pestaña de la Tenant UI (http://localhost:8081/devportal/tenantui/). La conexión SSE anterior se cortó al recrear la
+  API, y EventSource no reintenta si recibió un error HTTP mientras la API se reiniciaba.
+  2. Genera el evento en los primeros 30 s de una conexión: espera a ver en Network una petición
+  events/a0000000-0000-0000-0000-000000000003 con estado 200 que siga abierta.
+  3. Ten en cuenta que el cambio modifica el borrador: Alpha Tenant ya tiene ese Draft, así que el evento tendrás que generarlo
+  modificándolo (por ejemplo, añadiendo o quitando un producto). Esa acción cambia los datos del borrador.
+  
+  Avísame cuando quieras seguir con el paso del evento Draft. Después restauraremos la configuración original.
+ 
+  turn 9.60 credits · session 96.58 credits · 2m 14s
 
-Ejecuta las pruebas E2E API con @pbi-512476.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◑ 26%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
 
-Después prepara la validación manual en Chrome con un timeout
-temporal de 30 segundos y heartbeat de 2 segundos.
-Usaremos 30 segundos para tener suficiente tiempo de generar
-un evento mientras la conexión SSE esté activa.
-
-Conserva los datos existentes, incluido el borrador de Alpha Tenant.
-No modifiques archivos versionados ni toques el stash del AB#486130.
-No hagas commit ni push.
-
-Confirma cuando el ambiente esté listo.
+›  ask a question or describe a task ↵
