@@ -1,21 +1,142 @@
-Autorizo la implementación de AB#486130.
+• He implementado los ocho archivos. Con la política literal, 165 de 165 tests UI pasan en Report-Only y en Enforcement, con cero
+  violaciones de CSP. Falta una cosa que no puedo cerrar sin tu autorización: el modo de desarrollo con Vite queda roto con estos ocho
+  archivos. Sin commit ni push.
+  
+  1. Cambios (git diff --stat: 6 modificados, 2 nuevos)
+  
+  ┌───────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Archivo (en adminUi/ y tenantUi/) │ Cambio                                                                                   │
+  ├───────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ nginx.conf                        │ Cuatro cabeceras literales del PBI a nivel server, repetidas en location /assets. La CSP │
+  │                                   │ va como Content-Security-Policy-Report-Only.                                             │
+  ├───────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ index.html                        │ El <script> inline pasa a <script src="$UI_BASE_PATH/bootstrap.js"></script>.            │
+  ├───────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ public/bootstrap.js (nuevo)       │ Mismo código que el inline, con la misma lógica de valores por defecto. Vite lo copia a  │
+  │                                   │ dist.                                                                                    │
+  ├───────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────┤
+  │ entrypoint.sh                     │ envsubst también sobre bootstrap.js. Guarda una copia bootstrap.js.template solo la      │
+  │                                   │ primera vez, para que un reinicio no pierda los placeholders.                            │
+  └───────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  El Dockerfile y nginx.testing.conf no cambian. Las variantes de admin y tenant solo se diferencian en las rutas y los valores por
+  defecto que ya tenían.
+  
+  El diff de nginx.conf es el mismo en ambas UIs:
+  
+  +    # AB#486130: report-only first to find violations before enforcing; rename the CSP header
+  +    # to Content-Security-Policy to enforce it.
+  +    add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+  img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
+  +    add_header X-Content-Type-Options "nosniff" always;
+  +    add_header X-Frame-Options "DENY" always;
+  +    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+   ...
+       location /assets {
+           add_header Cache-Control "public, no-transform";
+  +        # nginx drops the server-level headers in a location that sets its own add_header, so repeat them.
+  +        (las mismas cuatro líneas)
+  
+  El diff de index.html (admin; tenant es análogo) es solo esto:
+  
+  -<script>
+  -  (function () { ...20 líneas... })();
+  -</script>
+  +<script src="$UI_BASE_PATH/bootstrap.js"></script>
+  
+  2. Pendiente: modo desarrollo con Vite
+  
+  Probé con un Vite real y el index.html nuevo:
+  
+  - La URL /devportal/adminui/$UI_BASE_PATH/bootstrap.js devuelve HTML (el index.html por el fallback de SPA).
+  - Sin ese script no se definen __BACKEND_SERVICE_URL__ ni <base>, así que pnpm dev dejaría de funcionar.
+  
+  La corrección mínima es un plugin de unas 8 líneas en adminUi/vite.config.ts y tenantUi/vite.config.ts, solo para serve:
+  
+  {
+    // Dev server only: the container entrypoint does not template index.html here, so point the
+    // bootstrap script at the dev base path.
+    name: 'bootstrap-script-base-path',
+    apply: 'serve',
+    transformIndexHtml: (html) => html.replace('$UI_BASE_PATH', UI_BASE_PATH)
+  },
+  
+  Lo probé en una copia en /tmp (ya borrada). El index.html sale con src="/devportal/adminui/bootstrap.js", que Vite sirve como
+  text/javascript con los valores por defecto, también en una recarga de ruta profunda. No pude confirmarlo en un navegador, porque no
+  hay Chromium en el dev container. ¿Autorizas modificar esos dos vite.config.ts? Sin eso no puedo darte la garantía de desarrollo que
+  pediste.
+  
+  3. Validación
+  
+  Los tests UI existentes son 98 de admin y 67 de tenant (165 en total). Cubren todas las rutas de Admin UI (tenants, templates,
+  products, settings), aunque la vista de revisiones de un setting no tiene un test propio y la veo solo indirectamente en los tests
+  de versiones de producto. Cubren también la única vista de Tenant UI. Todos llaman al backend real a través del proxy de nginx.
+  
+  Para ver las violaciones hizo falta un detector propio. Los traces de Playwright no registran los mensajes de CSP, así que mi primer
+  resultado de "cero" no valía. Usé una copia del fixture solo dentro del contenedor del runner, sin tocar el repo. Con una política
+  que debe violarse (style-src 'self' sin 'unsafe-inline'), el detector contó 292 violaciones, lo que confirma que 'unsafe-inline'
+  hace falta.
+  
+  Lo que se ejecutó, siempre con el nginx.testing.conf más las cabeceras copiadas con docker cp:
+  
+  ┌─────────────────────┬────────────────────────────────┐
+  │ Escenario           │ Resultado                      │
+  ├─────────────────────┼────────────────────────────────┤
+  │ Report-Only literal │ 165 pasaron, 0 mensajes de CSP │
+  ├─────────────────────┼────────────────────────────────┤
+  │ Enforcement literal │ 165 pasaron, 0 mensajes de CSP │
+  └─────────────────────┴────────────────────────────────┘
+  
+  4. Criterios
+  
+  ┌─────────┬──────────────────────────────────────────────────────────────────────────────┬────────────────────────────────────┐
+  │ #       │ Evidencia local                                                              │ Despliegue real                    │
+  ├─────────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 1, 2    │ Cumplido en local. El nginx.conf real, en contenedores desechables, devuelve │ Sin evidencia. No he visto una     │
+  │         │ la cabecera en /, en ruta profunda, en /assets/*.js y en /bootstrap.js.      │ respuesta pasando por Kong.        │
+  │         │ nginx -t pasa en ambos.                                                      │                                    │
+  ├─────────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 3, 4, 5 │ Cumplido en local, misma prueba y mismas rutas.                              │ Sin evidencia.                     │
+  ├─────────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 6       │ Cumplido en local: 165 tests, Report-Only y Enforcement, 0 violaciones.      │ Sin evidencia. Falta recorrer las  │
+  │         │                                                                              │ vistas en un entorno real con      │
+  │         │                                                                              │ sesión real.                       │
+  ├─────────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 7       │ Cumplido en local: los tests llaman al backend real por /devportal/service/  │ Sin evidencia. Falta la ruta por   │
+  │         │ con connect-src 'self', sin violaciones.                                     │ Kong y /mobile-bff.                │
+  ├─────────┼──────────────────────────────────────────────────────────────────────────────┼────────────────────────────────────┤
+  │ 8       │ Cumplido en local: el nginx.conf real emite solo                             │ Sin evidencia.                     │
+  │         │ Content-Security-Policy-Report-Only y no la variante enforcing.              │                                    │
+  └─────────┴──────────────────────────────────────────────────────────────────────────────┴────────────────────────────────────┘
+  
+  Otras comprobaciones: el entrypoint sustituye los valores por entorno, probado con UI_BASE_PATH=/custom/adminui/ y
+  BACKEND_SERVICE_URL=/custom/service/admin, y un docker restart conserva la plantilla.
+  
+  BACKEND_SERVICE_URL=/custom/service/admin, y un docker restart conserva la plantilla.
+  
+  5. Limitaciones
+  
+  - Dev con Vite sigue roto hasta que autorices lo del punto 2.
+  - No ejecuté los tests unitarios de las UIs, el lint, ni los tests de API.
+  - Los tests de CI no vigilan CSP. El repo no tiene aserciones de CSP; el detector fue temporal.
+  - Caso límite: si algún entorno configura UI_BASE_PATH con barra final, el src sale con //bootstrap.js. Funciona en nginx; no
+  comprobé Kong. Ningún entorno del repo lo hace.
+  - Sin cabecera en 404: no pude confirmar con wget si always pone las cabeceras en respuestas 404.
+  - En el despliegue real hay que confirmar que Kong no duplica cabeceras de seguridad. El /devportal/*/bootstrap.js debe llegar por
+  la misma ruta del ingress de UI, algo que no probé.
+  - Sin canal de reportes: el Proposed Fix no define report-uri ni report-to, así que en un entorno real las violaciones solo se ven
+  en la consola del navegador.
+  
+  6. Estado del entorno
+  
+  - Restauré el nginx.testing.conf de los contenedores (idéntico al del repo) y borré los contenedores y archivos temporales.
+  - Los contenedores UI y servicio vuelven a estar parados, como estaban.
+  - Las imágenes locales dev-portal-*-ui-testing:local quedaron reconstruidas con los cambios. Eso no afecta al repo.
+ 
+  turn 23.80 credits · session 40.66 credits · 18m 5s
 
-Trabaja con criterio de desarrollador Senior y respeta las siguientes condiciones:
 
-- Reutiliza los mecanismos existentes siempre que sea posible.
-- Evita duplicidades innecesarias, abstractions injustificadas y refactorizaciones ajenas al PBI.
-- Implementa la solución del script externo manteniendo la política CSP literal.
-- Garantiza que el modo de desarrollo con Vite y las configuraciones por entorno sigan funcionando.
-- Considera que la propuesta identifica ocho archivos, no seis.
-- Valida primero Report-Only y posteriormente Enforcement.
-- Comprueba los ocho criterios de aceptación individualmente.
-- Reutiliza las pruebas existentes y verifica que cubran las vistas principales y las llamadas reales al backend.
-- Distingue la validación local del despliegue real. No declares cumplidos criterios sin evidencia.
-- No modifiques pipelines, ambientes desplegados ni archivos ajenos al alcance.
-- Si necesitas cambios adicionales no contemplados, solicita autorización antes de realizarlos.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 18%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
 
-Ejecuta las pruebas pertinentes, verifica posibles regresiones y presenta los resultados, el git diff y cualquier limitación pendiente.
-
-Todo código, pruebas y comentarios deben estar en inglés. Responde en español.
-
-No realices commit ni push.
+›  ask a question or describe a task ↵
