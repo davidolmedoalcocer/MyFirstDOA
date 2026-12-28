@@ -1,17 +1,4 @@
-Problem
-The Admin UI and Tenant UI nginx containers serve SPAs without Content-Security-Policy (CSP) headers. Combined with SameSite=None on the session cookie, an XSS vulnerability in the SPA or a loaded third-party script could:
-
-Exfiltrate the session cookie via document.cookie replay (cookie is HttpOnly, but session tokens might be accessible in other ways)
-Make authenticated API requests on behalf of the user
-Inject malicious content into the portal
-The current nginx.conf files for both UIs contain only basic proxy/routing config with no security headers.
-
-Threat Reference
-S-2 — Session cookie theft via XSS 
-
-Proposed Fix
-Add security headers to adminUi/nginx.conf and tenantUi/nginx.conf:
-
+Este es el Proposed Fix literal del PBI:
 
 add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
 add_header X-Content-Type-Options "nosniff" always;
@@ -20,7 +7,15 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
 Notes:
 
-style-src 'unsafe-inline' may be required for uikit web components that inject scoped styles. Test and refine.
-connect-src must include the backend API origin (same-origin given Kong routing, so 'self' should suffice).
-frame-ancestors 'none' prevents clickjacking.
-Start with Report-Only mode (Content-Security-Policy-Report-Only) to identify violations before enforcing.
+- style-src 'unsafe-inline' may be required for uikit web components that inject scoped styles. Test and refine.
+- connect-src must include the backend API origin (same-origin given Kong routing, so 'self' should suffice).
+- frame-ancestors 'none' prevents clickjacking.
+- Start with Report-Only mode (Content-Security-Policy-Report-Only) to identify violations before enforcing.
+
+Completa el análisis anterior con esta información, especialmente la compatibilidad de script-src 'self' con el script inline existente.
+
+Determina si es necesario modificar permanentemente los nginx.testing.conf o si podemos validar mediante configuraciones temporales.
+
+Presenta la propuesta mínima definitiva y la estrategia de validación de los ocho criterios, diferenciando la validación local del despliegue real.
+
+No repitas investigaciones completadas, no amplíes el alcance y no modifiques archivos todavía. Responde en español.
