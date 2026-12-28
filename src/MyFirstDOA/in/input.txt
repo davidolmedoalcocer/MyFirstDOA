@@ -1,74 +1,17 @@
-• Corregí las tres observaciones menores (B-1, B-2 y B-3). Pasan las pruebas del backend, el build Release y las pruebas E2E API con
-  la etiqueta @pbi-512476. Los cambios siguen en el working tree, sin commit ni push, y el stash de AB#486130 (stash@{0}) sigue
-  intacto.
-  
-  Correcciones
-  
-  - B-1: la theory AnInvalidValue_StopsTheAppAtStartup de DeploymentEventStreamConfigurationTests.cs ahora recibe la opción, el valor
-  y el mensaje esperado. Tiene cuatro casos, uno por regla:
-    - ConnectionTimeout = 2.00:00:00, fuera de rango.
-    - HeartbeatInterval = 00:00:00, fuera de rango.
-    - MaxConnectionsPerCustomer = 0, fuera de rango.
-    - HeartbeatInterval = 00:30:00, igual al timeout.
-  
-    Las demás opciones quedan con sus valores por defecto, así que cada caso produce un único error. No añadí abstracciones ni pruebas
-  de límites del runtime.
-  
-  - B-2: el comentario de TenantDeploymentControllerStreamTests.cs:32 ahora dice que una prueba puede cambiar "the timeout or the
-  heartbeat" antes de abrir un stream.
-  - B-3: en DeploymentEventConnectionLimiter.cs:24 el texto ahora es "ConfigureBranch configures the /admin, /customer and root
-  pipelines separately".
-  
-  Validación
-  
-  ┌───────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────────┐
-  │ Comprobación                                          │ Resultado                                                            │
-  ├───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ dotnet build devPortalService --configuration Release │ Compila con 0 errores. Hay 12 warnings que ya estaban en develop     │
-  │                                                       │ (NU1903, CS9107, CS8604) y ninguno viene de los archivos             │
-  │                                                       │ modificados.                                                         │
-  ├───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ dotnet test en Release, suite completa                │ 2.031 correctas, 0 fallidas y las mismas 17 omitidas. Son dos más    │
-  │                                                       │ que antes por los dos casos nuevos de la theory.                     │
-  ├───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ DeploymentEventStreamConfigurationTests               │ Pasan los 4 casos de la theory y TheSection_SetsTheLimits.           │
-  ├───────────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────┤
-  │ task_e2eRun.sh --project=api --grep @pbi-512476       │ 5 de 5 correctas en 3,9 s, todas en ReferenceStatus.test.ts. Una de  │
-  │                                                       │ ellas, "the reader works on the deployment stream", usa el endpoint  │
-  │                                                       │ de este PBI. La imagen de la API se reconstruyó desde esta rama con  │
-  │                                                       │ dotnet publish -c Release.                                           │
-  └───────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────┘
-  
-  Evidencia de prxref que hay que actualizar después del commit
-  
-  El proyecto no tiene bloque external_review en la configuración, así que no ejecuté prxref check ni review y tampoco lo activé. Solo
-  existe el archivo local de hallazgos, .claude-flow/prxref/pbi__486127_add-sse-timeout-and-connection-limits/reviewer.json, que está
-  en .gitignore. Sus tres veredictos están registrados sobre el head 74bbdb50:
-  
-  1. rv-1588463de3 (validación de opciones). La evidencia cita IsValid, IsTimerDuration y MaxTimerMilliseconds, que ya no existen, así
-  que hay que volver a registrarla. Texto propuesto:
-  
-  │   Commit <sha> DeploymentEventStreamOptions.cs: [Range] 00:00:01 to 1.00:00:00 on both durations and [Range(1, int.MaxValue)] on
-  MaxConnectionsPerCustomer, with ValidateDataAnnotations, a HeartbeatInterval < ConnectionTimeout rule and ValidateOnStart in
-  Program.cs. DeploymentEventStreamConfigurationTests.AnInvalidValue_StopsTheAppAtStartup covers each rule.
-  
-  2. rv-7b688164c9 (remarks del limitador). La evidencia dice que los remarks "no longer describe the rate limiting middleware", y eso
-  ya no es cierto porque Eli pidió volver a explicarlo. Texto propuesto:
-  
-  │   Commit <sha> DeploymentEventConnectionLimiter.cs remarks, lines 22 to 32: the per-pipeline claim is limited to the
-  endpoint-policy limiter that each RateLimitingMiddleware instance creates; GlobalLimiter is not mentioned.
-  
-  3. rv-06972bad8d (AC05, la reconexión en el navegador). La validación manual en Chrome se hizo sobre 74bbdb50, y después cambió el
-  código del timeout (ahora usa un solo CTS). El frontend no cambió, y del lado del servidor la cubren la prueba de timeout y la sonda
-  que hice en la ronda anterior (200, 429, keepalive y fin a los 3 s). Tú decides si basta con registrar el nuevo head citando esas
-  pruebas o si prefieres repetir la validación manual.
-  
-  Después del commit, para cada uno: infios-sdlc prxref verify rv-<id> --fixed --evidence "..." y luego infios-sdlc prxref gate.
-  Sustituye <sha> por el hash del commit.
- 
-  turn 8.19 credits · session 23.85 credits · 2m 39s
+Prepara el ambiente local para repetir la validación manual
+del AC05 del AB#486127 en Chrome.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◔ 13%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Utiliza temporalmente:
+- ConnectionTimeout: 10 segundos.
+- HeartbeatInterval: 2 segundos.
 
-›  ask a question or describe a task ↵
+Verifica que el backend ejecuta la implementación actual
+y utiliza el procedimiento existente del repositorio.
+
+No modifiques archivos versionados ni datos de otros ambientes.
+No toques el stash del AB#486130.
+
+Indícame cómo realizar la validación desde Chrome, un paso
+a la vez. Posteriormente restauraremos la configuración original.
+
+No hagas commit ni push.
