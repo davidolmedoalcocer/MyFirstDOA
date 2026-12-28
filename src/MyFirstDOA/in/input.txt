@@ -1,21 +1,142 @@
-Este es el Proposed Fix literal del PBI:
+• 1. Compatibilidad de script-src 'self' con el script inline
+  
+  Es incompatible. script-src 'self' no permite scripts inline. La política literal no incluye 'unsafe-inline', nonce ni hash. Por eso
+  el <script> de index.html queda bloqueado cuando la política se aplica.
+  
+  Ese script es el que crea window.__UI_BASE_PATH__, window.__BACKEND_SERVICE_URL__ y el <base>. Si se bloquea:
+  
+  - utils.getBackendUrl() devuelve undefined, así que las llamadas API salen contra undefined/odata y undefined/api. Esto rompe el
+  criterio 7.
+  - No se inserta <base href>, así que los assets relativos (./assets/...) no resuelven bien bajo /devportal/adminui/.
+  
+  Esto sale de leer el código. Lo confirmaré con el ensayo de enforcement de la sección 5.
+  
+  Un hash estático tampoco sirve. Los valores del script cambian por entorno porque entrypoint.sh aplica envsubst al arrancar el
+  contenedor. Un hash escrito en nginx.conf no podría coincidir con todos.
+  
+  Con Content-Security-Policy-Report-Only (criterio 8) el script no se bloquea. El navegador solo registra la violación, así que la
+  app funciona y el criterio 6 pasa en lo funcional. Cada carga de página generará esa violación y habrá que dejarla anotada como
+  hallazgo conocido.
+  
+  El enforcement queda bloqueado para este PBI. Antes de pasar a Content-Security-Policy hace falta una decisión sobre el script. Las
+  opciones son:
+  
+  ┌────────────────────────────────────────────────┬────────────────────────────────────────────────────┬──────────────────────┐
+  │ Opción                                         │ Efecto                                             │ Archivos             │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────┤
+  │ A. Externalizar el bootstrap a un .js generado │ Cumple script-src 'self' sin debilitarlo           │ index.html y         │
+  │ por el entrypoint y cargarlo con <script src>  │                                                    │ entrypoint.sh de las │
+  │                                                │                                                    │ dos UIs              │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────┤
+  │ B. Añadir 'unsafe-inline' a script-src         │ Cambio de una línea, pero debilita justo la        │ Los nginx.conf       │
+  │                                                │ directiva más útil de la CSP y se aparta del       │                      │
+  │                                                │ Proposed Fix                                       │                      │
+  ├────────────────────────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────┤
+  │ C. Calcular el hash en el entrypoint e         │ Mantiene la política estricta, pero es más         │ Entrypoint y nginx   │
+  │ inyectarlo en la cabecera                      │ complejo                                           │                      │
+  └────────────────────────────────────────────────┴────────────────────────────────────────────────────┴──────────────────────┘
+  
+  No elijo ninguna. Esto es una decisión de seguridad y de alcance, fuera del texto del PBI. Propongo documentarla en la PR y dejarla
+  para un trabajo posterior.
+  
+  2. El resto del Proposed Fix frente a la evidencia previa
+  
+  - style-src 'self' 'unsafe-inline': cubre los style=/:style de las plantillas y los <style> dinámicos del uikit.
+  - img-src 'self' data:: cubre el logo de 1,8 KB que Vite inlinea como data:image/svg+xml.
+  - font-src 'self': cubre los woff2 servidos desde /assets.
+  - connect-src 'self': cubre API y /mobile-bff, que son same-origin. Sigue pendiente mi pregunta sobre entornos con
+  BACKEND_SERVICE_URL absoluto.
+  - Un detalle: no vi ninguna directiva que cubra los módulos type=module src="./assets/...". Quedan dentro de script-src 'self'.
+  - Posible ruido: el uikit puede tener recursos que no vi en grep. Report-Only debe revelarlos.
+  
+  3. ¿Hay que modificar nginx.testing.conf de forma permanente?
+  
+  No. Se puede validar con configuraciones temporales. Corrijo mi recomendación anterior.
+  
+  - Los contenedores de testing ya están construidos con la misma versión de nginx (1.31.9) que producción.
+  - Con docker cp se copia al contenedor una config temporal generada en /tmp y se recarga con nginx -t && nginx -s reload. El repo no
+  cambia.
+  - Los tests se ejecutan con el comando de "Without VS Code" de e2e/README.md (docker compose -p dev-portal-testing ... run --rm e2e
+  pnpm exec playwright test). No uso task_e2eRun.sh porque ejecuta task_e2eStart.sh con --build primero. Eso podría recrear los
+  contenedores y perder la config copiada.
+  - Mantener la política también en nginx.testing.conf la duplicaría en cuatro sitios, con riesgo de que se desincronicen.
+  - Coste de no hacerlo permanente: los jobs E2E de CI no detectarán regresiones de CSP. Eso es una mejora aparte y no está en los AC.
+  
+  4. Propuesta mínima definitiva
+  
+  Dos archivos: adminUi/nginx.conf y tenantUi/nginx.conf. Son idénticos entre sí y llevan el mismo bloque, sin tocar
+  nginx.testing.conf, Dockerfile, entrypoint.sh, k8s/ ni e2e/.
+  
+  Las cuatro cabeceras van a nivel server y se repiten dentro de location /assets. Si no se repiten ahí, las respuestas de /assets no
+  las llevarían (hallazgo 2). Es lo único que añado al Proposed Fix, y se limita a ubicación.
+  
+  add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src
+  'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  
+  El único cambio respecto al texto literal es el nombre de la primera cabecera: Content-Security-Policy pasa a
+  Content-Security-Policy-Report-Only, como piden las Notes y el criterio 8. El valor de la política se queda tal cual. Las otras tres
+  cabeceras siguen aplicándose sin cambios.
+  
+  Nota abierta: no sé si Chrome evalúa frame-ancestors en una cabecera Report-Only. Se confirmará en la validación. X-Frame-Options:
+  DENY cubre el clickjacking de todos modos.
+  
+  5. Validación por criterio
+  
+  Este es el plan de pruebas. Aún no he ejecutado nada de esto.
+  
+  ┌─────────┬─────────────┬──────────────────────────────────────────────────────────────┬──────────────────────────────────────┐
+  │ #       │ Criterio    │ Validación local (sin Kubernetes)                            │ Despliegue real (con Kong)           │
+  ├─────────┼─────────────┼──────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ 1, 2    │ CSP en cada │ docker create desde la imagen de testing, docker cp del      │ curl -I a través de Kong sobre       │
+  │         │ UI          │ nginx.conf real, nginx -t, y wget -S a / y a                 │ /devportal/adminui/ y                │
+  │         │             │ /assets/<archivo>. Debe haber                                │ /devportal/tenantui/. Debe aparecer  │
+  │         │             │ Content-Security-Policy-Report-Only en ambas rutas.          │ una sola cabecera, sin duplicados de │
+  │         │             │                                                              │ Kong.                                │
+  ├─────────┼─────────────┼──────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ 3, 4, 5 │ nosniff,    │ El mismo wget -S. Valor exacto en / y en /assets/*.          │ El mismo curl -I.                    │
+  │         │ X-Frame-Opt │                                                              │                                      │
+  │         │ ions,       │                                                              │                                      │
+  │         │ Referrer-Po │                                                              │                                      │
+  │         │ licy        │                                                              │                                      │
+  ├─────────┼─────────────┼──────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ 6       │ No rompe el │ Config temporal con las mismas cabeceras copiada a los       │ Recorrido manual de las vistas con   │
+  │         │ uikit       │ contenedores de testing. Se ejecutan los 18 tests UI (10     │ la consola abierta, tras iniciar     │
+  │         │             │ admin, 8 tenant) y se buscan [Report Only] en los traces. Se │ sesión por /mobile-bff.              │
+  │         │             │ revisa que cubran las vistas de ambas UIs.                   │                                      │
+  ├─────────┼─────────────┼──────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ 7       │ No rompe    │ Los mismos tests, que llaman vía /devportal/service/. Se     │ Recorrido manual con la pestaña      │
+  │         │ API         │ buscan violaciones de connect-src: debe haber cero.          │ Network y la consola. Es lo único    │
+  │         │             │                                                              │ que prueba la ruta real de Kong.     │
+  ├─────────┼─────────────┼──────────────────────────────────────────────────────────────┼──────────────────────────────────────┤
+  │ 8       │ Report-Only │ wget -S: debe existir Content-Security-Policy-Report-Only y  │ curl -I en el entorno desplegado.    │
+  │         │ primero     │ no Content-Security-Policy.                                  │                                      │
+  └─────────┴─────────────┴──────────────────────────────────────────────────────────────┴──────────────────────────────────────┘
+  
+  Ensayo de enforcement, solo local y temporal. Con la config temporal renombrada a Content-Security-Policy, se ejecutan los tests una
+  vez. Espero que fallen por el script inline. Eso confirma el hallazgo y documenta por qué el enforcement queda pendiente.
+  
+  Qué no cubre lo local:
+  
+  - No cubre Kong ni la sesión real.
+  - Los traces solo registran en consola. El Proposed Fix no define report-uri ni report-to, así que en un entorno real nadie recibirá
+  los reportes salvo que alguien mire la consola. No añado ningún endpoint de reportes sin tu confirmación.
+  - Los tests e2e prueban nginx.testing.conf más cabeceras temporales, no nginx.conf directamente. La prueba directa de nginx.conf es
+  el wget -S en el contenedor temporal.
+  - Se puede verificar localmente que la imagen de producción sirve /assets con las cabeceras, pero el paso real por Kong solo se ve
+  desplegado.
+  
+  6. Decisiones que necesito de ti
+  
+  1. ¿Apruebo cambiar solo los dos nginx.conf, con el bloque repetido en /assets y la CSP como Report-Only?
+  2. ¿Dejo el problema del script inline documentado en la PR para un trabajo posterior, o quieres incluir una de las opciones A, B o
+  C en este PBI?
+ 
+  turn 1.84 credits · session 8.57 credits · 56s
 
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
-add_header X-Content-Type-Options "nosniff" always;
-add_header X-Frame-Options "DENY" always;
-add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 11%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
 
-Notes:
-
-- style-src 'unsafe-inline' may be required for uikit web components that inject scoped styles. Test and refine.
-- connect-src must include the backend API origin (same-origin given Kong routing, so 'self' should suffice).
-- frame-ancestors 'none' prevents clickjacking.
-- Start with Report-Only mode (Content-Security-Policy-Report-Only) to identify violations before enforcing.
-
-Completa el análisis anterior con esta información, especialmente la compatibilidad de script-src 'self' con el script inline existente.
-
-Determina si es necesario modificar permanentemente los nginx.testing.conf o si podemos validar mediante configuraciones temporales.
-
-Presenta la propuesta mínima definitiva y la estrategia de validación de los ocho criterios, diferenciando la validación local del despliegue real.
-
-No repitas investigaciones completadas, no amplíes el alcance y no modifiques archivos todavía. Responde en español.
+›  ask a question or describe a task ↵
