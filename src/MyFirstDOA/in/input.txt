@@ -1,136 +1,29 @@
-• Revisión independiente de AB#486127 (PR #419): cambios pendientes contra 74bbdb50 y PBI completo contra la base 4ea435d9
-  
-  Veredicto técnico: APPROVED. El código no tiene defectos. Quedan tres puntos bajos de pruebas y redacción, y dos condiciones de
-  proceso: ejecutar las pruebas sobre el working tree y refrescar la evidencia del gate.
-  
-  Límites de esta revisión
-  
-  - Criterios de aceptación: la tarea no los traía. No hay archivo del ticket en el repositorio y mi shell no puede leer ADO. La tabla
-  de abajo usa las referencias AC01 a AC05 que aparecen en el código y en las pruebas.
-  - Comentarios de Eli: tampoco tengo el hilo del PR. Verifico cada punto de tu lista, no el texto original de Eli.
-  - Pruebas: el orquestador no entregó resultados de esta versión y yo no puedo ejecutarlas. Como pediste, no reutilizo la cobertura
-  anterior. Todas las pruebas quedan "sin resultado".
-  - External review: está deshabilitado en team-config y el CLI no está instalado, así que no ejecuté prxref check --phase pre.
-  
-  Cobertura de criterios de aceptación
-  
-  ┌────────────────────────┬───────────────────────────┬─────────────────────────────────────┬─────────────────────────────────┐
-  │ AC                     │ Código                    │ Pruebas                             │ Estado                          │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ AC01: el stream        │ ServerSentEventsExtension │ StreamEvents_WhenTheTimeoutElapses_ │ covered (sin resultado de       │
-  │ termina normalmente al │ s.cs:72-73, 98-102        │ EndsTheStreamNormallyAndGivesTheSlo │ ejecución)                      │
-  │ vencer el timeout      │                           │ tBack                               │                                 │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ AC02: límite por       │ TenantDeploymentControlle │ ..._WhenTheCustomerIsAtTheLimit_Ret │ covered                         │
-  │ cliente, 429 sin       │ r.cs:131-138,             │ urns429...,                         │                                 │
-  │ suscribir ni enviar    │ DeploymentEventConnection │ ..._CountsTheLimitPerCustomer       │                                 │
-  │ nada                   │ Limiter.cs                │                                     │                                 │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ AC03: heartbeat        │ ServerSentEventsExtension │ ..._WritesAKeepaliveCommentOnEachHe │ covered                         │
-  │ :keepalive             │ s.cs:91-93                │ artbeat_...                         │                                 │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ AC04: el slot se       │ TenantDeploymentControlle │ ..._WhenTheClientDisconnects_...,   │ covered                         │
-  │ libera al desconectar, │ r.cs:131 (using var       │ ..._WhenTheTimeoutElapses_...,      │                                 │
-  │ por timeout o por      │ connectionLease)          │ ..._WhenStartingTheResponseThrows_. │                                 │
-  │ fallo                  │                           │ ..                                  │                                 │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ AC05: el navegador     │ sin cambio en el frontend │ Validación manual en Chrome         │ partial: no se repitió con la   │
-  │ reconecta tras el      │                           │ (rv-06972bad8d), hecha sobre        │ versión actual                  │
-  │ timeout                │                           │ 74bbdb50                            │                                 │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ Valores configurables  │ Program.cs:34-39,         │ TheSection_SetsTheLimits,           │ covered (ver hallazgo B-1)      │
-  │ y validados al         │ DeploymentEventStreamOpti │ AnInvalidValue_StopsTheAppAtStartup │                                 │
-  │ arrancar               │ ons.cs                    │                                     │                                 │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ ReferenceStatusControl │ sin cambios               │ —                                   │ fuera de alcance según tu tarea │
-  │ ler.cs:38, que usa el  │                           │                                     │ (alternativa aceptada por Eli). │
-  │ overload sin límites   │                           │                                     │ No puedo citar el ticket.       │
-  ├────────────────────────┼───────────────────────────┼─────────────────────────────────────┼─────────────────────────────────┤
-  │ Límite global de       │ no existe                 │ —                                   │ fuera de alcance según tu tarea │
-  │ conexiones             │                           │                                     │                                 │
-  └────────────────────────┴───────────────────────────┴─────────────────────────────────────┴─────────────────────────────────┘
-  
-  Pruebas de API:
-  - e2e/api/tests/ReferenceStatus.test.ts, caso "the reader works on the deployment stream", ejercita este endpoint: sin ejecutar, sin
-  resultado del orquestador.
-  - Los proyectos Api.Test y Startup.Test: sin ejecutar, sin resultado.
-  - No encontré servicios hermanos.
-  
-  Verificación de los 10 puntos
-  
-  1. Comentarios de Eli: cada punto de tu lista está reflejado en el diff. No puedo confirmar que no falte otro comentario.
-  2. Validación: correcta.
-    - [Range] está en las tres propiedades (Options.cs:17, 24, 30).
-    - Program.cs:36-39 encadena .ValidateDataAnnotations(), .Validate(HeartbeatInterval < ConnectionTimeout) y .ValidateOnStart().
-    - Los mensajes que esperan las pruebas coinciden con lo que se genera. RangeAttribute convierte los límites a TimeSpan y formatea
-  con "c", y cada caso de la theory falla un solo validador, así que ContainSingle es válido.
-  
-  3. [FromServices] y pruebas restauradas:
-    - El atributo en TenantDeploymentController.cs:121-126 es correcto. El controller ya tiene [ApiController], y Swagger excluye esos
-  parámetros.
-    - TenantDeploymentControllerTests.cs y TenantDeploymentControllerOwnershipTests.cs no tienen diff contra la base: quedaron
-  restauradas.
-  
-  4. Explicación del singleton: correcta.
-    - RegisterToDI(Singleton) registra una sola instancia por interfaz y omite IDisposable porque es del namespace System. El
-  contenedor la libera al cerrar.
-    - Program.cs arma tres pipelines: /admin y /customer con app.Map, y la raíz con ConfigureBranch(app).
-    - RateLimitingMiddleware crea su propio limitador de endpoint policies por instancia. Ya no aparece la afirmación falsa sobre
-  GlobalLimiter.
-  
-  5. CancelAfter sobre el token enlazado (ServerSentEventsExtensions.cs:72-73): el comportamiento es equivalente.
-    - Antes del finally solo cancelan streamSource el cliente y el timer. El filtro de la línea 98 distingue el timeout igual que
-  antes, incluida la carrera con el cliente.
-    - El timer interno se libera con el Dispose del CTS, y hay un CTS menos.
-  
-  6. Pruebas: no veo redundancias ni falsos positivos. Las pruebas del stream construyen las opciones directamente, así que los
-  valores de 10 ms y 100 ms no pasan por la validación, y eso es intencional. Queda la brecha B-1.
-  7. README y steering: no hay convenciones .NET documentadas en el repositorio. Los comentarios explican el porqué y citan #486127.
-  No hay cambios en e2e/.
-  8. Sobreingeniería: no encontré. StartEventStreamAsync y KeepaliveComment son reutilización mínima.
-  9. Alcance: ReferenceStatusController y los archivos de sharedUIComponents y e2e no tienen diff contra la base. No hay límite
-  global.
-  10. Stash de AB#486130: stash@{0} = efebaabc ("WIP AB#486130 - CSP headers") existe. Toca solo adminUi/* y tenantUi/*, sin
-  solapamiento con este PBI.
-  
-  Hallazgos (ninguno bloqueante)
-  
-  - B-1, baja, brecha de prueba (no es defecto): DeploymentEventStreamOptions.cs:17 y :30.
-    - Si se borra el [Range] de ConnectionTimeout o de MaxConnectionsPerCustomer, todas las pruebas siguen en verde.
-    - Con MaxConnectionsPerCustomer=0, ConcurrencyLimiter lanzaría una excepción en el primer AttemptAcquire y cada stream respondería
-  500. Es justo lo que la validación evita.
-    - La theory de DeploymentEventStreamConfigurationTests.cs:46-48 elige "un caso por tipo de regla". Agregar un InlineData por
-  propiedad es opcional.
-  
-  - B-2, nit de comentario: TenantDeploymentControllerStreamTests.cs:32 dice "a test can change a limit before it opens a stream". El
-  limitador lee MaxConnectionsPerCustomer en el constructor (DeploymentEventConnectionLimiter.cs:40), así que eso solo vale para el
-  timeout y el heartbeat.
-  - B-3, nit de redacción, preferencia: DeploymentEventConnectionLimiter.cs:24 dice que ConfigureBranch "builds" los pipelines. Los
-  crean app.Map y la raíz; ConfigureBranch configura cada uno. No es un error arquitectónico.
-  
-  Refute check: no hubo hallazgos de request-changes, así que no registré nada con prxref finding.
-  
-  Gate y condiciones antes del commit
-  
-  prxref gate responde FAIL solo porque no hubo una ejecución de prxref, y external review está deshabilitado. Los tres hallazgos rv-
-  ya están marcados como fixed, pero dos tienen evidencia desactualizada:
-  
-  - rv-1588463de3: la evidencia cita IsValid e IsTimerDuration, que ya no existen. Sigue resuelto, ahora con [Range] de 1 s a 1 día
-  (Options.cs:17, 24).
-  - rv-7b688164c9: la evidencia dice que los remarks ya no hablan del middleware, y ahora sí hablan. Sigue resuelto: el texto nuevo
-  trata solo de endpoint policies (DeploymentEventConnectionLimiter.cs:24-26).
-  
-  No ejecuté prxref verify porque pediste no modificar archivos. Puedes ejecutarlo tú, o autorizarme a hacerlo, con la evidencia nueva
-  de cada uno.
-  
-  Antes del commit, el orquestador tiene que ejecutar estas pruebas sobre el working tree y reportar el resultado:
-  - Api.Test
-  - Startup.Test
-  - --grep @pbi-512476 en e2e, que es la prueba de API del stream.
- 
-  turn 14.99 credits · session 14.99 credits · 4m 40s
+La revisión independiente del AB#486127 emitió APPROVED.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-reviewer · claude-opus-5.5 · high · ◔ 12%             /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Atiende únicamente estas tres observaciones menores:
 
-›  ask a question or describe a task ↵
+1. B-1: agregar a la theory existente de
+   DeploymentEventStreamConfigurationTests los casos necesarios
+   para verificar la validación de ConnectionTimeout y
+   MaxConnectionsPerCustomer. No crear nuevas abstracciones
+   ni volver a probar los límites internos del runtime.
+
+2. B-2: corregir el comentario de
+   TenantDeploymentControllerStreamTests.cs:32 para precisar
+   que los valores modificables son timeout y heartbeat.
+
+3. B-3: corregir DeploymentEventConnectionLimiter.cs:24.
+   ConfigureBranch configures the pipelines, rather than
+   builds the pipelines.
+
+Ejecuta las pruebas del backend, el build Release y la prueba
+E2E API existente identificada con @pbi-512476.
+
+Identifica la evidencia de prxref que debe actualizarse
+después del commit, sin forzar ni habilitar controles
+que no aplican al proyecto.
+
+No amplíes el alcance, no toques el stash del AB#486130
+y no hagas commit ni push.
+
+Reporta los resultados en español.
