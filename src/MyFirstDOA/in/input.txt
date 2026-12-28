@@ -1,1 +1,60 @@
-git stash push -u -m "WIP AB#486130 - CSP headers"
+Vamos a atender los comentarios de Eli Kramme sobre el PR #419,
+correspondiente al AB#486127.
+
+Rama: pbi/486127_add-sse-timeout-and-connection-limits
+
+Antes de modificar código, verifica que estamos en la rama correcta,
+que el working tree está limpio y revisa los README, steering,
+instrucciones aplicables y patrones existentes del repositorio.
+
+Atiende específicamente los siguientes comentarios de Eli:
+
+1. Simplificar DeploymentEventStreamOptions:
+   - Utilizar Range y ValidateDataAnnotations.
+   - Duraciones entre 1 segundo y 1 día.
+   - Validar que HeartbeatInterval sea menor que ConnectionTimeout.
+   - Eliminar la validación personalizada innecesaria.
+   - Eliminar pruebas redundantes que verifican el runtime de .NET
+     en lugar de nuestro código.
+   - Conservar las pruebas de defaults, validación de arranque
+     y comportamiento propio.
+
+2. Inyectar IDeploymentEventConnectionLimiter e
+   IOptions<DeploymentEventStreamOptions> mediante [FromServices]
+   directamente en StreamEvents.
+   Restaurar el constructor y las seis instancias de pruebas
+   no relacionadas, eliminando únicamente nuestros cambios.
+
+3. Agregar una explicación breve y técnicamente correcta en los
+   remarks del singleton sobre los limitadores por rama del pipeline.
+   No generalizar incorrectamente el comportamiento de GlobalLimiter.
+
+4. Simplificar el timeout utilizando un solo linked
+   CancellationTokenSource con CancelAfter, conservando
+   el comportamiento existente.
+
+5. Preparar el texto para documentar en el PR que EventSource
+   no reintenta automáticamente después de recibir HTTP 429.
+   No modificar el frontend.
+
+6. Respecto al límite global de conexiones y ReferenceStatus,
+   Eli acepta manejarlos mediante PBIs separados.
+   Mantenerlos fuera de esta implementación y preparar propuestas
+   de seguimiento. No crear PBIs ni inventar identificadores.
+
+Restricciones:
+- No ampliar el alcance.
+- Reutilizar funcionalidades existentes del framework.
+- Evitar sobreingeniería, duplicidades y pruebas innecesarias.
+- Mantener todos los comentarios y código en inglés.
+- Preservar los acceptance criteria originales.
+- Conservar las pruebas de streams reales que Eli destacó
+  positivamente.
+- No modificar dependencias sin justificación y autorización.
+- Preservar los finales CRLF de Program.cs.
+- No tocar el stash del AB#486130.
+- No hacer commit, push, amend ni merge.
+
+Implementa las correcciones, ejecuta las pruebas correspondientes
+y el build Release. Entrega un resumen que relacione cada comentario
+de Eli con su corrección y evidencia de validación.
