@@ -1,90 +1,32 @@
-• Corregí el corte abrupto del stream cuando el heartbeat coincide con el timeout. Es un cambio de tres tokens en
-  ServerSentEventsExtensions.cs más dos pruebas, y no fue necesario ampliar el alcance. Los cambios están en el working tree, sin
-  commit ni push, y el stash de AB#486130 sigue intacto.
-  
-  Por qué usar el token del cliente no deja conexiones colgadas
-  
-  - Causa del corte: si se cancela un FlushAsync pendiente, o se llama con un token ya cancelado, Kestrel corta la conexión. Lo
-  verifiqué en el código de ASP.NET Core 10:
-    - TimingPipeFlusher llama a Abort(... ConnectionEndReason.WriteCanceled).
-    - Http1OutputProducer.FlushAsync le pasa el token tal cual.
-  
-    Las escrituras recibían streamToken, que incluye el timeout, por eso el corte ocurría justo al coincidir con el timeout.
-  
-  - El timeout se mantiene: sigue cancelando todas las esperas (el siguiente mensaje y el siguiente heartbeat). El único cambio es
-  que, si hay una escritura en curso al vencer el timeout, primero termina y después el stream cierra con normalidad.
-  - Una escritura bloqueada sigue teniendo límite. Hay dos mecanismos que la terminan:
-    - La desconexión del cliente, porque cancellationToken es RequestAborted.
-    - MinResponseDataRate de Kestrel, activo por defecto: corta la conexión si una escritura no termina en el mayor de estos dos
-  tiempos, 5 s o su tamaño a 240 bytes/s. Comprobé que el proyecto no cambia ese límite (no hay ConfigureKestrel ni sección Kestrel).
-  
-    Con eso, una conexión dura como máximo el timeout más el tiempo de esa última escritura. El límite de seguridad sigue existiendo y
-  no hizo falta escribir código propio para ello.
-  
-  - ReferenceStatus no cambia: su sobrecarga ya usaba cancellationToken en las escrituras y no la toqué.
-  - Se descartó una alternativa: un segundo token con margen después del timeout. Duplicaría lo que ya hace Kestrel y añadiría otro
-  CTS justo donde Eli pidió dejar uno solo.
-  
-  Cambio
-  
-  En ServerSentEventsExtensions.cs, WriteAsync (mensajes y heartbeat) y Body.FlushAsync reciben ahora cancellationToken en lugar de
-  streamToken. También añadí un párrafo a los remarks que explica por qué y en qué condiciones termina una escritura bloqueada.
-  
-  Pruebas de regresión
-  
-  En TenantDeploymentControllerStreamTests reutilicé StartStream, Written, SlotIsFree y WriteNotifyingStream. Al helper solo le añadí
-  BeforeWrite, que recibe el token de la escritura.
-  
-  ┌──────────────────────────┬─────────────────────────────────────────────────────────────┬──────────────────────────┬─────────┐
-  │ Prueba                   │ Qué protege                                                 │ Antes del fix            │ Después │
-  ├──────────────────────────┼─────────────────────────────────────────────────────────────┼──────────────────────────┼─────────┤
-  │ WhenTheTimeoutElapsesDur │ Una escritura que dura el doble del timeout: debe           │ Falla: "" does not match │ Pasa    │
-  │ ingAWrite_FinishesTheWri │ completarse, el stream debe terminar como RanToCompletion,  │                          │         │
-  │ teAndEndsTheStreamNormal │ sin suscriptor y con el slot libre.                         │                          │         │
-  │ ly                       │                                                             │                          │         │
-  ├──────────────────────────┼─────────────────────────────────────────────────────────────┼──────────────────────────┼─────────┤
-  │ WhenTheClientDisconnects │ Una escritura que no termina nunca: al desconectarse el     │ Pasa                     │ Pasa    │
-  │ DuringAWrite_CancelsTheW │ cliente debe cancelarse y liberar el slot y el suscriptor.  │                          │         │
-  │ riteAndGivesTheSlotBack  │ Falla si alguien pasa CancellationToken.None a las          │                          │         │
-  │                          │ escrituras.                                                 │                          │         │
-  └──────────────────────────┴─────────────────────────────────────────────────────────────┴──────────────────────────┴─────────┘
-  
-  Validación
-  
-  - Build Release: 0 errores. Los warnings ya estaban en develop y ninguno viene de los archivos modificados.
-  - Suite del backend: 2.033 correctas, 0 fallidas, 17 omitidas (las mismas de antes).
-  - Repetición de las pruebas de stream y ReferenceStatus: 5 de 5 ejecuciones con 45 de 45 correctas.
-  - E2E @pbi-512476: 5 de 5 correctas, con la API reconstruida desde esta rama.
-  - Sonda en vivo a través del nginx de la Tenant UI, con timeout de 10 s y heartbeat de 2 s:
-    - Antes del fix: 2 de 90 streams cortados (IncompleteRead) y 2 errores Connection reset by peer en nginx.
-    - Después del fix: 0 cortes en 210 streams, 0 errores en nginx, y todas las respuestas de 73 o 90 bytes, que son las de un cierre
-  completo.
-  
-  
-  En la primera ejecución después del fix, un stream duró 39 s según los logs. No viene del código: el healthcheck que Docker lanza
-  cada 2 s también se detuvo 31 s (de 20:46:56 a 20:47:27), mientras la sonda midió 10 s con su reloj. Eso indica una pausa de la VM
-  de Docker/WSL2. La segunda ejecución salió limpia y sin pausas.
-  
-  Texto para la descripción del PR
-  
-  ### Known limitation: events sent while a client reconnects are lost
-  
-  The deployment events stream keeps no history and sends no event IDs, so it can't replay what a
-  client missed. A browser reconnects about 3 seconds after each connection timeout (EventSource's
-  default retry), and a status change broadcast during that gap is not delivered to that tab. The
-  tab shows it after its next reload or data fetch. With the default 30-minute timeout, the gap is
-  about 0.2% of the connection time. Storing and replaying events is out of scope for AB#486127.
-  
-  Estado del ambiente y prxref
-  
-  - La API de testing vuelve a tener el override temporal (10 s y 2 s) con la DLL corregida. La ejecución de E2E lo había quitado al
-  reconstruir la API y lo volví a aplicar después.
-  - La validación manual del AC05 que guarda prxref (rv-06972bad8d) se hizo antes de este cambio. Después del commit, actualiza su
-  evidencia junto con las otras dos que te indiqué antes.
- 
-  turn 25.15 credits · session 70.98 credits · 8m 35s
+Realiza una revisión focalizada exclusivamente sobre la última
+corrección del AB#486127 en ServerSentEventsExtensions.cs
+y sus dos pruebas de regresión.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◔ 23%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Verifica:
 
-›  ask a question or describe a task ↵
+1. Que utilizar cancellationToken en las escrituras y flush
+   corrige el cierre abrupto sin comprometer el objetivo
+   de seguridad del timeout.
+2. Que las garantías de MinResponseDataRate descritas por
+   sdlc-dev son válidas para los protocolos y la configuración
+   efectiva de nuestro servicio.
+3. Que no se pueden mantener indefinidamente conexiones
+   o permisos ocupados.
+4. Que las pruebas de regresión son suficientes, deterministas
+   y no introducen sobreingeniería.
+5. Que ReferenceStatus conserva su comportamiento.
+6. Que los comentarios son técnicamente correctos.
+
+Resultados de sdlc-dev:
+- 2033 pruebas aprobadas, 0 fallidas, 17 omitidas.
+- Build Release exitoso.
+- 5 E2E API aprobadas.
+- 0 cortes abruptos en 210 conexiones reales posteriores
+  a la corrección.
+
+No repitas la revisión completa anterior.
+No repitas pruebas ni modifiques archivos.
+No hagas commit ni push.
+
+Emite APPROVED o NEEDS_CHANGES, sustentado en defectos
+reales y no en preferencias.
