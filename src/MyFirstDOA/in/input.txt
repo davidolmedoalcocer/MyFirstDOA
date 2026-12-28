@@ -1,48 +1,15 @@
-• El ambiente local está listo: la API del stack de testing corre el código actual de la rama con ConnectionTimeout de 10 s y
-  HeartbeatInterval de 2 s. No modifiqué archivos versionados, el stash de AB#486130 sigue intacto y no hice commit ni push.
-  
-  Cómo lo preparé
-  
-  - Procedimiento del repo: usé el stack de testing con el mismo comando de compose que task_e2eStart.sh (-p dev-portal-testing -f
-  docker-compose-testing.yml). Es el stack que el e2e/README.md indica para probar la Tenant UI a mano. El stack de desarrollo y otros
-  ambientes no se tocaron.
-  - Configuración temporal: añadí un override fuera del repo, /tmp/ac05-486127/sse-override.yml, que solo agrega las dos variables
-  DeploymentEventStream__* a dev-portal-service. Después de recrear la API reinicié la Tenant UI, porque su nginx resuelve la
-  dirección de la API solo al arrancar.
-  
-  Evidencia
-  
-  - Configuración: el contenedor dev-portal-service-testing tiene DeploymentEventStream__ConnectionTimeout=00:00:10 y
-  DeploymentEventStream__HeartbeatInterval=00:00:02.
-  - Código actual: la DevPortalService.dll desplegada contiene el nuevo mensaje "HeartbeatInterval must be shorter than
-  ConnectionTimeout" y ValidateDataAnnotations. Ya no contiene IsTimerDuration, MaxTimerMilliseconds ni el mensaje anterior "from 1 ms
-  to".
-  - Comportamiento: abrí el stream a través del proxy de la Tenant UI, el mismo camino que usa Chrome. Respondió 200 con
-  text/event-stream, envió un :keepalive a los 2, 4, 6, 8 y 10 s, y el servidor cerró el stream a los 10,06 s.
-  - Usuario de testing: test-user, del cliente Test Customer (a0000000-0000-0000-0000-000000000003).
-  
-  Paso 1: abrir la Tenant UI con DevTools
-  
-  1. En Chrome abre una pestaña nueva y pulsa F12.
-  2. En la pestaña Network, deja activado Preserve log y escribe events en el filtro.
-  3. Entra en http://localhost:8081/devportal/tenantui/.
-  
-  Qué deberías ver:
-  - Se carga el dashboard de tenants de Test Customer sin pedir login.
-  - En Network aparece events/a0000000-0000-0000-0000-000000000003 de tipo eventsource, con estado 200.
-  - Unos 10 segundos después aparece otra petición events/... igual, sin que hayas recargado la página.
-  
-  La pestaña EventStream de Chrome no muestra los :keepalive, porque son comentarios SSE y no eventos. Eso es normal.
-  
-  Cuando lo veas, dime qué aparece en Network (cuántas peticiones events/..., sus estados y su duración aproximada) y seguimos con el
-  paso 2: generar un evento Draft para comprobar que llega después de una reconexión.
-  
-  Para restaurar la configuración original más adelante, basta con volver a levantar la API sin el override y reiniciar la Tenant UI.
-  Lo haremos cuando termines.
- 
-  turn 10.38 credits · session 34.23 credits · 2m 9s
+La validación manual en Chrome muestra múltiples reconexiones
+SSE con HTTP 200 y duraciones de 10.00 a 10.02 segundos.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◔ 14%                  /workspaces/dev-portal · (pbi/486127_add-sse-timeout-and-connection-limits)
+Agregué Warehouse Core 1.2.0 a Alpha Tenant.
+deploymentRequests respondió HTTP 201, pero todavía no
+identificamos el evento Draft en EventStream.
 
-›  ask a question or describe a task ↵
+También apareció una conexión fallida aislada, seguida
+de reconexiones exitosas.
+
+Revisa los logs del backend y nginx del ambiente de testing
+para identificar la causa de ambos comportamientos.
+
+Realiza únicamente diagnóstico de lectura.
+No modifiques código, configuración ni datos.
