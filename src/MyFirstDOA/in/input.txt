@@ -1,5 +1,1 @@
-AB#486126 — PR #420 Ready for Review
-
-Hi team, PR #420 for AB#486126 is ready for review. All four acceptance criteria have been validated, and all 14 CI checks passed.
-
-https://github.com/infios-tools/dev-portal/pull/420
+git switch develop && git pull --ff-only origin develop
