@@ -1,7 +1,64 @@
-Retomamos AB#486130. Los diez archivos fueron recuperados del stash.
+• Los diez archivos están presentes y completos: 8 modificados y 2 nuevos, con la misma estructura que probé (56 inserciones, 38
+  eliminaciones, git diff --check limpio). Las dos comprobaciones ya estaban hechas, así que no las repetí.
+  
+  No guardé hashes de los archivos de entonces. Por eso no puedo probar que el contenido recuperado sea byte a byte el mismo que
+  probé, solo que tiene la misma forma. Si dudas de la recuperación, la comparación contra HEAD se repite en unos minutos.
+  
+  1. TypeScript y ESLint contra HEAD
+  
+  Comparé dos árboles aislados en /tmp: git archive HEAD y el working tree de entonces. Ambos usaban las mismas dependencias copiadas
+  y los mismos comandos. Los dos árboles solo diferían en estos diez archivos.
+  
+  ┌─────────────────────────────┬───────────────┬─────────────────┬─────────────────────────────┐
+  │ Control                     │ HEAD          │ Con los cambios │ Resultado                   │
+  ├─────────────────────────────┼───────────────┼─────────────────┼─────────────────────────────┤
+  │ vue-tsc --build en adminUi  │ 27 errores TS │ 27 errores TS   │ Salida idéntica byte a byte │
+  ├─────────────────────────────┼───────────────┼─────────────────┼─────────────────────────────┤
+  │ vue-tsc --build en tenantUi │ 18 errores TS │ 18 errores TS   │ Salida idéntica             │
+  ├─────────────────────────────┼───────────────┼─────────────────┼─────────────────────────────┤
+  │ eslint . en adminUi         │ 21 errores    │ 21 errores      │ Salida idéntica             │
+  └─────────────────────────────┴───────────────┴─────────────────┴─────────────────────────────┘
+  
+  - Conclusión: todos los errores son preexistentes y la implementación no introdujo ninguno.
+  - Archivos del cambio: ESLint sí evalúa public/bootstrap.js y vite.config.ts, y los dos dan exit 0 sin avisos.
+  - tenantUi: no tiene configuración ni script de ESLint, así que no hay comparación posible ahí.
+  
+  2. Encabezados en respuestas 404 reales
+  
+  Usé el nginx.conf real de cada UI en contenedores desechables con nginx 1.31.9. Hice las peticiones con fetch desde otro contenedor.
+  Como control usé el mismo archivo sin always.
+  
+  Un 404 real se produce solo bajo /assets; el resto de rutas cae en index.html con 200 por el try_files de SPA.
+  
+  ┌────────────────────────────────────┬────────┬───────────────────────────┬──────────────────────┐
+  │ Ruta (admin y tenant dan lo mismo) │ Estado │ Con always (real)         │ Sin always (control) │
+  ├────────────────────────────────────┼────────┼───────────────────────────┼──────────────────────┤
+  │ /assets/nope.js                    │ 404    │ Las 4 cabeceras presentes │ Ninguna              │
+  ├────────────────────────────────────┼────────┼───────────────────────────┼──────────────────────┤
+  │ /assets/nope.woff2                 │ 404    │ Las 4                     │ Ninguna              │
+  ├────────────────────────────────────┼────────┼───────────────────────────┼──────────────────────┤
+  │ /assets/                           │ 403    │ Las 4                     │ Ninguna              │
+  └────────────────────────────────────┴────────┴───────────────────────────┴──────────────────────┘
+  
+  Las cuatro cabeceras son CSP Report-Only, nosniff, X-Frame-Options y Referrer-Policy.
+  
+  En un 404 real de admin, los valores son:
+  
+  - content-security-policy-report-only: la política literal del PBI.
+  - x-content-type-options: nosniff.
+  - x-frame-options: DENY.
+  - referrer-policy: strict-origin-when-cross-origin.
+  
+  El control confirma que always es necesario: sin él, las cuatro cabeceras desaparecen en 404 y 403.
+  
+  3. Estado
+  
+  Esta vez no modifiqué archivos, no ejecuté pruebas ni hice commit ni push. El resto de limitaciones (despliegue real, canal de
+  reportes) no cambia respecto a mi último informe.
+ 
+  turn 2.49 credits · session 63.42 credits · 15s
 
-Completa la comparación de los errores de TypeScript y ESLint contra HEAD y la verificación de los encabezados HTTP en respuestas 404 reales.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 22%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
 
-Si ya realizaste estas comprobaciones, presenta los resultados sin repetirlas.
-
-No modifiques archivos, no repitas las pruebas exitosas y no realices commit ni push. Responde en español.
+›  ask a question or describe a task ↵
