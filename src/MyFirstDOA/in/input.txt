@@ -1,64 +1,42 @@
-• Los diez archivos están presentes y completos: 8 modificados y 2 nuevos, con la misma estructura que probé (56 inserciones, 38
-  eliminaciones, git diff --check limpio). Las dos comprobaciones ya estaban hechas, así que no las repetí.
-  
-  No guardé hashes de los archivos de entonces. Por eso no puedo probar que el contenido recuperado sea byte a byte el mismo que
-  probé, solo que tiene la misma forma. Si dudas de la recuperación, la comparación contra HEAD se repite en unos minutos.
-  
-  1. TypeScript y ESLint contra HEAD
-  
-  Comparé dos árboles aislados en /tmp: git archive HEAD y el working tree de entonces. Ambos usaban las mismas dependencias copiadas
-  y los mismos comandos. Los dos árboles solo diferían en estos diez archivos.
-  
-  ┌─────────────────────────────┬───────────────┬─────────────────┬─────────────────────────────┐
-  │ Control                     │ HEAD          │ Con los cambios │ Resultado                   │
-  ├─────────────────────────────┼───────────────┼─────────────────┼─────────────────────────────┤
-  │ vue-tsc --build en adminUi  │ 27 errores TS │ 27 errores TS   │ Salida idéntica byte a byte │
-  ├─────────────────────────────┼───────────────┼─────────────────┼─────────────────────────────┤
-  │ vue-tsc --build en tenantUi │ 18 errores TS │ 18 errores TS   │ Salida idéntica             │
-  ├─────────────────────────────┼───────────────┼─────────────────┼─────────────────────────────┤
-  │ eslint . en adminUi         │ 21 errores    │ 21 errores      │ Salida idéntica             │
-  └─────────────────────────────┴───────────────┴─────────────────┴─────────────────────────────┘
-  
-  - Conclusión: todos los errores son preexistentes y la implementación no introdujo ninguno.
-  - Archivos del cambio: ESLint sí evalúa public/bootstrap.js y vite.config.ts, y los dos dan exit 0 sin avisos.
-  - tenantUi: no tiene configuración ni script de ESLint, así que no hay comparación posible ahí.
-  
-  2. Encabezados en respuestas 404 reales
-  
-  Usé el nginx.conf real de cada UI en contenedores desechables con nginx 1.31.9. Hice las peticiones con fetch desde otro contenedor.
-  Como control usé el mismo archivo sin always.
-  
-  Un 404 real se produce solo bajo /assets; el resto de rutas cae en index.html con 200 por el try_files de SPA.
-  
-  ┌────────────────────────────────────┬────────┬───────────────────────────┬──────────────────────┐
-  │ Ruta (admin y tenant dan lo mismo) │ Estado │ Con always (real)         │ Sin always (control) │
-  ├────────────────────────────────────┼────────┼───────────────────────────┼──────────────────────┤
-  │ /assets/nope.js                    │ 404    │ Las 4 cabeceras presentes │ Ninguna              │
-  ├────────────────────────────────────┼────────┼───────────────────────────┼──────────────────────┤
-  │ /assets/nope.woff2                 │ 404    │ Las 4                     │ Ninguna              │
-  ├────────────────────────────────────┼────────┼───────────────────────────┼──────────────────────┤
-  │ /assets/                           │ 403    │ Las 4                     │ Ninguna              │
-  └────────────────────────────────────┴────────┴───────────────────────────┴──────────────────────┘
-  
-  Las cuatro cabeceras son CSP Report-Only, nosniff, X-Frame-Options y Referrer-Policy.
-  
-  En un 404 real de admin, los valores son:
-  
-  - content-security-policy-report-only: la política literal del PBI.
-  - x-content-type-options: nosniff.
-  - x-frame-options: DENY.
-  - referrer-policy: strict-origin-when-cross-origin.
-  
-  El control confirma que always es necesario: sin él, las cuatro cabeceras desaparecen en 404 y 403.
-  
-  3. Estado
-  
-  Esta vez no modifiqué archivos, no ejecuté pruebas ni hice commit ni push. El resto de limitaciones (despliegue real, canal de
-  reportes) no cambia respecto a mi último informe.
- 
-  turn 2.49 credits · session 63.42 credits · 15s
+Realiza una revisión técnica independiente de AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◔ 22%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
+Revisa los README, steering files, convenciones aplicables, git diff y los dos bootstrap.js nuevos.
 
-›  ask a question or describe a task ↵
+Acceptance Criteria:
+
+1. Content-Security-Policy header added to Admin UI nginx.conf.
+2. Content-Security-Policy header added to Tenant UI nginx.conf.
+3. X-Content-Type-Options: nosniff header added to both.
+4. X-Frame-Options: DENY header added to both.
+5. Referrer-Policy: strict-origin-when-cross-origin header added to both.
+6. CSP policy does not break uikit component rendering (test all major views).
+7. CSP policy does not break API calls (connect-src allows backend).
+8. (P2) Deploy initially as Content-Security-Policy-Report-Only to validate before enforcing.
+
+Proposed Fix:
+
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+El PBI indica comenzar en Report-Only antes de activar Enforcement.
+
+Evidencia reportada por sdlc-dev:
+
+- 165/165 pruebas E2E UI aprobadas en cada modo, sin infracciones CSP.
+- 42/42 pruebas unitarias aprobadas.
+- Funcionamiento de Vite validado con navegador real y comparado contra HEAD.
+- Builds de producción idénticos antes y después del ajuste de Vite.
+- Errores de TypeScript y ESLint confirmados como preexistentes mediante comparación contra HEAD.
+- Las cuatro cabeceras verificadas en ambas UIs, incluyendo respuestas HTTP 403 y 404.
+- No se ha realizado un despliegue real.
+- Los nginx.conf conservan Report-Only; Enforcement se validó localmente.
+
+Evalúa seguridad, simplicidad, reutilización, duplicidades, posibles regresiones, mantenibilidad y cumplimiento individual de los ocho criterios.
+
+Distingue defectos reales, recomendaciones opcionales y asuntos fuera del alcance. Determina expresamente si la implementación está lista para PR considerando el criterio 8.
+
+No repitas pruebas exitosas sin justificación técnica. No modifiques archivos ni realices commits.
+
+Emite un veredicto APPROVED o CHANGES REQUIRED, sustentado en evidencia. Responde en español.
