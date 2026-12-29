@@ -1,5 +1,7 @@
-**PR #422 – AB#486130 – Ready for Review**
+AB#486127 – Add timeout and connection limits to SSE deployment events endpoint
 
-Please review PR #422 for the CSP security headers in Admin UI and Tenant UI. All 14 CI checks have passed.
+Hi Quality,
 
-https://github.com/infios-tools/dev-portal/pull/422
+AB#486127 is ready for QA. PR #419 has been merged into develop with all 14 CI checks passing.
+
+PR: https://github.com/infios-tools/dev-portal/pull/419
