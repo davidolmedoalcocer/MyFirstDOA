@@ -1,36 +1,5 @@
-## Summary
+**PR #422 – AB#486130 – Ready for Review**
 
-AB#486130
+Please review PR #422 for the CSP security headers in Admin UI and Tenant UI. All 14 CI checks have passed.
 
-- Added the required security headers to Admin UI and Tenant UI Nginx configurations.
-- Configured CSP in Report-Only mode for the initial rollout.
-- Moved the inline initialization scripts to external JavaScript files to maintain `script-src 'self'` without breaking either application.
-- Preserved compatibility with the Vite development environment.
-
-## Acceptance Criteria
-
-| AC | Validation |
-|---|---|
-| 1 | Admin UI CSP header configured. |
-| 2 | Tenant UI CSP header configured. |
-| 3 | `X-Content-Type-Options: nosniff` verified in both UIs. |
-| 4 | `X-Frame-Options: DENY` verified in both UIs. |
-| 5 | `Referrer-Policy: strict-origin-when-cross-origin` verified in both UIs. |
-| 6 | UIKit rendering validated locally in both CSP modes. |
-| 7 | Backend API calls validated locally without CSP violations. |
-| 8 | Report-Only configured for the initial deployment. Post-deployment validation remains pending. |
-
-## Testing and Validation
-
-- 165/165 E2E UI tests passed in each CSP mode using temporary security header configurations in the Testing stack and Playwright CSP violation monitoring.
-- 42/42 unit tests passed.
-- Both UIs validated in Vite using a real browser.
-- Security headers verified on successful responses and HTTP 403/404 responses.
-- TypeScript and ESLint errors confirmed as pre-existing through comparison against HEAD.
-- Independent technical review approved.
-
-## Rollout
-
-This PR introduces CSP in Report-Only mode. Enforcement was successfully validated locally and should be activated after validating the policy in the deployed environment.
-
-The local PR Check reported no blocking failures. The tests-with-code warning is documented through the existing automated test coverage and targeted runtime validation described above.
+https://github.com/infios-tools/dev-portal/pull/422
