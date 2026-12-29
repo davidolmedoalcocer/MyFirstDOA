@@ -1,5 +1,85 @@
-Ejecuta el PR Check oficial del repositorio para AB#486130 sobre el commit 7242ad1e, siguiendo las convenciones del proyecto.
+• El PR Check oficial (/dev:pr-check) da WARN sobre el commit 7242ad1e (rama pbi/486130_add-content-security-policy-headers, destino
+  origin/develop). Ningún control bloqueante falló.
+  
+  No modifiqué archivos y no hice amend ni push. El árbol sigue limpio (0 cambios sin commitear).
+  
+  Alcance revisado
+  
+  - Destino: develop, según la configuración gitflow. La base de merge es 5937b7d1.
+  - Rama: un solo commit, [AB#486130] fix(ui): add security headers with report-only CSP.
+  - Diff: 10 archivos, 195 líneas (99 añadidas y 38 eliminadas son las del git diff --stat; el guard cuenta 195 en total).
+  
+  Resultados
+  
+  El comando fue infios-sdlc pr-check --no-pr --base origin/develop. Usé --no-pr porque el PR aún no existe.
+  
+  ┌───────────┬───────────────────────────────────┬─────────────────────────────────────────────────────────────────────────────┐
+  │ Resultado │ Control                           │ Motivo                                                                      │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ PASS      │ secrets                           │ No hay secretos ni .env en el diff. También pasa con gate-checks.cjs --gate │
+  │           │                                   │ secrets.                                                                    │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ PASS      │ conflict-markers                  │ No hay marcadores de conflicto.                                             │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ PASS      │ work-item-link                    │ El commit nombra AB#486130.                                                 │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ PASS      │ pr-size                           │ 195 líneas y 10 archivos, dentro del límite de 500. Área frontend.          │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ PASS      │ branch-name                       │ Cumple el patrón pbi/ del equipo (confirmado con branch-naming.cjs check    │
+  │           │                                   │ --flow feature).                                                            │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ PASS      │ todo-ticket, skipped-tests,       │ Sin hallazgos en las líneas añadidas.                                       │
+  │           │ test-anti-patterns, ui-locators   │                                                                             │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ WARN      │ tests-with-code                   │ Cambian 4 archivos de código sin ningún archivo de test: los dos            │
+  │           │                                   │ entrypoint.sh y los dos public/bootstrap.js.                                │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ SKIP      │ ai-review y approval              │ Se comprueban sobre el PR una vez abierto, y con --no-pr no hay PR.         │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ SKIP      │ coverage                          │ No hay informe de cobertura (coverage/coverage-summary.json o lcov.info).   │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ SKIP      │ claim-language                    │ No hay cuerpo de PR que leer.                                               │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ SKIP      │ context-budget                    │ El diff no toca ningún archivo de contexto always-on.                       │
+  ├───────────┼───────────────────────────────────┼─────────────────────────────────────────────────────────────────────────────┤
+  │ SKIP      │ prxref-review                     │ external_review no está configurado. Por eso los pasos 5 y 6 (prxref y      │
+  │           │                                   │ verificación de rojos) no aplican y corresponde el self-review.             │
+  └───────────┴───────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────┘
+  
+  Pasos manuales del skill
+  
+  - Comando de tests (paso 7): SKIP. testing.test_command no está configurado en el equipo, y el skill prohíbe inventar uno. No lo
+  ejecuto, y necesito que me indiques cuál usar.
+    - Las suites que corrí en esta tarea sí pasaron: 165 tests e2e de UI y los unitarios de admin (27) y tenant (15).
+    - No las presento como el test command oficial.
+  
+  - Cobertura (paso 7): SKIP. Las UIs tienen un script test:coverage, pero lo omití porque escribiría una carpeta coverage/ y me
+  pediste no modificar archivos. Los cambios no tocan src/. No invento porcentajes: la cobertura queda como desconocida.
+  - Self-review (paso 7): PASS con una observación.
+    - No hay secretos, ni TODO sin ticket, ni llamadas externas nuevas que requieran manejo de errores.
+    - Sobre inyección: bootstrap.js recibe UI_BASE_PATH y BACKEND_SERVICE_URL del entorno del contenedor, que controla quien
+  despliega, mediante envsubst dentro de literales JS. No es una entrada de usuario, y el inline original que sustituye hacía lo
+  mismo. No es una regresión, pero un valor con comillas rompería el script.
+  
+  - Work item (paso 8): SKIP, estado desconocido. No hay credenciales REST de ADO y no tengo el MCP de work items conectado, así que
+  no pude verificar que AB#486130 esté Active. El skill lo trata como no bloqueante.
+  - Evidencia visual (paso 11): SKIP. pr-evidence.cjs decide marca los 10 archivos como frontend y responde evidence skipped: no
+  browser tools. El modo no es required. Las pruebas con navegador real que sí hice no están generadas como bloques de evidencia de
+  este paso.
+  - A/B en runtime (paso 12): SKIP. Es opcional, y pr-ab doctor indica que el repo no tiene .infios/pr-ab.json.
+  
+  Conclusión
+  
+  El único WARN que cuenta es tests-with-code. Ese aviso es por scripts de arranque sin test propio.
+  
+  Tampoco se puede dar por cumplido lo que depende del PR o de un entorno real: la revisión de IA, las aprobaciones, el estado del
+  work item y las cabeceras a través de Kong.
+  
+  Las limitaciones técnicas del despliegue real, que ya reporté, no cambian.
+ 
+  turn 5.24 credits · session 68.67 credits · 51s
 
-Reporta los resultados PASS, FAIL y SKIP, indicando sus motivos.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · medium · ◔ 24%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
 
-No modifiques archivos, no realices amend ni push. Responde en español.
+›  ask a question or describe a task ↵
