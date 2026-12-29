@@ -1,1 +1,5 @@
-git add adminUi tenantUi && git commit -m "[AB#486130] fix(ui): add security headers with report-only CSP"
+Ejecuta el PR Check oficial del repositorio para AB#486130 sobre el commit 7242ad1e, siguiendo las convenciones del proyecto.
+
+Reporta los resultados PASS, FAIL y SKIP, indicando sus motivos.
+
+No modifiques archivos, no realices amend ni push. Responde en español.
