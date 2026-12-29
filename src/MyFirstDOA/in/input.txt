@@ -1,24 +1,288 @@
-Los criterios de aceptación exactos del AB#516536 son:
+• Propuesta técnica ajustada: AB#516536, Release Notes en Release Version
+  
+  Sigo sin modificar nada en el repo. Revisé de nuevo el pipeline de validación, la ruta de clientes y los posibles consumidores
+  externos del endpoint Release.
+  
+  1. Cambios respecto a la propuesta anterior
+  
+  ┌────────────────────────────────────────┬───────────────────────────────────────┬────────────────────────────────────────────┐
+  │ Antes                                  │ Ahora                                 │ Motivo                                     │
+  ├────────────────────────────────────────┼───────────────────────────────────────┼────────────────────────────────────────────┤
+  │ Longitud máxima de 4000                │ Sin máximo                            │ El PBI no lo pide.                         │
+  ├────────────────────────────────────────┼───────────────────────────────────────┼────────────────────────────────────────────┤
+  │ Rechazo de caracteres de control       │ Se elimina                            │ El PBI no lo pide.                         │
+  ├────────────────────────────────────────┼───────────────────────────────────────┼────────────────────────────────────────────┤
+  │ Q3: 422 o 400 para notas vacías        │ 400 con envelope, ya resuelto         │ Es la convención existente (ver 2.1).      │
+  ├────────────────────────────────────────┼───────────────────────────────────────┼────────────────────────────────────────────┤
+  │ Documentación externa fuera de alcance │ Entregable de este PBI                │ Lo indicaste, y el precedente de 509998 lo │
+  │                                        │                                       │ respalda (ver 2.3).                        │
+  ├────────────────────────────────────────┼───────────────────────────────────────┼────────────────────────────────────────────┤
+  │ Seis preguntas                         │ Dos preguntas para Eli, más un dato   │ Ver sección 7.                             │
+  │                                        │ que necesito de ti                    │                                            │
+  └────────────────────────────────────────┴───────────────────────────────────────┴────────────────────────────────────────────┘
+  
+  Mantengo la regla de obligatoriedad (AC03 y AC04) en frontend y backend. Lo demás se limita a los AC.
+  
+  2. Verificaciones nuevas
+  
+  2.1 Validación OData existente
+  
+  - Release ya rechaza productBuildId vacío en el controlador con 400 y envelope { error }. Hay un test que fija ese contrato
+  (ProductVersionLifecycle.test.ts:268).
+  - Los validadores de FluentValidation también devuelven 400 (ValidationErrorResultFactory). Por eso releaseNotes vacío o ausente
+  sigue la misma regla, con 400 y el mismo envelope.
+  - StringWhitespaceValidationFilter ya rechaza con 422, para todo POST OData, cualquier string con espacios o saltos de línea al
+  inicio o al final. Es una convención existente y no se toca.
+    - Un texto solo con espacios llega a ese filtro y recibe 422, no 400.
+    - La UI recorta el texto antes de enviarlo, así que un salto de línea final no provoca ese 422.
+  
+  - El campo será string? en el DTO, sin required. Con required, la omisión daría el 400 del framework sin envelope, defecto que Eli
+  señaló en #374.
+  
+  2.2 Exposición en la ruta de clientes
+  
+  - La ruta customer es GET-only a nivel de controlador ([ODataRoutePrefix("customer", Methods = GET)]). El filtro decide por endpoint
+  y no por campo. No hay mecanismo de ocultar propiedades en esa ruta.
+  - Cualquier propiedad nueva de ProductVersion queda visible para clientes. Arguments ya está así (test customers can read Arguments
+  but not change them).
+  - Ocultar las notas exigiría un mecanismo nuevo: una proyección de DTO solo para la ruta de clientes, o filtrar el $select. Eso es
+  alcance nuevo, y el PBI no lo pide.
+  - Sí requiere decisión explícita. Es una exposición de datos, y el autor podría asumir que las notas son internas (ver 7.1).
+  
+  2.3 Documentación de usuario externa
+  
+  - La documentación vive en docs.pd.infios.com/dev-portal/ (VitePress), cuyo origen figura como documentación alojada en Azure
+  DevOps. El repo fuente no aparece en la organización de GitHub y no tengo acceso a ADO desde aquí.
+  - En 509998 (Q5) el equipo acordó actualizar la documentación al final del PBI y listar qué necesita. Aquí lo trato como entregable.
+  - No puedo identificar el repo ni la página sin ayuda (ver 7.2).
+  
+  2.4 Otros consumidores del endpoint
+  
+  - En el repo, solo el e2e y la UI llaman a Release.
+  - Busqué en el código de infios-tools (incluido dev-portal-seeder) y no encontré otros llamadores. La búsqueda cubre solo lo que
+  GitHub indexa, así que lo menciono en el PR para que los dueños de pipelines externos lo sepan.
+  
+  3. Cobertura de los AC
+  
+  ┌────────────┬───────────────────────────────────────────────────────┬────────────────────────────────────────────────────────┐
+  │ AC         │ Diseño                                                │ Prueba                                                 │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ AC01, AC02 │ Campo Release Notes en ProductReleaseDrawer, con      │ Spec del drawer. UI e2e: el campo existe y es          │
+  │            │ infios-textarea                                       │ requerido.                                             │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ AC03, AC04 │ Obligatorio en el drawer (yup required tras           │ Spec: Release deshabilitado sin notas. API e2e:        │
+  │            │ recortar). El backend responde 400 si falta o está    │ ausente, "" y espacios rechazados, sin cambio de       │
+  │            │ vacío.                                                │ estado.                                                │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ AC05, AC06 │ Columna ReleaseNotes en ProductVersion, escrita en la │ Unitarias, repositorio y API e2e: lectura posterior    │
+  │            │ misma transición que Status                           │ devuelve las notas.                                    │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ AC07       │ Cambio aditivo. Todo lo demás de Release queda igual. │ Suites existentes de 509998, con solo la firma         │
+  │            │                                                       │ actualizada.                                           │
+  ├────────────┼───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────┤
+  │ AC08       │ Drawer según el mockup del PBI                        │ Necesito el mockup (ver 7.3).                          │
+  └────────────┴───────────────────────────────────────────────────────┴────────────────────────────────────────────────────────┘
+  
+  4. Diseño ajustado
+  
+  4.1 Contrato
+  
+  POST /OData/ProductVersions({key})/Release
+  { "productBuildId": "<guid>", "releaseNotes": "<multi-line text>" }
+  
+  - Respuestas:
+    - 200 con la versión liberada.
+    - 400 con envelope si falta productBuildId o releaseNotes o está vacío.
+    - 422 con el filtro de espacios existente si tiene espacios al inicio o al final.
+    - 404 si la versión no existe.
+    - 422 por las reglas de Release existentes.
+  
+  - releaseNotes aparece en las lecturas de ProductVersion, en ambas rutas (ver 7.1).
+  - No se agrega a ProductVersionDto. Las notas solo se escriben mediante Release. Un PATCH releaseNotes da 400 de OData y no cambia
+  nada, como ya ocurre con status.
+  - El texto se guarda tal cual: sin normalizar saltos de línea, sin límite propuesto por este PBI, y sin sanitizar.
+  
+  4.2 Base de datos y compatibilidad histórica
+  
+  - Changeset add-product-version-release-notes al final de product_versions.yaml: columna ReleaseNotes TEXT NULL, con rollback
+  dropColumn.
+  - Nullable, sin backfill ni UPDATE de datos: las versiones Released y Deprecated existentes quedan intactas, con releaseNotes: null.
+  - Sin CHECK que exija notas cuando Status = 'Released', porque fallaría con los datos históricos. La garantía de obligatoriedad vive
+  en la API.
+  
+  4.3 Backend: atomicidad
+  
+  - Release valida las notas antes de tomar el row lock (comprobación barata, sin base de datos). En la capa de servicio las rechaza
+  si son nulas o vacías tras recortar. Es la misma regla que aplica el controlador, para que ningún otro llamador del servicio pueda
+  liberar sin notas.
+  - La persistencia ocurre en el mismo UPDATE condicionado de TryTransitionAsync: Status, ReleaseProductBuildId y ReleaseNotes, bajo
+  el token de concurrencia y el row lock existentes. No hay una segunda escritura.
+    - Si la transición no aplica (0 filas), no se escribe nada.
+    - Si dos Release compiten, gana uno y las notas del perdedor no se guardan.
+  
+  - Deprecate y Remove pasan null y no tocan las notas. Una versión Deprecated conserva las suyas.
+  - Update copia ReleaseNotes desde la fila leída, como hace con Status, para que un PUT o PATCH no la ponga en null. Create la deja
+  en null y no copia notas de la versión origen, porque pertenecen a un release.
+  
+  4.4 Frontend
+  
+  - ProductReleaseDrawer.vue: infios-form-field label="Release Notes" required con infios-textarea. Esquema yup
+  string().trim().required(), sin más reglas, y sin límite de longitud en el cliente. El evento confirm emite { productBuildId,
+  releaseNotes } con el texto recortado.
+  - ProductManagementDashboard.vue: pendingReleaseBuildId pasa a un pendingRelease con ambos valores. El diálogo de confirmación se
+  mantiene.
+  - productVersionService.releaseProductVersion y store.releaseVersion reciben y envían las notas.
+  - models/productVersion.ts: releaseNotes?: string | null, opcional como pidió Eli en #349.
+  - El infios-textarea no tiene precedente en el repo, así que empiezo con una prueba de cableado con vee-validate antes del resto del
+  drawer.
+  
+  4.5 E2E
+  
+  - El tipo ReleaseProductVersionBody y la acción release incluyen releaseNotes. Los ~40 llamadores existentes se actualizan de forma
+  mecánica, en un commit aparte.
+  - ExpectedProductVersion.ts incorpora releaseNotes.
+  - UI: ReleaseDrawer.wrapper.ts ubica el campo por infios-form-field[label="Release Notes"] infios-textarea, sin test ID nuevo
+  (criterio de Eli en #385). ApiHelpers.releaseProductVersion recibe notas con un valor por defecto.
+  - Las notas no se muestran en ninguna pantalla, así que la persistencia se comprueba por API tras liberar desde la UI, reutilizando
+  el helper de lectura de versión existente.
+  
+  4.6 Documentación
+  
+  - docs/design/pbi-516536-release-notes.md, diseño slim con contrato, esquema, decisión de exposición y matriz de pruebas.
+  - docs/adrs/adr-004: una línea en la Decisión 5 (Release recibe notas), y una nota en §8 del diseño de 509998.
+  - Swagger de Release: releaseNotes es obligatorio. Añado la advertencia de que el texto es legible en la ruta de clientes y no debe
+  contener secretos ni datos internos, igual que Arguments.
+  - Documentación de usuario (docs.pd.infios.com): preparar el cambio de la página del drawer Release Version como parte de este PBI.
+  Cómo se entrega depende de la respuesta a 7.2.
+  
+  5. Archivos afectados
+  
+  Base de datos: database/liquibase/tables/product_versions.yaml.
+  
+  Backend (devPortalService/src):
+  - Domain/Models/ProductVersion.cs
+  - Dto/ReleaseProductVersionDto.cs
+  - Api/Mappings/DtoMapper.cs
+  - Domain/Services/Interfaces/IProductVersionService.cs
+  - Domain.Services/ProductVersionService.cs
+  - Domain/Repositories/Interfaces/IProductVersionRepository.cs
+  - Infrastructure/Repositories/ProductVersionRepository.cs
+  - Api/Controllers/OData/ProductVersionsController.cs
+  - Api/Constants/ProductBuildDocs.cs
+  
+  Pruebas backend (devPortalService/test):
+  - Domain.Services.Test/ProductVersionServiceTests.cs
+  - Domain.Services.Test/ProductVersionRowLockPostgresTests.cs
+  - Infrastructure.Repositories.Test/ProductVersionLifecycleRepositoryTests.cs
+  - Api.Test/Controllers/OData/ProductVersionsControllerTests.cs
+  - Startup.Test/ProductVersionEdmTests.cs
+  - Api.Test/Mappings/MappingProfileTests.cs
+  
+  Frontend (sharedUIComponents/src):
+  - models/productVersion.ts
+  - services/productVersionService.ts
+  - stores/productManagement.ts
+  - components/ProductReleaseDrawer.vue
+  - components/ProductManagementDashboard.vue
+  - Los specs de esos cuatro módulos. El spec del drawer tiene una prueba que afirma que el drawer "contiene solo el select de Build"
+  (mockup 494906), y deja de ser cierta.
+  
+  E2E:
+  - shared/client/types.ts y actions.ts
+  - api/utils/ExpectedProductVersion.ts
+  - api/data/products/ProductDataHelper.ts
+  - Tests de API con llamadas a release: ApiClientActions, DeploymentEligibility, EligibleProductVersions, ProductVersionLifecycle,
+  ProductVersionReleaseLock y ProductVersions.
+  - ui/src/utils/ApiHelpers.ts, ui/src/pages/ReleaseDrawer.wrapper.ts, ui/tests/adminUi/ProductVersions.test.ts.
+  
+  Docs: los de 4.6, más el cambio externo.
+  
+  6. Estrategia de pruebas
+  
+  ┌──────────────────────────────────────────┬───────────────────────────────────────────────────────────────────────────────────┐
+  │ Capa                                     │ Casos                                                                             │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ Servicio                                 │ Release guarda las notas. Nulas, vacías y solo espacios se rechazan sin cambio de │
+  │                                          │ estado. Notas multilínea con \n, \r\n y tabs se aceptan y se guardan sin          │
+  │                                          │ modificar. Un fallo (Build inactivo, estado distinto) no deja notas. Deprecate    │
+  │                                          │ conserva las notas. Update y Create no las pisan ni las inventan.                 │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ Repositorio                              │ TryTransitionAsync escribe las tres columnas en un UPDATE. Con el estado movido   │
+  │                                          │ por otra transición devuelve false y no escribe notas.                            │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ Postgres (row lock)                      │ Dos Release concurrentes con notas distintas: gana una, la otra recibe 422 y las  │
+  │                                          │ notas del perdedor no quedan guardadas.                                           │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ Controlador y EDM                        │ releaseNotes ausente o vacío da 400 con envelope. releaseNotes aparece en la      │
+  │                                          │ entidad y en el body de Release. PATCH releaseNotes no cambia nada.               │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ Vitest                                   │ Release deshabilitado sin notas o con solo espacios. Emite las notas recortadas y │
+  │                                          │ conserva los saltos de línea internos. El servicio las envía en el body y el      │
+  │                                          │ store las propaga. Un 422 muestra el mensaje del servidor. Cobertura del código   │
+  │                                          │ nuevo, que CI exige con diff-cover.                                               │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ API e2e (@pbi-516536, @product-versions) │ Release persiste y devuelve las notas. Ausentes, vacías y solo espacios se        │
+  │                                          │ rechazan sin cambiar el estado. Un Released y un Deprecated históricos conservan  │
+  │                                          │ releaseNotes: null, y Deprecate sobre uno que ya tiene notas las conserva. Las    │
+  │                                          │ notas son legibles en la ruta customer y no se pueden cambiar.                    │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ UI e2e                                   │ El campo existe, es requerido, y Release se habilita al completarlo. Tras         │
+  │                                          │ liberar, la API devuelve las notas multilínea intactas.                           │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ Migración                                │ Liquibase update sobre una base migrada desde develop, y rollback del changeset.  │
+  ├──────────────────────────────────────────┼───────────────────────────────────────────────────────────────────────────────────┤
+  │ Calidad                                  │ dotnet test devPortalService/test, pnpm test en sharedUIComponents, pnpm check en │
+  │                                          │ e2e/, y las suites e2e --project=api, admin-ui y tenant-ui completas.             │
+  └──────────────────────────────────────────┴───────────────────────────────────────────────────────────────────────────────────┘
+  
+  7. Decisiones pendientes
+  
+  Con Eli
+  
+  1. ¿Las notas deben ser legibles en la ruta de clientes?
+    - Qué pasa hoy: no hay forma de ocultar campos por ruta, y Arguments ya es visible para clientes.
+    - Mi propuesta: aceptar la exposición, sin código adicional. Documentarla en el Swagger y fijarla con un test e2e, como se hizo
+  con Arguments.
+    - Alternativa: si deben ser solo para administradores, hace falta un mecanismo nuevo, por ejemplo una proyección de DTO en la ruta
+  de clientes. Eso amplía el alcance y habría que acordarlo.
+  
+  2. Documentación de usuario:
+    - Qué necesito: el repo (en ADO) y la página que describe el drawer Release Version, quién la revisa, y si el cambio debe estar
+  mergeado antes que este PR o solo antes del release.
+    - Mi propuesta si no tengo acceso al repo: entregar el texto exacto de la página en la descripción del PR y en un comentario del
+  PBI, para que quien tenga acceso lo publique.
+  
+  Contigo
+  
+  3. Mockup de AC08. No puedo leer los adjuntos de ADO. Necesito la imagen o su descripción: posición del campo respecto a Build,
+  etiqueta y placeholder, número de filas del textarea, texto de ayuda y si cambia la confirmación. Sin ella, AC08 no se puede
+  verificar.
+  
+  8. Riesgos residuales
+  
+  - Sin máximo: el texto lo limita solo el tamaño de body por defecto de Kestrel y el almacenamiento TEXT de Postgres. Es una
+  consecuencia de no añadir reglas, y lo dejo anotado en el diseño.
+  - Llamadores externos: cualquier cliente del endpoint Release que no envíe notas recibirá 400 después del cambio. Es el requisito de
+  AC03, y lo advierto en el PR.
+  - Texto no confiable: las notas se guardan sin sanitizar, así que un consumidor futuro debe escapar el contenido antes de
+  renderizarlo. No implemento consumidores, y lo registro en el diseño.
+  
+  9. Plan de commits
+  
+  1. Esquema, modelo y mapper.
+  2. Servicio, repositorio, controlador y Swagger, con pruebas.
+  3. Frontend con sus specs.
+  4. E2E: cliente y llamadores existentes, y por separado los tests nuevos.
+  5. Documentación del repo y entrega de la documentación externa.
+  
+  Cada commit usa el formato [AB#516536] type(scope): ....
+  
+  No empiezo hasta tener tu autorización, la respuesta de Eli a 7.1 y 7.2, y el mockup de 7.3. Si Eli responde que el campo debe estar
+  oculto para clientes, rehago los puntos 4.1 y 4.3 antes de implementar.
+ 
+  turn 4.80 credits · session 15.20 credits · 1m 47s
 
-AC01. The Product Version Release drawer contains a Release Notes field.
-AC02. The Release Notes field is available when releasing a Product Version.
-AC03. Release Notes are required to complete a Product Version release.
-AC04. Users cannot release a Product Version without providing Release Notes.
-AC05. Release Notes are stored as part of the Product Version data.
-AC06. Successfully releasing a Product Version stores the provided Release Notes.
-AC07. Existing release functionality continues to work as currently implemented.
-AC08. The final implementation matches the approved UX design attached to the PBI.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · high · ◔ 17%         /workspaces/dev-portal · (pbi/516536_add-release-notes-to-product-version-release)
 
-Ajusta tu propuesta considerando lo siguiente:
-
-- El PBI no establece una longitud máxima ni restricciones adicionales de caracteres. No introduzcas reglas nuevas sin justificación.
-- Respeta las validaciones y convenciones OData existentes.
-- Verifica si la exposición de Release Notes en la API de clientes requiere una decisión explícita.
-- No asumas que la documentación de usuario externa queda fuera de nuestra responsabilidad.
-- Preserva la atomicidad, la compatibilidad con versiones históricas y el comportamiento existente.
-
-Identifica únicamente las decisiones que realmente necesitemos aclarar con Eli y presenta la propuesta ajustada.
-
-No modifiques archivos ni comiences la implementación.
-
-Responde en español.
+›  ask a question or describe a task ↵
