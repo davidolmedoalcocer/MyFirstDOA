@@ -2,14 +2,15 @@
 
 **What's Up:**
 
-- Addressed Eli's feedback on AB#486127 — Add SSE timeout and connection limits. Completed automated and manual validation, updated PR #419, and requested re-review.
-- Received Eli's approval for AB#486126 — Remove TestHeaderMiddleware from deployed container images. Addressed his feedback, merged PR #420 into develop with all 14 CI checks passing, moved the PBI to QA Ready, and notified Quality.
-- Implemented and validated AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs. Completed local validation in both Report-Only and Enforcement modes, with all 165 E2E tests and 42 unit tests passing. The independent technical review was also approved.
+- Received Eli's approval for AB#486127 — Add SSE timeout and connection limits. Merged PR #419 into develop with all 14 CI checks passing, moved the PBI to QA Ready, and notified Quality.
+- Reviewed AB#486132 — Replace Docker build ARG with BuildKit secret for Azure NPM token. Confirmed it was already implemented and closed the PBI following Eli's approval.
+- Completed the local implementation and validation of AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs. Created PR #422 with all 14 CI checks passing and requested review.
+- Picked up AB#516536 — Add Release Notes to Product Version Release. Completed the initial feasibility analysis and began working on the PBI.
 
 **Top Priority:**
 
-- Continue working on AB#486130.
-- Follow up on PR #419.
+- Continue working on AB#516536 — Add Release Notes to Product Version Release.
+- Follow up on PR #422.
 
 **Blockers:**
 
