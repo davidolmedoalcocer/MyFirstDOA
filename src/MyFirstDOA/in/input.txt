@@ -1,29 +1,133 @@
-Actúa como Senior Software Engineer. Realiza exclusivamente el análisis de viabilidad del AB#486132 — Replace Docker build ARG with BuildKit secret for Azure NPM token.
+• Análisis de viabilidad AB#486132
+  
+  Conclusión: el trabajo de código de este PBI ya está en develop, así que no queda nada que implementar. Los criterios 1 a 4 y 7 se
+  cumplen en develop (191c3042). Solo quedan pendientes la evidencia del criterio 5 y una decisión sobre el criterio 6 y el alcance
+  del PBI.
+  
+  No pude leer el PBI en ADO. infios-sdlc workitem get 486132 devolvió unknown por falta de credenciales ADO. Todo lo que sigue se
+  basa en el repositorio, en gh y en los logs de Actions. Hay una ruta sin resolver para llegar al PBI (ver al final).
+  
+  Hechos comprobados
+  
+  ┌─────┬────────────────┬──────────────────────────┬───────────────────────────────────────────────────────────────────────────┐
+  │ #   │ Criterio       │ Estado                   │ Evidencia                                                                 │
+  ├─────┼────────────────┼──────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ 1   │ Eliminar ARG   │ Cumplido                 │ Los únicos ARG son VITE_TESTING (adminUi/Dockerfile:47,65). Ningún        │
+  │     │ AZURE_TOKEN de │                          │ Dockerfile del repo declara un ARG con token.                             │
+  │     │ adminUi/Docker │                          │                                                                           │
+  │     │ file           │                          │                                                                           │
+  ├─────┼────────────────┼──────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ 2   │ Eliminar ARG   │ Cumplido                 │ tenantUi/Dockerfile:47,65 (solo VITE_TESTING).                            │
+  │     │ AZURE_TOKEN de │                          │                                                                           │
+  │     │ tenantUi/Docke │                          │                                                                           │
+  │     │ rfile          │                          │                                                                           │
+  ├─────┼────────────────┼──────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ 3   │ RUN            │ Cumplido                 │ adminUi/Dockerfile:31-42 y tenantUi/Dockerfile:31-42. También en          │
+  │     │ --mount=type=s │                          │ e2e/Dockerfile:11-18.                                                     │
+  │     │ ecret,id=azure │                          │                                                                           │
+  │     │ _token en      │                          │                                                                           │
+  │     │ ambos          │                          │                                                                           │
+  ├─────┼────────────────┼──────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ 4   │ Secrets en     │ Cumplido                 │ cd.yml:143-144 (Admin UI) y cd.yml:269-270 (Tenant UI) usan secrets:      │
+  │     │ lugar de       │                          │ azure_token=${{ secrets.AZURE_TOKEN }}. build-args solo lleva             │
+  │     │ build-args en  │                          │ VITE_TESTING=false.                                                       │
+  │     │ cd.yml         │                          │                                                                           │
+  ├─────┼────────────────┼──────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ 5   │ docker history │ Sin evidencia            │ No hay prueba en el repo. Hay que producirla (ver abajo).                 │
+  │     │ sin el token   │                          │                                                                           │
+  ├─────┼────────────────┼──────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ 6   │ CI/CD          │ Cumplido en el último CD │ El run de CD 52588170861 sobre 191c3042 terminó en success. Sus jobs      │
+  │     │ construye y    │                          │ Build, Scan & Publish de Admin UI, Tenant UI, API y Liquibase terminaron  │
+  │     │ publica        │                          │ en success, igual que los E2E. Los logs muestran RUN                      │
+  │     │                │                          │ --mount=type=secret,id=azure_token ejecutándose.                          │
+  ├─────┼────────────────┼──────────────────────────┼───────────────────────────────────────────────────────────────────────────┤
+  │ 7   │ Dockerfile.dev │ Se cumple si no se toca  │ adminUi/Dockerfile.dev y tenantUi/Dockerfile.dev no usan token. Su último │
+  │     │ sin cambios    │                          │ cambio fue el zlib del 2026-12-04, anterior a este PBI.                   │
+  └─────┴────────────────┴──────────────────────────┴───────────────────────────────────────────────────────────────────────────┘
+  
+  Quién hizo el cambio y cuándo
+  - Eli Kramme migró tenantUi en e3383cc4 (2026-10-20, ref #507927). Ese commit cambió build-args: AZURE_TOKEN=... por secrets:
+  azure_token=... en cd.yml.
+  - Eli Kramme migró adminUi en e987bb40 (2026-11-10, AB#511336).
+  - Ningún commit ni rama remota referencia 486132. No hay PR abierto sobre este tema. Los PRs abiertos son #422 y #423.
+  
+  Cómo se evita que el token persista
+  - El token solo existe en /run/secrets/azure_token, un montaje tmpfs que BuildKit no escribe en la capa.
+  - El .npmrc con el token se escribe en ~/.npmrc dentro del mismo RUN. rm -f ~/.npmrc se ejecuta siempre y conserva el código de
+  salida real (status=$?; ...; exit $status) (adminUi/Dockerfile:42).
+  - Los .npmrc que entran por COPY están versionados y solo traen @infios:registry y always-auth=true, sin token (adminUi/.npmrc,
+  tenantUi/.npmrc, sharedUIComponents/.npmrc).
+  - La etapa final es nginx y solo copia dist (adminUi/Dockerfile:61), así que el builder no llega a la imagen publicada.
+  - El caché de GitHub Actions no recibe el secret. El comentario de ci.yml lo indica, aunque esa afirmación no la verifiqué.
+  
+  Otros consumidores del token, todos ya con secret
+  - docker-compose-testing.yml:11-13 declara secrets: azure_token: environment: AZURE_TOKEN, y lo consumen los servicios en las líneas
+  91, 119, 145 y 165.
+  - ci.yml:402 pasa AZURE_TOKEN como variable de entorno al job E2E.
+  - ci.yml:567-568 usa el secret en el job Wiz.
+  - .workspaceScripts/e2e-common.sh:12-26 obtiene el token local, y e2e/README.md:15 lo documenta.
+  
+  Comentarios de Eli Kramme en PR #419
+  - Revisé los comentarios inline, los de conversación y las reviews de #419 (SSE timeout, AB#486127).
+  - No hay nada sobre Docker, tokens ni BuildKit. Tampoco hay coincidencias en #332, #352 ni #407.
+  - #419 trata otro PBI. Lo que sí deja es el criterio de revisión de Eli:
+    - Respetar los criterios de aceptación.
+    - Abrir un PBI aparte para lo que se salga del alcance (el límite global quedó en PBI 530768).
+    - Evitar maquinaria innecesaria.
+  
+  Convenciones
+  - No hay AGENTS.md, CLAUDE.md ni ADR sobre Docker o secretos. Los ADR 001 a 005 tratan otros temas.
+  - No encontré una convención que impida cambiar el flujo.
+  
+  Hipótesis, no verificadas
+  
+  1. Criterio 5: por diseño no debería aparecer el token en docker history. Falta demostrarlo.
+    - Hay que construir la imagen con un token de prueba y buscar el valor en docker history --no-trunc.
+    - También hay que revisar docker save y el contenido de /root.
+    - No lo hice porque pediste no ejecutar builds.
+    - Sin token real se puede usar un valor centinela, aunque pnpm install fallaría contra el feed privado.
+  
+  2. Fallback silencioso: si el secret llega vacío, el build continúa (Dockerfile:37-39). Fallaría después en pnpm install por 401, y
+  el mensaje sería poco claro.
+    - No es parte de los criterios. Sería un hardening opcional.
+  
+  3. Dos secretos distintos: ci.yml usa AZURE_DEVOPS_PAT en E2E (:402) y AZURE_TOKEN en Wiz (:568) y en cd.yml. Ambos existen a nivel
+  de repo. No puedo ver si tienen el mismo valor ni sus fechas de caducidad.
+    - Eso afecta al criterio 6 a futuro, no al estado actual.
+  
+  4. Caché de GitHub Actions: no revisé si el caché de docker/bake-action pudo guardar capas anteriores con el token cuando se usaba
+  build-args. Esas capas son de antes del 2026-10-20.
+    - Podría haber caché o imágenes viejas con el token.
+    - Las imágenes en ghcr anteriores a esos commits también podrían contenerlo.
+  
+  Qué falta y quién puede hacerlo
+  
+  - Autónomo:
+    - Comprobar que develop no contiene ARG con token ni build-args con token (hecho).
+    - Redactar el comentario para el PBI con la evidencia de los criterios 1-4, 6 y 7.
+    - Preparar una prueba reproducible del criterio 5.
+  
+  - Necesita acceso o permiso:
+    - Leer o actualizar el PBI en ADO, para ver su alcance y criterios exactos. No tengo credenciales ADO configuradas.
+    - Ejecutar el build de verificación del criterio 5 (me lo prohibiste en este análisis).
+    - Rotar el token y limpiar el caché de Actions o las imágenes antiguas, si se confirma exposición histórica. Requiere permisos de
+  admin del repo y de ADO.
+  
+  Recomendación
+  
+  No abrir rama ni PR de código. Antes de decidir, necesito que confirmes tres cosas:
+  
+  1. Estado del PBI: puedes darme acceso a ADO o pegarme su descripción y sus tareas, para confirmar si ya está cubierto por AB#507927
+  y AB#511336 o si pide algo más. Si el alcance incluye la rotación del token por exposición histórica, el PBI no se resuelve solo con
+  código.
+  2. Criterio 5: ¿autorizas un build local con un token centinela y la inspección de docker history? Es la única evidencia que falta y
+  la puedo documentar sin tocar el repo.
+  3. Cierre: si los puntos anteriores confirman que está hecho, propongo cerrar el PBI con la evidencia de este análisis y no cambiar
+  código. Si quieres el hardening del fallback vacío, conviene abrirlo como PBI aparte, como hizo Eli en #419.
+ 
+  turn 4.09 credits · session 4.09 credits · 1m 59s
 
-Estamos en la rama develop, actualizada desde origin/develop.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · high · ◔ 7%                                                          /workspaces/dev-portal · (develop)
 
-Los criterios de aceptación son:
-
-1. Eliminar ARG AZURE_TOKEN de adminUi/Dockerfile.
-2. Eliminar ARG AZURE_TOKEN de tenantUi/Dockerfile.
-3. Utilizar RUN --mount=type=secret,id=azure_token en ambos Dockerfiles para la autenticación NPM.
-4. Utilizar secrets en lugar de build-args en cd.yml para el token.
-5. Verificar que docker history no contiene el valor del token.
-6. Confirmar que CI/CD construye y publica correctamente las imágenes.
-7. Mantener Dockerfile.dev sin modificaciones.
-
-Antes de emitir conclusiones:
-
-- Revisa los AGENTS.md, README, ADR y convenciones SDLC aplicables.
-- Identifica cómo se utiliza actualmente AZURE_TOKEN y cómo se genera y consume .npmrc.
-- Localiza todos los workflows y scripts afectados.
-- Revisa los comentarios relevantes de Eli Kramme en PR anteriores, especialmente PR #419, si están accesibles mediante mecanismos autorizados.
-- Determina cómo evitar que el token persista en archivos, capas o caché.
-- Identifica cómo validar cada criterio de aceptación y si existen dependencias externas, permisos adicionales o bloqueos.
-- Sustenta tus conclusiones con referencias a archivos y líneas de código.
-
-Concluye si podemos completar este PBI de manera autónoma, diferenciando hechos comprobados de hipótesis.
-
-No crees ramas, no modifiques archivos, no ejecutes builds ni despliegues y no expongas credenciales.
-
-Toda tu interacción conmigo debe ser en español. El contenido destinado al repositorio debe mantenerse en inglés.
+›  ask a question or describe a task ↵
