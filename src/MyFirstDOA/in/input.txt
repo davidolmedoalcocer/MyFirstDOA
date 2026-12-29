@@ -1,83 +1,111 @@
-Realiza un análisis técnico de nivel Senior Software
-Engineer del AB#486133 — Add pod security context to
-Dev Portal deployments.
+Realiza un análisis técnico de solo lectura, con nivel
+Senior Software Engineer, del siguiente PBI.
 
-El análisis debe ser exclusivamente de solo lectura.
-Todas tus respuestas, explicaciones y reportes deben
-estar en español. Todo el código, comentarios de código
-y entregables técnicos deberán estar en inglés.
+PBI: AB#486133
+Title: Add pod security context to Dev Portal deployments
+(runAsNonRoot, readOnly, drop capabilities)
+Effort: 1
+Priority: 2
+Documentation: Not Required
+Automation: Not Required
 
-La rama de trabajo ya está creada desde develop
-actualizada y el working tree está limpio.
-No repitas las verificaciones de Git completadas.
+Problem:
+No securityContext is defined on any Dev Portal pod
+(service, admin-ui, tenant-ui). Containers run as root
+with writable filesystems and full Linux capabilities.
 
-Antes de proponer una solución:
+Proposed Fix:
+Add securityContext to the Helm chart values or templates
+for all deployments:
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+Notes:
+- readOnlyRootFilesystem requires emptyDir volumes for
+  writable temporary and cache directories.
+- The nginx-based UIs write to /var/cache/nginx and
+  /var/run.
+- The .NET service may write to /tmp.
+- Health checks and Liquibase jobs must continue working
+  with the restricted context.
+
+Acceptance Criteria:
+1. securityContext added to devportal-service deployment
+   (runAsNonRoot, readOnlyRootFilesystem, drop ALL
+   capabilities).
+2. securityContext added to devportal-admin-ui deployment.
+3. securityContext added to devportal-tenant-ui deployment.
+4. emptyDir volumes mounted for writable paths
+   (nginx cache/pid, .NET tmp).
+5. Health check endpoints still respond correctly.
+6. Liquibase jobs still execute successfully.
+7. Helm unit test snapshots updated.
+
+INSTRUCCIONES DE TRABAJO:
+
+Toda nuestra interacción, tus respuestas, explicaciones
+y reportes deben estar en español. El código, comentarios
+de código y entregables técnicos deben estar en inglés.
+
+La rama de trabajo ya fue creada desde develop actualizada
+y el working tree está limpio. No repitas las verificaciones
+de Git completadas.
+
+Antes de proponer una implementación:
 
 1. Revisa los README, ADR, AGENTS.md, instrucciones SDLC,
-   capacidades de los agentes y convenciones aplicables
-   del repositorio.
+   capacidades de los agentes y convenciones del repositorio.
 
-2. Analiza los Helm charts, templates, values,
-   Dockerfiles, configuraciones de nginx, scripts de
-   inicialización, health checks y jobs de Liquibase.
+2. Analiza los Helm charts, templates, values, Dockerfiles,
+   usuarios, permisos, puertos, configuraciones de nginx,
+   scripts de inicialización, health checks y Liquibase jobs.
 
-3. Determina la compatibilidad de devportal-service,
-   devportal-admin-ui y devportal-tenant-ui con:
+3. Comprueba la compatibilidad de las tres aplicaciones
+   con todas las restricciones de seguridad solicitadas.
 
-   - runAsNonRoot: true
-   - runAsUser: 1000
-   - readOnlyRootFilesystem: true
-   - allowPrivilegeEscalation: false
-   - capabilities.drop: ALL
+4. Determina el nivel correcto de configuración de cada
+   propiedad de seguridad dentro de Kubernetes.
 
-4. Identifica el nivel correcto de configuración de
-   cada propiedad dentro de Kubernetes.
-
-5. Verifica usuarios, permisos, puertos, directorios
-   que requieren escritura y los volúmenes emptyDir
-   estrictamente necesarios.
+5. Identifica las rutas que realmente requieren escritura
+   y los volúmenes y permisos estrictamente necesarios.
 
 6. Revisa las pruebas unitarias de Helm, los snapshots
-   existentes y los procedimientos de validación.
+   y los procedimientos de validación existentes.
 
 7. Identifica las herramientas disponibles localmente.
    No asumas que Kubernetes o Helm están instalados.
 
 8. Analiza posibles conflictos con AB#486130 (PR #422),
-   cuyos cambios todavía no están integrados en develop.
+   que todavía no está integrado en develop.
 
-Evalúa individualmente los siete criterios de aceptación:
+Evalúa individualmente los siete criterios de aceptación,
+identificando para cada uno:
 
-AC01: Security context de devportal-service.
-AC02: Security context de devportal-admin-ui.
-AC03: Security context de devportal-tenant-ui.
-AC04: Volúmenes emptyDir para las rutas necesarias.
-AC05: Funcionamiento de los health check endpoints.
-AC06: Ejecución correcta de los jobs de Liquibase.
-AC07: Actualización de los snapshots de Helm.
-
-Para cada criterio, identifica:
-
-- Evidencia en el repositorio, con archivos y líneas.
+- Evidencia del repositorio, con archivos y líneas.
 - Cambios mínimos necesarios.
 - Método de validación.
 - Herramientas y dependencias requeridas.
-- Posibilidad de validarlo localmente.
+- Viabilidad de validación local e independiente.
 
-Distingue la validación estática de los manifiestos
-Helm de la validación del comportamiento real de los
-contenedores.
+Distingue la validación estática de los manifiestos Helm
+de la validación del comportamiento real de los contenedores.
 
-Aplica las recomendaciones de Eli: utiliza mecanismos
-estándar, reutiliza patrones existentes, evita la
-sobreingeniería, protege el comportamiento actual
-y no amplíes el alcance del PBI.
+Aplica las recomendaciones de Eli de PBIs anteriores:
+utiliza mecanismos estándar, reutiliza patrones existentes,
+evita la sobreingeniería, protege el comportamiento actual
+y no amplíes el alcance.
 
-No propongas modificaciones en Dockerfiles, Liquibase
-o scripts de inicialización sin demostrar primero
-su necesidad técnica.
+No propongas modificar Dockerfiles, Liquibase o scripts
+de inicialización sin demostrar su necesidad técnica.
 
-Entrega un reporte que incluya:
+Entrega un reporte con:
 
 1. Hallazgos técnicos comprobados.
 2. Matriz de los siete criterios de aceptación.
@@ -85,14 +113,13 @@ Entrega un reporte que incluya:
 4. Riesgos y posibles regresiones.
 5. Estrategia de validación local.
 6. Dependencias externas o permisos adicionales.
-7. Preguntas para Eli, únicamente si no pueden
-   resolverse mediante evidencia del repositorio.
-8. Conclusión: viable, viable con condiciones
-   o bloqueado, con su justificación.
+7. Preguntas para Eli, únicamente si no pueden resolverse
+   mediante evidencia del repositorio.
+8. Conclusión de viabilidad justificada.
 
-No modifiques archivos, ramas, stashes, configuraciones
-ni ambientes. No instales herramientas ni realices
-despliegues. No modifiques neptune-sdlc-config.
+No modifiques archivos, ramas, stashes ni ambientes.
+No instales herramientas ni realices despliegues.
+No modifiques neptune-sdlc-config.
 
 Finaliza después del análisis y espera autorización
 antes de implementar.
