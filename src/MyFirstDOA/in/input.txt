@@ -1,10 +1,27 @@
-The implementation was previously completed through AB#507927 and AB#511336.
+Realiza un análisis de viabilidad del AB#516536 — Add Release Notes to Product Version Release.
 
-All seven acceptance criteria were reviewed and validated against develop (191c3042).
+Antes de analizar, verifica que develop esté limpia y actualizada respecto de origin/develop.
 
-- Four successful local Docker builds.
-- No authentication token detected in image history, metadata or exported layers using the local Entra token.
-- CD pipeline run #52588170861 completed successfully.
-- Development Dockerfiles remain unaffected.
+El PBI requiere:
 
-No additional code changes or PR are required. Direct closure authorized by Eli Kramme.
+- Agregar un campo de texto obligatorio y multilínea para Release Notes en el drawer de Release Version, debajo del selector de Build, conforme al diseño UX aprobado.
+- Impedir que una Product Version sea liberada sin Release Notes.
+- Persistir las Release Notes como parte de Product Version.
+- Mantener intactas las versiones previamente Released o Deprecated.
+- Mantener el funcionamiento actual del proceso de liberación.
+- Incorporar la documentación y automatización requeridas.
+
+Revisa los README, ADR, convenciones SDLC y comentarios relevantes de Eli Kramme.
+
+Investiga especialmente:
+
+1. Si esta funcionalidad ya existe total o parcialmente en develop, otros commits, ramas o PRs.
+2. Qué componentes de frontend, API y base de datos serían afectados.
+3. Qué consumidores utilizan actualmente el proceso de liberación y qué regresiones podrían producirse.
+4. Si podemos implementar y validar todos los requisitos utilizando nuestro entorno local y las herramientas existentes.
+5. Si existe alguna dependencia externa, incluyendo el PBI sucesor AB#508573.
+6. Si la documentación y automatización pueden completarse de forma autónoma.
+
+Sustenta tus conclusiones con archivos, líneas de código y evidencias. Emite una recomendación concreta sobre si debemos tomar este PBI.
+
+No crees ramas, no modifiques archivos ni implementes cambios. Toda tu interacción conmigo debe ser en español.
