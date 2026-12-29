@@ -1,27 +1,235 @@
-Realiza un análisis de viabilidad del AB#516536 — Add Release Notes to Product Version Release.
+• Análisis de viabilidad AB#516536: Release Notes en Product Version Release
+  
+  Recomendación
+  
+  Tomar el PBI, con dos condiciones que se resuelven antes de escribir código.
+  
+  1. Obtener el diseño UX aprobado, que no está en el repositorio ni accesible desde aquí.
+  2. Acordar con el dueño de AB#508573 el contrato del campo: nombre, formato texto o Markdown, y longitud máxima.
+  
+  La mayor parte del trabajo es código, pruebas, Swagger y ADR/diseño, y se puede hacer de forma autónoma. La documentación de usuario
+  no entra en esa parte, porque vive fuera del repo (ver punto 6).
+  
+  Tamaño estimado: 5 puntos (M), por debajo del umbral de división de 8 que fija la configuración del equipo. Es mi juicio, no una
+  medición.
+  
+  Estado de develop
+  
+  - Rama actual develop, sin cambios locales.
+  - develop y origin/develop están ambas en 191c3042 (0 commits adelante, 0 atrás), después de git fetch --prune.
+  - El fetch solo actualizó referencias remotas.
+  
+  Límites de esta revisión
+  
+  - No pude leer ADO. infios-sdlc workitem get devolvió unknown por falta de credenciales y no tengo el MCP de work items. No vi el
+  texto del PBI, el diseño UX, los criterios de aceptación, los comentarios de Eli en ADO ni AB#508573. Trabajé con los requisitos que
+  me diste y con lo que hay en GitHub.
+  - Revisé los comentarios de Eli Kramme en GitHub, no en ADO.
+  - Mi dotnet test falló al compilar y reescribió archivos de devPortalService/src/obj/ (artefactos ignorados por git). git status
+  sigue limpio.
+  
+  1. ¿Existe ya la funcionalidad?
+  
+  No. Solo hay una mención en un comentario.
+  
+  - git grep de release notes y ReleaseNotes en develop solo encuentra ProductVersionService.cs:188: "later ones (release notes) are
+  added by the PBIs that introduce them".
+  - No hay commits (git log --all -S), ramas (120+ remotas revisadas) ni PRs, abiertos o cerrados, con 516536 o 508573. Los dos PRs
+  abiertos son #422 y #423 y no están relacionados.
+  - La búsqueda de 508573 devolvió el PR #417, que corresponde a AB#508570. Es una coincidencia.
+  
+  Precedentes que sí existen. El ciclo de vida lo implementó AB#509998 (PR #366), y el campo Arguments AB#509995 (PR #372). Son el
+  patrón a seguir.
+  
+  2. Componentes afectados
+  
+  Base de datos
+  
+  - Hace falta un changeset nuevo al final de database/liquibase/tables/product_versions.yaml, después de la línea 113, con una
+  columna ReleaseNotes TEXT anulable. Sigue el patrón del changeset add-product-version-arguments (líneas 96 a 113).
+  - No se debe editar ningún changeset existente. El README de e2e advierte que eso produce errores de checksum.
+  - Eli ya pidió en el PR #366 que las columnas de ciclo de vida vayan en changesets al final del archivo de su tabla.
+  - El seed e2e no tiene ninguna versión Released o Deprecated (grep = 0), así que no hay que tocarlo.
+  
+  API (.NET)
+  
+  ┌───────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────────────┐
+  │ Archivo                                               │ Cambio                                                              │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Domain/Models/ProductVersion.cs:84                    │ Propiedad nueva ReleaseNotes, de solo servidor como                 │
+  │                                                       │ ReleaseProductBuildId.                                              │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Dto/ReleaseProductVersionDto.cs:8                     │ Agregar ReleaseNotes.                                               │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Api/Controllers/OData/ProductVersionsController.cs:82 │ Validar que las notas no estén vacías.                              │
+  │ -89                                                   │                                                                     │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Domain.Services/ProductVersionService.cs:214-240      │ Release(id, buildId, notes). Cambia también la firma en             │
+  │                                                       │ IProductVersionService.                                             │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Infrastructure/Repositories/ProductVersionRepository. │ TryTransitionAsync escribe las notas en la misma transición         │
+  │ cs:74-100                                             │ atómica.                                                            │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Api/Mappings/DtoMapper.cs:58-71                       │ Agregar MapperIgnoreTarget y MapperIgnoreSource para ReleaseNotes.  │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Api/Constants/ProductBuildDocs.cs:163-179             │ Documentar el campo y la nueva respuesta de error en Swagger.       │
+  ├───────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────────────┤
+  │ Infrastructure/Configurations/ProductVersionConfigura │ Mapeo de la columna.                                                │
+  │ tion.cs                                               │                                                                     │
+  └───────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────┘
+  
+  Frontend (sharedUIComponents)
+  
+  El drawer es ProductReleaseDrawer.vue. Se usa desde el dashboard compartido por adminUi y tenantUi.
+  
+  ┌──────────────────────────────────────────────────────────┬───────────────────────────────────────────────────────────────────┐
+  │ Archivo                                                  │ Cambio                                                            │
+  ├──────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ components/ProductReleaseDrawer.vue:15-28, 73-80         │ Agregar infios-textarea bajo el selector de Build. Su esquema yup │
+  │                                                          │ hoy solo valida productBuildId, y emit('confirm', productBuildId) │
+  │                                                          │ solo emite el id.                                                 │
+  ├──────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ components/ProductManagementDashboard.vue:89-94, 412-430 │ pendingReleaseBuildId pasa a guardar build y notas. El flujo es   │
+  │                                                          │ drawer, diálogo de confirmación (líneas 22-33),                   │
+  │                                                          │ store.releaseVersion.                                             │
+  ├──────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ stores/productManagement.ts:267                          │ Agregar el parámetro de notas.                                    │
+  ├──────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ services/productVersionService.ts:65-68                  │ Enviar { productBuildId, releaseNotes }.                          │
+  ├──────────────────────────────────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ models/productVersion.ts:18-38                           │ Campo releaseNotes.                                               │
+  └──────────────────────────────────────────────────────────┴───────────────────────────────────────────────────────────────────┘
+  
+  infios-textarea no se usa todavía en el repo (grep = 0). Existe en el uikit y @infios/uikit.test trae su wrapper, así que no es un
+  bloqueo.
+  
+  e2e
+  
+  - Cliente: e2e/shared/client/actions.ts:114-117 y types.ts:78-81.
+  - Page object: e2e/ui/src/pages/ReleaseDrawer.wrapper.ts.
+  
+  3. Consumidores y riesgo de regresión
+  
+  Cambio incompatible hacia atrás. Hoy Release solo exige productBuildId. Exigir notas rompe a todo el que llame sin ellas. En el repo
+  hay:
+  
+  - 44 llamadas en 14 archivos e2e (21 en ProductVersionLifecycle.test.ts).
+  - Helpers centrales que concentran parte del cambio: e2e/api/data/products/ProductDataHelper.ts:39 y e2e/ui/src/utils/ApiHelpers.ts
+  (líneas 463, 502, 592 y 686).
+  - Pruebas unitarias .NET que llaman Release(: ProductVersionServiceTests (7), ProductVersionsControllerTests (3),
+  ProductVersionRowLockPostgresTests (3) y ReferenceStatusBroadcasterTests (1).
+  - ProductReleaseDrawer.spec.ts (7 pruebas) y los tests UI de ProductVersionBuilds.test.ts:225-300, que hoy asumen que seleccionar
+  Build habilita el botón.
+  
+  Consumidores externos: desconocido. Release solo existe en la ruta admin. En el repo no hay llamadas desde pipelines
+  (.github/workflows no la usa). No puedo descartar scripts fuera del repo.
+  
+  Riesgos técnicos, con evidencia:
+  
+  1. Atomicidad. Las notas deben escribirse dentro de ProductVersionLock.WithVersionsLockedAsync y de la misma transición condicional
+  (ProductVersionService.cs:216-234). Es el diseño que Eli exigió en el PR #366 tras detectar carreras entre registro y Release.
+  2. PUT/PATCH. Update (ProductVersionService.cs:167-168) copia Status y ReleaseProductBuildId desde la fila guardada porque el DTO no
+  los trae. Las notas necesitan el mismo tratamiento, o un PUT las borraría.
+  3. Versiones antiguas. Una columna anulable sin backfill las deja intactas. Un CHECK de "Released implica notas" fallaría con las
+  filas existentes. La exigencia debe vivir en el servicio. Deprecate no debe exigir notas, porque las versiones heredadas no las
+  tienen.
+  4. Error 400 sin envelope. Eli lo señaló en el PR #374: el 400 de OData cuando falta un campo required no trae { error }, y
+  odataErrorMessage no lo lee. ReleaseProductVersionDto.ProductBuildId es required. Mi inferencia es que el mismo patrón en
+  ReleaseNotes haría que el toast de la UI no muestre el motivo. Conviene no marcarlo required y validar en el controlador con
+  ODataError, como en la línea 85.
+  5. Exposición. La ruta customer permite GET sobre ProductVersions (ProductVersionsController.cs:21), así que el campo se serializará
+  hacia clientes, igual que Arguments. Hay que decidir si es lo deseado.
+  6. Validación del texto. Arguments rechaza multilínea y caracteres de control. Las notas necesitan permitir saltos de línea,
+  rechazar solo espacios en blanco y fijar un tope de longitud. Ese tope está sin definir.
+  7. Edm. ProductVersionEdmTests verifica el modelo OData, así que el campo nuevo requiere ajuste de pruebas.
+  
+  Comentarios de Eli Kramme que aplican
+  
+  - PR #385: no duplicar en la UI las reglas del servidor, porque el 422 ya se muestra en el toast. infios-input no soporta maxlength.
+  Usar locators por label y no por xpath, y aserciones web-first.
+  - PR #374: usar toMatchObject para cuerpos de error generados por el framework y toEqual solo para nuestros mensajes. Los tags e2e
+  son @pbi-<id> más un único tag de área, y pnpm check los verifica.
+  - PR #372: Arguments es legible por el cliente y no debe contener secretos. Eli dejó abierta la pregunta de si helm_args se pasa por
+  eval.
+  - PR #349: Eli pide mantener ADR-004 y el PBI consistentes.
+  
+  El comentario de ProductVersionService.cs:185-189 sugiere que las notas serían un campo editable más. Con el bloqueo estricto
+  vigente (diseño 509998, Q3), las notas no pueden editarse tras liberar. Recomiendo tratarlas como campo de solo servidor, escrito
+  únicamente por Release.
+  
+  4. ¿Se puede implementar y validar localmente?
+  
+  Sí para casi todo, con un tropiezo en el backend.
+  
+  ┌────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Capa           │ Evidencia                                                                                                   │
+  ├────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ UI (Vitest)    │ npx vitest run ProductReleaseDrawer.spec.ts → 7 de 7 pasan en 1,28 s. node_modules está instalado, incluido │
+  │                │ @infios/uikit.                                                                                              │
+  ├────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ Backend (.NET) │ dotnet 10.0.404 y caché NuGet presentes. dotnet test --no-restore falló al compilar: MSB3713 por acceso     │
+  │                │ denegado en src/obj/Debug/net10.0/DevPortalService.MvcApplicationPartsAssemblyInfo.cs. Es un archivo        │
+  │                │ propiedad de root, creado por una ejecución previa en Docker. Se arregla con chown del obj o compilando en  │
+  │                │ contenedor.                                                                                                 │
+  ├────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ e2e            │ Los contenedores del stack de testing están levantados y sanos: dev-portal-service-testing,                 │
+  │                │ dev-portal-postgres-testing y los dos UI de testing. Las tareas de VS Code o docker compose -p              │
+  │                │ dev-portal-testing ... reconstruyen desde la fuente. No pude llegar a localhost:8080 desde mi shell.        │
+  ├────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ PostgreSQL     │ ProductVersionRowLockPostgresTests necesita Postgres. Hay uno en el stack de testing, pero no verifiqué la  │
+  │                │ conexión.                                                                                                   │
+  └────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  
+  5. Dependencias externas y AB#508573
+  
+  - Diseño UX aprobado. El PBI lo cita. No hay mockups en el repo. Un comentario del dashboard (líneas 22-33) menciona los mockups de
+  AB#494906 como fuente de textos. Necesito etiqueta, placeholder, mensaje de error, altura del textarea y tope de caracteres.
+  - AB#508573. No pude leerlo. Por su relación de sucesor, probablemente consume las notas persistidas. El riesgo es el contrato:
+  nombre releaseNotes, texto plano o Markdown, longitud y si se expone en la ruta customer. Un desacuerdo implica migración o
+  reescritura. Mi recomendación es acordar el contrato antes de la migración de BD.
+  - Paquetes @infios. La instalación nueva requiere AZURE_TOKEN (no está seteado). Lo ya instalado en node_modules basta para
+  trabajar.
+  - ADO. Sin credenciales, no puedo mover estados ni etiquetar el PBI desde este entorno.
+  
+  6. ¿Documentación y automatización de forma autónoma?
+  
+  ┌──────────────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────┐
+  │ Entregable                           │ ¿Autónomo?                                                                           │
+  ├──────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ Pruebas unitarias .NET y Vitest      │ Sí.                                                                                  │
+  ├──────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ Pruebas e2e API y UI (incluyendo     │ Sí. Se ejecutan con el stack de testing y pnpm check.                                │
+  │ actualizar los 14 archivos y los     │                                                                                      │
+  │ helpers)                             │                                                                                      │
+  ├──────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ Swagger (ProductBuildDocs.cs)        │ Sí.                                                                                  │
+  ├──────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ Documento de diseño                  │ Sí, con #design 516536.                                                              │
+  │ docs/design/pbi-516536-*.md          │                                                                                      │
+  ├──────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ ADR-004, Decisión 5                  │ Hay que enmendarlo (el estado actual es Proposed, línea 3). La configuración marca   │
+  │                                      │ architecture_decisions: human-triggered, así que lo prepararía pero requiere tu      │
+  │                                      │ aprobación.                                                                          │
+  ├──────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ Documentación de usuario en          │ No. El README la enlaza (línea 17) y su fuente no está en este repo. Necesito saber  │
+  │ docs.pd.infios.com/dev-portal        │ dónde vive y si hay acceso.                                                          │
+  ├──────────────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ Diseño UX                            │ No, hasta que me lo des.                                                             │
+  └──────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────┘
+  
+  Decisiones que necesito de ti
+  
+  1. ¿Puedes pasar el diseño UX y el texto del PBI, o darme acceso al MCP de ADO?
+  2. ¿El campo es texto plano o Markdown, y cuál es el tope de longitud? ¿Se expone en la ruta customer?
+  3. ¿Dónde se mantiene la documentación de usuario y quién la actualiza?
+  4. ¿Puedo corregir la propiedad de devPortalService/src/obj (o compilar en contenedor) para validar el backend localmente?
+  
+  Cuando confirmes, el orden de trabajo sería: diseño (#design 516536), rama con el helper branch-naming.cjs (pbi/516536_...),
+  migración, API, UI, e2e y documentación.
+ 
+  turn 11.22 credits · session 11.22 credits · 4m 7s
 
-Antes de analizar, verifica que develop esté limpia y actualizada respecto de origin/develop.
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-sonnet-5.5 · high · ◔ 14%                                                         /workspaces/dev-portal · (develop)
 
-El PBI requiere:
-
-- Agregar un campo de texto obligatorio y multilínea para Release Notes en el drawer de Release Version, debajo del selector de Build, conforme al diseño UX aprobado.
-- Impedir que una Product Version sea liberada sin Release Notes.
-- Persistir las Release Notes como parte de Product Version.
-- Mantener intactas las versiones previamente Released o Deprecated.
-- Mantener el funcionamiento actual del proceso de liberación.
-- Incorporar la documentación y automatización requeridas.
-
-Revisa los README, ADR, convenciones SDLC y comentarios relevantes de Eli Kramme.
-
-Investiga especialmente:
-
-1. Si esta funcionalidad ya existe total o parcialmente en develop, otros commits, ramas o PRs.
-2. Qué componentes de frontend, API y base de datos serían afectados.
-3. Qué consumidores utilizan actualmente el proceso de liberación y qué regresiones podrían producirse.
-4. Si podemos implementar y validar todos los requisitos utilizando nuestro entorno local y las herramientas existentes.
-5. Si existe alguna dependencia externa, incluyendo el PBI sucesor AB#508573.
-6. Si la documentación y automatización pueden completarse de forma autónoma.
-
-Sustenta tus conclusiones con archivos, líneas de código y evidencias. Emite una recomendación concreta sobre si debemos tomar este PBI.
-
-No crees ramas, no modifiques archivos ni implementes cambios. Toda tu interacción conmigo debe ser en español.
+›  ask a question or describe a task ↵
