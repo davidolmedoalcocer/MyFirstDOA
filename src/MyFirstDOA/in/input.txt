@@ -1,30 +1,100 @@
-• The branch and working tree are ready to use. AB#486130 is not in develop yet: its PR #422 is still open.
-  
-  Branch and working tree
-  - You are on pbi/486133_add-pod-security-context-to-dev-portal-deployments.
-  - The working tree is clean, with no staged, unstaged or untracked changes.
-  - The branch is at 191c3042 (merge of PR #419, AB#486127), the same commit as local develop and origin/develop. It is 0 commits
-  ahead and 0 behind.
-  - The branch has no upstream yet, which is expected until the first push.
-  
-  AB#486130 (Content Security Policy headers)
-  - Its only commit, 7242ad1e [AB#486130] fix(ui): add security headers with report-only CSP, is not in develop.
-  - git cherry shows no matching change in develop either, so it was not squash-merged or cherry-picked under another message.
-  - The CSP work hasn't reached develop in any form: develop has no Content-Security-Policy string under adminUi/ or tenantUi/.
-  - PR #422 is OPEN against develop and not merged.
-  - The branch pbi/486130_add-content-security-policy-headers matches on local and origin. It changes 10 files in adminUi/ and
-  tenantUi/: nginx.conf, entrypoint.sh, index.html, public/bootstrap.js and vite.config.ts.
-  - stash@{0} ("WIP AB#486130 - CSP headers") still holds earlier WIP for that PBI.
-  
-  Overlap with AB#486133 AB#486130 changes the UI nginx and entrypoint files. Pod security context is normally set in the Kubernetes
-  deployment manifests, so conflicts are unlikely. If AB#486133 ends up touching entrypoint.sh or nginx.conf, for example to run as
-  non-root, plan to rebase after PR #422 merges.
-  
-  I didn't open or change neptune-sdlc-config, and I left the branches, stashes and working tree as they were.
- 
-  turn 1.32 credits · session 1.32 credits · 29s
+Realiza un análisis técnico de nivel Senior Software
+Engineer del AB#486133 — Add pod security context to
+Dev Portal deployments.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-opus-5.5 · high · ◔ 4%      /workspaces/dev-portal · (pbi/486133_add-pod-security-context-to-dev-portal-deployments)
+El análisis debe ser exclusivamente de solo lectura.
+Todas tus respuestas, explicaciones y reportes deben
+estar en español. Todo el código, comentarios de código
+y entregables técnicos deberán estar en inglés.
 
-›  ask a question or describe a task ↵
+La rama de trabajo ya está creada desde develop
+actualizada y el working tree está limpio.
+No repitas las verificaciones de Git completadas.
+
+Antes de proponer una solución:
+
+1. Revisa los README, ADR, AGENTS.md, instrucciones SDLC,
+   capacidades de los agentes y convenciones aplicables
+   del repositorio.
+
+2. Analiza los Helm charts, templates, values,
+   Dockerfiles, configuraciones de nginx, scripts de
+   inicialización, health checks y jobs de Liquibase.
+
+3. Determina la compatibilidad de devportal-service,
+   devportal-admin-ui y devportal-tenant-ui con:
+
+   - runAsNonRoot: true
+   - runAsUser: 1000
+   - readOnlyRootFilesystem: true
+   - allowPrivilegeEscalation: false
+   - capabilities.drop: ALL
+
+4. Identifica el nivel correcto de configuración de
+   cada propiedad dentro de Kubernetes.
+
+5. Verifica usuarios, permisos, puertos, directorios
+   que requieren escritura y los volúmenes emptyDir
+   estrictamente necesarios.
+
+6. Revisa las pruebas unitarias de Helm, los snapshots
+   existentes y los procedimientos de validación.
+
+7. Identifica las herramientas disponibles localmente.
+   No asumas que Kubernetes o Helm están instalados.
+
+8. Analiza posibles conflictos con AB#486130 (PR #422),
+   cuyos cambios todavía no están integrados en develop.
+
+Evalúa individualmente los siete criterios de aceptación:
+
+AC01: Security context de devportal-service.
+AC02: Security context de devportal-admin-ui.
+AC03: Security context de devportal-tenant-ui.
+AC04: Volúmenes emptyDir para las rutas necesarias.
+AC05: Funcionamiento de los health check endpoints.
+AC06: Ejecución correcta de los jobs de Liquibase.
+AC07: Actualización de los snapshots de Helm.
+
+Para cada criterio, identifica:
+
+- Evidencia en el repositorio, con archivos y líneas.
+- Cambios mínimos necesarios.
+- Método de validación.
+- Herramientas y dependencias requeridas.
+- Posibilidad de validarlo localmente.
+
+Distingue la validación estática de los manifiestos
+Helm de la validación del comportamiento real de los
+contenedores.
+
+Aplica las recomendaciones de Eli: utiliza mecanismos
+estándar, reutiliza patrones existentes, evita la
+sobreingeniería, protege el comportamiento actual
+y no amplíes el alcance del PBI.
+
+No propongas modificaciones en Dockerfiles, Liquibase
+o scripts de inicialización sin demostrar primero
+su necesidad técnica.
+
+Entrega un reporte que incluya:
+
+1. Hallazgos técnicos comprobados.
+2. Matriz de los siete criterios de aceptación.
+3. Alcance mínimo de implementación.
+4. Riesgos y posibles regresiones.
+5. Estrategia de validación local.
+6. Dependencias externas o permisos adicionales.
+7. Preguntas para Eli, únicamente si no pueden
+   resolverse mediante evidencia del repositorio.
+8. Conclusión: viable, viable con condiciones
+   o bloqueado, con su justificación.
+
+No modifiques archivos, ramas, stashes, configuraciones
+ni ambientes. No instales herramientas ni realices
+despliegues. No modifiques neptune-sdlc-config.
+
+Finaliza después del análisis y espera autorización
+antes de implementar.
+
+Entrega todo el reporte en español.
