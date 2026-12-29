@@ -1,127 +1,346 @@
-Realiza un análisis técnico de solo lectura, con nivel
-Senior Software Engineer, del siguiente PBI.
+• Análisis técnico de AB#486133: pod securityContext en Dev Portal
+  
+  El PBI es viable sin tocar Dockerfiles, Liquibase ni scripts de inicialización, pero el cambio no va en dev-portal. Los Helm charts
+  están en el repositorio ADO devtoolsDevOps, y el chart base que usan (kscsbasechart 0.18.8) ya trae todos los mecanismos necesarios.
+  
+  El servicio .NET es directo. Las dos UIs nginx necesitan dos ajustes que el PBI no menciona: sin ellos quedan rotas, y la falla no
+  da errores visibles.
+  
+  Todo fue de solo lectura:
+  - Consulté ADO y GitHub por API.
+  - Corrí docker image inspect y, dentro de los contenedores de testing que ya estaban corriendo, solo comandos de lectura (ls, cat,
+  nginx -V, du, id).
+  - Creé y borré una copia temporal del threat model en /tmp, fuera del repo.
+  
+  No toqué archivos, ramas, stashes ni neptune-sdlc-config.
+  
+  1. Hallazgos técnicos comprobados
+  
+  H1. Los charts no están en este repositorio.
+  - En dev-portal no hay Chart.yaml, ni Deployments ni Jobs, y nunca los hubo en el historial. k8s/ solo tiene Services,
+  EndpointSlices e Ingress de Kong para la Platform local.
+  - El threat model (security-assessments/dev-portal/threat-model.md, sección 4; la recomendación P2 de la línea 235 es el origen de
+  este PBI) apunta a devtoolsDevOps/infios/charts/. Ese repositorio contiene devportal-service, devportal-admin-ui y
+  devportal-tenant-ui. Ninguno tiene templates/: todos dependen de kscsbasechart 0.18.8 (Chart.yaml:7-10).
+  - La regla del framework dice que un work item toca un solo repositorio. Por eso la rama pbi/486133_... en dev-portal probablemente
+  quede sin cambios.
+  
+  H2. El chart base 0.18.8 ya resuelve el mecanismo.
+  - El changelog lo dice explícitamente: "0.18.8 – 494052 – non-root support".
+  - En deployment.yaml del commit 27d2567a (versión 0.18.8):
+    - podSecurityContext se renderiza a nivel pod (l. 93-96).
+    - containerSecurityContext se renderiza a nivel contenedor (l. 101-104).
+    - Acepta volumes y volumeMounts (l. 89, 105) y initContainers.otherInitContainers (l. 382-384).
+    - containerPort se puede separar de servicePort (l. 255).
+  
+  - El Job de Liquibase (liquibasev2.yaml) tiene sus propios liquibasev2.podSecurityContext y liquibasev2.containerSecurityContext.
+  Son independientes de los del Deployment.
+  - No hace falta tocar templates: bastan los values.
+  
+  H3. Estado actual. Los snapshots (devportal-service/tests/__snapshot__/citest0-values.yaml.snap, líneas 33-108 y 229-363) muestran
+  el Deployment y el Job sin securityContext y sin volúmenes.
+  
+  Imágenes locales:
+  
+  ┌───────────────────────┬──────────────────────────────┬──────────────────────────────┬───────────────────────────────────────┐
+  │ Imagen                │ Config.User                  │ Puerto                       │ Escrituras observadas en runtime      │
+  ├───────────────────────┼──────────────────────────────┼──────────────────────────────┼───────────────────────────────────────┤
+  │ admin/tenant UI       │ "" (root)                    │ 80                           │ index.html en /usr/share/nginx/html,  │
+  │ (nginx:1.31.9-alpine3 │                              │                              │ *_temp en /var/cache/nginx,           │
+  │ .24-slim)             │                              │                              │ /run/nginx.pid                        │
+  ├───────────────────────┼──────────────────────────────┼──────────────────────────────┼───────────────────────────────────────┤
+  │ devportal-service     │ "" (root)                    │ 8080 (ASPNETCORE_HTTP_PORTS) │ /tmp/clr-debug-pipe-*,                │
+  │ (aspnet:10.0, Ubuntu  │                              │                              │ /tmp/dotnet-diagnostic-*-socket       │
+  │ 24.04)                │                              │                              │                                       │
+  ├───────────────────────┼──────────────────────────────┼──────────────────────────────┼───────────────────────────────────────┤
+  │ liquibase             │ "liquibase" (nombre, no UID) │ —                            │ —                                     │
+  └───────────────────────┴──────────────────────────────┴──────────────────────────────┴───────────────────────────────────────┘
+  
+  H4. Bloqueo 1 en las UIs: el entrypoint escribe en la raíz del contenido web.
+  - adminUi/entrypoint.sh:6-8 y tenantUi/entrypoint.sh:6-8 generan /usr/share/nginx/html/index.html. Ese directorio es root:root 0755,
+  y el mtime de index.html coincide con el arranque del contenedor.
+  - Con cualquier UID distinto de 0 la escritura falla, aunque el filesystem no sea de solo lectura. readOnlyRootFilesystem solo
+  agrega otra causa.
+  - El script no usa set -e, así que nginx arranca igual sin index.html. Lo esperado, por nginx.conf:9: / responde 403 y las rutas
+  profundas dan 500 por ciclo de redirección interna. El pod queda Running y los charts de UI no tienen probes (snapshot admin-ui, l.
+  34-56), así que nadie lo detecta.
+  - Un emptyDir sobre /usr/share/nginx/html esconde el build. Hay que sembrarlo desde la imagen.
+  
+  H5. Bloqueo 2 en las UIs: el puerto 80.
+  - nginx escucha en 80 (nginx.conf:2, chart servicePort: 80). Un proceso no root no puede abrir puertos menores a 1024 salvo que
+  net.ipv4.ip_unprivileged_port_start lo permita. Agregar NET_BIND_SERVICE tampoco sirve: Kubernetes no pasa capabilities ambient a
+  procesos no root.
+  - Docker fija ese sysctl en 0 (lo comprobé dentro del contenedor UI), así que una prueba local con Docker oculta el fallo. En el
+  clúster depende del runtime, que no conozco.
+  
+  H6. Rutas que realmente necesitan escritura.
+  - nginx: /var/cache/nginx, porque crea los *_temp al arrancar (--http-*-temp-path), y /run, donde vive el pid
+  (--pid-path=/run/nginx.pid; /var/run es un symlink a ../run).
+  - Los logs de nginx ya apuntan a /dev/stdout y /dev/stderr, así que no necesitan escritura.
+  - .NET: solo /tmp. No usa DataProtection (no hay llaves en $HOME) ni escribe archivos (busqué File.*, GetTempPath y WriteTo.File).
+  DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false ya viene del chart (snapshot l. 72-73). /app es root 0755/0644, así que cualquier UID
+  lo puede leer.
+  
+  H7. Liquibase.
+  - La imagen corre como UID 1001 (database/Dockerfile:33-34,43). El ejemplo del chart base advierte que "/liquibase is mode 0750
+  owned by 1001" (ci/citest0-values-securityContext-liquibasev2.yaml:5-6). Forzarle el UID 1000 rompería el hook
+  pre-install/pre-upgrade y, con él, el helm upgrade.
+  - USER liquibase es un nombre, no un UID. Si se pone runAsNonRoot sin runAsUser, el kubelet devuelve CreateContainerConfigError.
+  - El template del Job no acepta volúmenes, así que no admite readOnlyRootFilesystem con un /tmp escribible.
+  - En el clúster, el chart base reemplaza el ENTRYPOINT de la imagen con su propio script (snapshot l. 255-327).
+  
+  H8. Nivel de cada propiedad en Kubernetes.
+  - Nivel pod (podSecurityContext): runAsNonRoot, runAsUser y sysctls. sysctls solo existe a nivel pod.
+  - Nivel contenedor (containerSecurityContext): readOnlyRootFilesystem, allowPrivilegeEscalation y capabilities. Estos campos solo
+  existen a nivel contenedor.
+  - El bloque único que propone el PBI no se puede poner tal cual en un solo nivel. A nivel pod, la API descarta los campos de
+  contenedor con apenas una advertencia (fieldValidation=Warn), y el endurecimiento no se aplica sin que nada falle.
+  
+  H9. Pruebas Helm.
+  - Cada chart tiene 4 casos citest* con un snapshot cada uno: 12 snapshots afectados en total.
+  - unit_test.sh necesita el plugin helm unittest (l. 39-42) y helm dep up contra OCIR (l. 66). Por defecto actualiza los snapshots
+  (-u, l. 17).
+  - El CI de ADO (helmchart_unittest.yaml:60) valida sin -u, con login a OCIR desde el grupo de variables OCIR-Registry-Read.
+  
+  H10. Herramientas locales.
+  - Disponibles:
+    - docker 29.9.2, con daemon accesible.
+    - helm v3.20.0, sin plugins.
+    - kubectl 1.37, sin contexto ni clúster.
+    - yq, jq, dotnet, gh.
+    - az, con sesión iniciada y lectura de ADO comprobada.
+  
+  - No disponibles: kind, minikube, kubeconform, trivy, hadolint y el plugin helm-unittest.
+  - Tampoco hay credenciales OCIR, e infios-sdlc workitem get responde unknown porque no hay credenciales REST de ADO.
+  
+  H11. Relación con AB#486130 (PR #422).
+  - No puede haber conflicto de Git: los repositorios son distintos.
+  - Sí hay interacción funcional. El PR agrega más escrituras en /usr/share/nginx/html (bootstrap.js y bootstrap.js.template). Sin
+  sembrado, bootstrap.js conserva los placeholders y cae a http://localhost:35000/admin. Con sembrado, la protección del PR funciona,
+  porque el emptyDir dura lo que dura el pod.
+  - Si se elige escuchar en 8080, sí habría conflicto textual con el PR en ambos nginx.conf.
+  
+  2. Matriz de criterios de aceptación
+  
+  ┌──────────────────┬─────────────────────┬────────────────────────┬─────────────────────────┬────────────┬───────────────────┐
+  │ CA               │ Evidencia           │ Cambio mínimo          │ Validación              │ Herramient │ ¿Validación       │
+  │                  │                     │                        │                         │ as         │ local?            │
+  ├──────────────────┼─────────────────────┼────────────────────────┼─────────────────────────┼────────────┼───────────────────┤
+  │ 1. Servicio      │ values service: sin │ podSecurityContext y   │ Estática: snapshot.     │ helm,      │ Estática: no      │
+  │                  │ securityContext;    │ containerSecurityConte │ Comportamiento:         │ helm-unitt │ (falta plugin y   │
+  │                  │ snapshot l. 33-108; │ xt según H8, más       │ contenedor con          │ est, OCIR; │ OCIR).            │
+  │                  │ puerto 8080; /tmp   │ emptyDir en /tmp       │ restricciones y /livez, │ docker +   │ Comportamiento:   │
+  │                  │ usado (H3, H6)      │                        │ /readyz en 200          │ Postgres   │ sí, con Docker,   │
+  │                  │                     │                        │                         │ de testing │ si lo autorizas   │
+  ├──────────────────┼─────────────────────┼────────────────────────┼─────────────────────────┼────────────┼───────────────────┤
+  │ 2. Admin UI      │ values admin-ui:;   │ Lo mismo que el        │ Estática: snapshot.     │ ídem       │ Estática: no.     │
+  │                  │ snapshot l. 34-56;  │ servicio, más sysctls  │ Comportamiento: /,      │            │ Comportamiento:   │
+  │                  │ H4, H5              │ del puerto, emptyDir   │ assets y ruta profunda  │            │ sí, con Docker.   │
+  │                  │                     │ en /var/cache/nginx y  │ en 200, incluida una    │            │ Se acerca al      │
+  │                  │                     │ /run, y sembrado del   │ prueba con el sysctl en │            │ clúster pero no   │
+  │                  │                     │ HTML con un init       │ 1024 para emular el     │            │ lo replica        │
+  │                  │                     │ container              │ clúster                 │            │                   │
+  ├──────────────────┼─────────────────────┼────────────────────────┼─────────────────────────┼────────────┼───────────────────┤
+  │ 3. Tenant UI     │ values idénticos a  │ Igual que el CA 2      │ Igual que el CA 2       │ ídem       │ ídem              │
+  │                  │ admin-ui salvo      │                        │                         │            │                   │
+  │                  │ nombres             │                        │                         │            │                   │
+  ├──────────────────┼─────────────────────┼────────────────────────┼─────────────────────────┼────────────┼───────────────────┤
+  │ 4. emptyDir      │ H6                  │ Servicio: /tmp. UIs:   │ Snapshot (volumes y     │ ídem       │ Sí, con Docker    │
+  │                  │                     │ /var/cache/nginx, /run │ mounts), escritura      │            │ (tmpfs/volúmenes) │
+  │                  │                     │ y                      │ denegada fuera de esas  │            │                   │
+  │                  │                     │ /usr/share/nginx/html  │ rutas y nginx sin       │            │                   │
+  │                  │                     │ sembrado. Nada más     │ [emerg]                 │            │                   │
+  ├──────────────────┼─────────────────────┼────────────────────────┼─────────────────────────┼────────────┼───────────────────┤
+  │ 5. Health checks │ Servicio: /livez,   │ Ninguno: las probes no │ /livez y /readyz en 200 │ docker +   │ Sí                │
+  │                  │ /readyz por httpGet │ dependen del           │ con restricciones; UIs: │ Postgres   │                   │
+  │                  │ al puerto http      │ securityContext. No    │ GET / en 200            │            │                   │
+  │                  │ (values l. 64-76;   │ propongo agregar       │                         │            │                   │
+  │                  │ Program.cs:111-120) │ probes a las UIs       │                         │            │                   │
+  │                  │ . UIs: sin probes   │ (amplía el alcance)    │                         │            │                   │
+  ├──────────────────┼─────────────────────┼────────────────────────┼─────────────────────────┼────────────┼───────────────────┤
+  │ 6. Liquibase     │ Job con             │ Ninguno. No se tocan   │ Estática: el documento  │ helm-unitt │ Estática: no      │
+  │                  │ securityContext     │ los liquibasev2.*      │ del Job queda byte a    │ est        │ (OCIR).           │
+  │                  │ propio (H2), UID    │                        │ byte igual en los       │            │ Comportamiento:   │
+  │                  │ 1001 y /liquibase   │                        │ snapshots.              │            │ no aplica         │
+  │                  │ en 0750 (H7)        │                        │ Comportamiento: sin     │            │                   │
+  │                  │                     │                        │ cambio de configuración │            │                   │
+  ├──────────────────┼─────────────────────┼────────────────────────┼─────────────────────────┼────────────┼───────────────────┤
+  │ 7. Snapshots     │ 12 .snap (H9)       │ Regenerar con -u y     │ CI de ADO sin -u        │ plugin,    │ No sin instalar   │
+  │                  │                     │ revisar el diff: solo  │                         │ OCIR o     │ el plugin y       │
+  │                  │                     │ Deployments e init     │                         │ pipeline   │ obtener           │
+  │                  │                     │ container              │                         │ ADO        │ credenciales      │
+  │                  │                     │                        │                         │            │ OCIR.             │
+  │                  │                     │                        │                         │            │ Alternativa: el   │
+  │                  │                     │                        │                         │            │ pipeline en una   │
+  │                  │                     │                        │                         │            │ rama de ADO       │
+  └──────────────────┴─────────────────────┴────────────────────────┴─────────────────────────┴────────────┴───────────────────┘
+  
+  3. Alcance mínimo de implementación
+  
+  Solo en el repositorio devtoolsDevOps: los 3 values.yaml y los 12 snapshots. No hay cambios en dev-portal, ni en Dockerfiles,
+  entrypoints, nginx.conf, Liquibase o templates.
+  
+  Esbozo para devportal-service/values.yaml, bajo service::
+  
+    podSecurityContext:
+      enabled: true
+      runAsNonRoot: true
+      runAsUser: 1000
+    containerSecurityContext:
+      enabled: true
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+    # .NET creates its diagnostics IPC socket and debug pipes in /tmp
+    volumes:
+      - name: tmp
+        emptyDir: {}
+    volumeMounts:
+      - name: tmp
+        mountPath: /tmp
+  
+  Para las UIs, bajo admin-ui: y tenant-ui:, el mismo containerSecurityContext, más:
+  
+    podSecurityContext:
+      enabled: true
+      runAsNonRoot: true
+      runAsUser: 1000
+      # nginx listens on 80; a non-root process can only bind it if the pod lowers this floor
+      sysctls:
+        - name: net.ipv4.ip_unprivileged_port_start
+          value: "80"
+    volumes:
+      - name: html          # seeded from the image; entrypoint.sh writes index.html here
+        emptyDir: {}
+      - name: nginx-cache   # nginx creates its *_temp dirs here at startup
+        emptyDir: {}
+      - name: nginx-run     # /run/nginx.pid
+        emptyDir: {}
+    volumeMounts:
+      - name: html
+        mountPath: /usr/share/nginx/html
+      - name: nginx-cache
+        mountPath: /var/cache/nginx
+      - name: nginx-run
+        mountPath: /run
+    initContainers:
+      otherInitContainers: |-
+        - name: seed-html
+          image: {{ include "kscsbasechart.services.image" $ }}
+          command: ["sh", "-c", "cp -a /usr/share/nginx/html/. /seed/"]
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: html
+              mountPath: /seed
+  
+  Decisiones detrás del esbozo:
+  - No incluyo fsGroup: los emptyDir se crean con permisos 0777, así que no hace falta.
+  - No incluyo seccompProfile, runAsGroup ni probes nuevas: el PBI no los pide.
+  - El sysctl y el init container son las opciones que dejan todo en un solo repositorio. Las alternativas de imagen están en las
+  preguntas para Eli.
+  
+  4. Riesgos y posibles regresiones
+  
+  1. UIs sin sembrado del HTML. Responden 403 o 500 aunque el pod esté Running, y no hay probes que lo detecten (H4).
+  2. Puerto 80. Si el sysctl no se aplica, nginx falla con bind() ... (13: Permission denied) y el pod entra en CrashLoop. Docker
+  oculta este fallo (H5).
+  3. Sysctl rechazado por admisión (PSA, Kyverno o Gatekeeper). El pod nuevo no se crea. Con replicas: 1 y el RollingUpdate por
+  defecto, el pod viejo sigue sirviendo pero el rollout queda atascado.
+  4. Campos en el nivel equivocado. La API los descarta sin error y el endurecimiento no se aplica (H8).
+  5. Liquibase. Aplicarle el UID 1000, o runAsNonRoot sin UID, rompe el hook y con él el helm upgrade (H7).
+  6. Init container sin resources. Si el namespace tiene un LimitRange o ResourceQuota que exige límites, el pod puede ser rechazado.
+  7. El renderizado de otherInitContainers. Pasa por tpl con un truco de indentación (deployment.yaml:382-384), así que hay que
+  confirmarlo con el snapshot.
+  8. Menores.
+    - nginx mostrará la advertencia "user directive ignored".
+    - Un UID que no existe en /etc/passwd de nginx corre con GID 0.
+    - Cualquier escritura en disco que se agregue en el futuro fallará con el filesystem de solo lectura.
+  
+  9. unit_test.sh sin argumentos sobrescribe los snapshots. Hay que revisar el diff antes del commit.
+  10. Publicación del chart. La versión sigue en 0.1.0 en todo el historial. No sé si publicar los cambios exige subirla.
+  
+  5. Estrategia de validación local
+  
+  Validación estática (manifiestos), que requiere autorización y credenciales:
+  1. helm dep up con credenciales OCIR de lectura, e instalar el plugin helm-unittest. Como alternativa, correr el pipeline
+  helm_ci_unit_tests de ADO sobre la rama.
+  2. Con helm template y yq, comprobar que:
+    - cada propiedad está en su nivel;
+    - los volúmenes y mounts son los esperados;
+    - el init container existe;
+    - el documento del Job no cambió.
+  
+  3. Comparar el snapshot antes y después. Solo deben cambiar los Deployments.
+  
+  No hay kubectl --dry-run=server posible porque no hay clúster.
+  
+  Validación de comportamiento (contenedores), con Docker emulando el securityContext. Crea contenedores y volúmenes temporales, así
+  que también requiere autorización.
+  - Servicio, en la red de testing con Postgres: --user 1000 --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp.
+    - /livez y /readyz deben responder 200.
+    - Los logs no deben tener errores.
+    - Una escritura en /app debe fallar.
+  
+  - UIs, con imagen de configuración de producción (VITE_TESTING=false):
+    - Paso de sembrado como UID 1000 sobre un volumen con permisos 0777, que emula el emptyDir.
+    - Después: --read-only, --tmpfs /var/cache/nginx y /run, y --cap-drop ALL.
+    - Control negativo: --sysctl net.ipv4.ip_unprivileged_port_start=1024 debe fallar al abrir el puerto 80.
+    - Caso positivo: con el valor =80, deben responder 200 / (con el base path sustituido), /assets/* y una ruta profunda.
+    - Control negativo sin sembrado: debe responder 403 o 500, lo que demuestra que el sembrado es necesario.
+    - Repetir con las imágenes del PR #422.
+  
+  Límites de la emulación. Docker no reproduce la verificación runAsNonRoot del kubelet, ni PSA, ni la semántica exacta de emptyDir,
+  ni el runtime del clúster. La prueba definitiva necesita el clúster de dev.
+  
+  6. Dependencias externas y permisos
+  
+  - Escritura y PR en devtoolsDevOps (ADO, Development Tools). Las ramas existentes siguen el patrón pbi/<id>-<desc>.
+  - Credenciales de lectura de OCIR, o ejecución del pipeline de unit tests en ADO.
+  - Permiso para instalar helm-unittest y para correr contenedores locales.
+  - Datos del clúster: versión de Kubernetes, runtime (containerd o CRI-O), políticas de admisión y sysctls permitidos, y LimitRange
+  del namespace.
+  - Publicación del chart (pipeline helm_chart_publish) y despliegue, que es manual y lo hace DevOps.
+  - Acceso a ADO por MCP para tags y estado del PBI. En esta sesión no estaba disponible.
+  
+  7. Preguntas para Eli
+  
+  1. Repositorio. ¿Confirmas que AB#486133 se implementa en devtoolsDevOps, y que la rama de dev-portal queda sin uso?
+  2. Puerto 80. ¿Opción A, el sysctl en values y en un solo repositorio, o la opción B, listen 8080 con containerPort: 8080? La B es
+  el patrón que anticipa el chart base, pero cambia la imagen, entra en conflicto con el PR #422 y requiere un PBI aparte en
+  dev-portal. ¿Quién confirma si el clúster admite el sysctl?
+  3. HTML de las UIs. ¿Init container que siembra un emptyDir (solo values), o cambiar la imagen para escribir fuera de
+  /usr/share/nginx/html (PBI aparte)?
+  4. UID. ¿Se mantiene 1000 como dice el PBI, o se usa 1654 (APP_UID de .NET, la convención del chart base) para el servicio?
+  5. Liquibase. ¿Lo confirmas fuera de alcance, con el CA 6 solo como regresión? ¿O se endurece con el patrón 1001 del chart base, sin
+  readOnlyRootFilesystem?
+  
+  8. Conclusión de viabilidad
+  
+  Es viable, con condiciones.
+  
+  El chart base 0.18.8 ya ofrece todo lo necesario, así que el cambio queda en values y snapshots de un solo repositorio. Por diseño
+  no toca el Job de Liquibase ni las probes.
+  
+  El servicio .NET es compatible con un solo emptyDir en /tmp.
+  
+  Las UIs no son compatibles con el bloque del PBI tal como está escrito. Necesitan el sembrado del HTML y una solución para el puerto
+  80. Por eso el Effort 1 me parece subestimado.
+  
+  Localmente puedo emular el comportamiento de los contenedores con Docker. La validación estática con helm unittest queda bloqueada
+  por las credenciales OCIR y el plugin. La confirmación final requiere el clúster.
+  
+  Quedo a la espera de tus respuestas y de tu autorización para implementar.
+ 
+  turn 37.48 credits · session 38.80 credits · 11m 35s
 
-PBI: AB#486133
-Title: Add pod security context to Dev Portal deployments
-(runAsNonRoot, readOnly, drop capabilities)
-Effort: 1
-Priority: 2
-Documentation: Not Required
-Automation: Not Required
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+sdlc-dev · claude-opus-5.5 · high · ◔ 19%     /workspaces/dev-portal · (pbi/486133_add-pod-security-context-to-dev-portal-deployments)
 
-Problem:
-No securityContext is defined on any Dev Portal pod
-(service, admin-ui, tenant-ui). Containers run as root
-with writable filesystems and full Linux capabilities.
-
-Proposed Fix:
-Add securityContext to the Helm chart values or templates
-for all deployments:
-
-securityContext:
-  runAsNonRoot: true
-  runAsUser: 1000
-  readOnlyRootFilesystem: true
-  allowPrivilegeEscalation: false
-  capabilities:
-    drop:
-      - ALL
-
-Notes:
-- readOnlyRootFilesystem requires emptyDir volumes for
-  writable temporary and cache directories.
-- The nginx-based UIs write to /var/cache/nginx and
-  /var/run.
-- The .NET service may write to /tmp.
-- Health checks and Liquibase jobs must continue working
-  with the restricted context.
-
-Acceptance Criteria:
-1. securityContext added to devportal-service deployment
-   (runAsNonRoot, readOnlyRootFilesystem, drop ALL
-   capabilities).
-2. securityContext added to devportal-admin-ui deployment.
-3. securityContext added to devportal-tenant-ui deployment.
-4. emptyDir volumes mounted for writable paths
-   (nginx cache/pid, .NET tmp).
-5. Health check endpoints still respond correctly.
-6. Liquibase jobs still execute successfully.
-7. Helm unit test snapshots updated.
-
-INSTRUCCIONES DE TRABAJO:
-
-Toda nuestra interacción, tus respuestas, explicaciones
-y reportes deben estar en español. El código, comentarios
-de código y entregables técnicos deben estar en inglés.
-
-La rama de trabajo ya fue creada desde develop actualizada
-y el working tree está limpio. No repitas las verificaciones
-de Git completadas.
-
-Antes de proponer una implementación:
-
-1. Revisa los README, ADR, AGENTS.md, instrucciones SDLC,
-   capacidades de los agentes y convenciones del repositorio.
-
-2. Analiza los Helm charts, templates, values, Dockerfiles,
-   usuarios, permisos, puertos, configuraciones de nginx,
-   scripts de inicialización, health checks y Liquibase jobs.
-
-3. Comprueba la compatibilidad de las tres aplicaciones
-   con todas las restricciones de seguridad solicitadas.
-
-4. Determina el nivel correcto de configuración de cada
-   propiedad de seguridad dentro de Kubernetes.
-
-5. Identifica las rutas que realmente requieren escritura
-   y los volúmenes y permisos estrictamente necesarios.
-
-6. Revisa las pruebas unitarias de Helm, los snapshots
-   y los procedimientos de validación existentes.
-
-7. Identifica las herramientas disponibles localmente.
-   No asumas que Kubernetes o Helm están instalados.
-
-8. Analiza posibles conflictos con AB#486130 (PR #422),
-   que todavía no está integrado en develop.
-
-Evalúa individualmente los siete criterios de aceptación,
-identificando para cada uno:
-
-- Evidencia del repositorio, con archivos y líneas.
-- Cambios mínimos necesarios.
-- Método de validación.
-- Herramientas y dependencias requeridas.
-- Viabilidad de validación local e independiente.
-
-Distingue la validación estática de los manifiestos Helm
-de la validación del comportamiento real de los contenedores.
-
-Aplica las recomendaciones de Eli de PBIs anteriores:
-utiliza mecanismos estándar, reutiliza patrones existentes,
-evita la sobreingeniería, protege el comportamiento actual
-y no amplíes el alcance.
-
-No propongas modificar Dockerfiles, Liquibase o scripts
-de inicialización sin demostrar su necesidad técnica.
-
-Entrega un reporte con:
-
-1. Hallazgos técnicos comprobados.
-2. Matriz de los siete criterios de aceptación.
-3. Alcance mínimo de implementación.
-4. Riesgos y posibles regresiones.
-5. Estrategia de validación local.
-6. Dependencias externas o permisos adicionales.
-7. Preguntas para Eli, únicamente si no pueden resolverse
-   mediante evidencia del repositorio.
-8. Conclusión de viabilidad justificada.
-
-No modifiques archivos, ramas, stashes ni ambientes.
-No instales herramientas ni realices despliegues.
-No modifiques neptune-sdlc-config.
-
-Finaliza después del análisis y espera autorización
-antes de implementar.
-
-Entrega todo el reporte en español.
+›  ask a question or describe a task ↵
