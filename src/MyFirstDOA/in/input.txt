@@ -1,1 +1,29 @@
-git status --short --branch && git rev-list --left-right --count develop...origin/develop
+Actúa como Senior Software Engineer. Realiza exclusivamente el análisis de viabilidad del AB#486132 — Replace Docker build ARG with BuildKit secret for Azure NPM token.
+
+Estamos en la rama develop, actualizada desde origin/develop.
+
+Los criterios de aceptación son:
+
+1. Eliminar ARG AZURE_TOKEN de adminUi/Dockerfile.
+2. Eliminar ARG AZURE_TOKEN de tenantUi/Dockerfile.
+3. Utilizar RUN --mount=type=secret,id=azure_token en ambos Dockerfiles para la autenticación NPM.
+4. Utilizar secrets en lugar de build-args en cd.yml para el token.
+5. Verificar que docker history no contiene el valor del token.
+6. Confirmar que CI/CD construye y publica correctamente las imágenes.
+7. Mantener Dockerfile.dev sin modificaciones.
+
+Antes de emitir conclusiones:
+
+- Revisa los AGENTS.md, README, ADR y convenciones SDLC aplicables.
+- Identifica cómo se utiliza actualmente AZURE_TOKEN y cómo se genera y consume .npmrc.
+- Localiza todos los workflows y scripts afectados.
+- Revisa los comentarios relevantes de Eli Kramme en PR anteriores, especialmente PR #419, si están accesibles mediante mecanismos autorizados.
+- Determina cómo evitar que el token persista en archivos, capas o caché.
+- Identifica cómo validar cada criterio de aceptación y si existen dependencias externas, permisos adicionales o bloqueos.
+- Sustenta tus conclusiones con referencias a archivos y líneas de código.
+
+Concluye si podemos completar este PBI de manera autónoma, diferenciando hechos comprobados de hipótesis.
+
+No crees ramas, no modifiques archivos, no ejecutes builds ni despliegues y no expongas credenciales.
+
+Toda tu interacción conmigo debe ser en español. El contenido destinado al repositorio debe mantenerse en inglés.
