@@ -1,1 +1,23 @@
-git switch -c pbi/516536_add-release-notes-to-product-version-release
+Vamos a trabajar en el AB#516536 — Add Release Notes to Product Version Release.
+
+La rama de trabajo ya fue creada desde develop actualizada.
+
+El PBI requiere incorporar un campo multilínea obligatorio de Release Notes en el drawer Release Version, validar su obligatoriedad tanto en frontend como en backend y persistir las notas como parte de Product Version durante la liberación.
+
+Las versiones históricas Released y Deprecated deben permanecer intactas. No se requiere implementar futuros consumidores de las notas.
+
+Actúa como Senior Software Engineer. Antes de implementar:
+
+- Verifica la rama actual y el estado del repositorio.
+- Revisa los README, ADR, documentación SDLC y convenciones existentes.
+- Revisa los comentarios relevantes de Eli en los PR #366, #372, #374, #385 y #349.
+- Analiza los componentes afectados de base de datos, backend, frontend y pruebas.
+- Reutiliza los componentes UIKit, helpers y patrones existentes.
+- Identifica riesgos, regresiones y decisiones que requieran aclaración.
+- Considera los requisitos de documentación y automatización.
+
+Presenta una propuesta técnica fundamentada, indicando los archivos afectados y la estrategia de pruebas.
+
+No amplíes el alcance, no modifiques archivos y no comiences la implementación hasta recibir autorización.
+
+Toda nuestra interacción debe ser en español. El código, comentarios y documentación del repositorio deben estar en inglés.
