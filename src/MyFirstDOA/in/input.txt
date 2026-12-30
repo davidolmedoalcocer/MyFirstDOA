@@ -1,68 +1,19 @@
-• La validación tras integrar origin/develop no encontró ningún error introducido por nuestros cambios. El único fallo, 2 tests de
-  DeploymentRequest, viene de develop, y con menos concurrencia pasan todos. Terminé sin cambios de código, commit ni push; HEAD sigue
-  en d9e4d4ab con los 15 archivos pendientes y los 7 stashes intactos.
-  
-  1. Stack reconstruido
-  
-  - Imágenes reconstruidas: servicio, UI de Admin y Tenant, y runner e2e, todas el 30-dic a las 21:26 con el código actual. El
-  servicio incluye el limitador de develop y el runner trae CspMonitor y los tests nuevos de develop.
-  - Liquibase: no se reconstruyó porque database/ no cambió con el merge (0 archivos). Al recrear el stack respondió «Database is up
-  to date» con 154 changesets ya aplicados y 0 pendientes.
-  - Stack: recreado con --force-recreate; todos los contenedores quedaron healthy.
-  
-  2. pnpm check en e2e/
-  
-  Exit 0 con 0 errores y 30 avisos (eran 32 antes del merge; develop eliminó algunos). Ninguno está en CspMonitor.ts ni en
-  UiFixture.ts.
-  
-  3. Suite E2E completa, Admin UI y Tenant UI, con el monitor activo
-  
-  ┌─────────────────────────────┬─────────────────────────────────────────────────────────┐
-  │ Medición                    │ Resultado                                               │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────┤
-  │ Tests ejecutados            │ 171 (102 en admin-ui, 69 en tenant-ui)                  │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────┤
-  │ Pasaron                     │ 169                                                     │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────┤
-  │ Fallaron                    │ 2, ambos en ui/tests/tenantUi/DeploymentRequest.test.ts │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────┤
-  │ Mensajes de CSP del monitor │ 0                                                       │
-  └─────────────────────────────┴─────────────────────────────────────────────────────────┘
-  
-  Los dos fallos son «pending request shows paper plane status icon» y «Keep leaves a staged change and Discard removes it». Son
-  aserciones del icono de estado, sin mensaje de CSP.
-  
-  4. Atribución de los 2 fallos
-  
-  Los introduce develop, no nuestros cambios. Evidencia:
-  
-  - Origen del limitador: develop incorporó AB#486127 (PR #419), un limitador de streams de eventos con MaxConnectionsPerCustomer = 5
-  por defecto, sin override en el stack Testing.
-  - Nuestra rama no lo toca: el commit 7242ad1e no modifica devPortalService, y esa carpeta es idéntica a origin/develop.
-  - Causa en el servicio: durante la suite el servicio registró 36 veces «connection limit reached». El icono de estado depende de
-  esos streams, y los workers en paralelo comparten el mismo cliente sembrado.
-  - A/B con el estado de develop: sin monitor (fixture de develop) y sin cabeceras (nginx.testing.conf de develop), el mismo archivo
-  también falló, con otro test distinto y 14 rechazos. Es intermitente y no depende del monitor ni de las cabeceras.
-  - Con menos concurrencia: con la configuración real (monitor y cabeceras) y --workers=2, DeploymentRequest pasó 20 de 20 y el
-  proyecto Tenant UI completo pasó 69 de 69, con 0 rechazos y 0 problemas de CSP.
-  
-  El A/B se hizo solo sobre el archivo DeploymentRequest.test.ts, no sobre la suite completa de develop. No tengo una pasada completa
-  verde de las 171 con la concurrencia por defecto: la tengo para Tenant UI con --workers=2, y la de Admin UI quedó verde (102 de 102)
-  en la primera ejecución.
-  
-  5. Estado final
-  
-  - Nuestros cambios: funcionan tras el merge. El monitor no reportó ninguna violación en 171 tests y las cabeceras llegan a las dos
-  UIs.
-  - Mutaciones: no las repetí, porque el código del monitor, el fixture y las configuraciones no cambiaron con el merge.
-  - Pendiente fuera de nuestro alcance: el limitador de develop hace intermitente la suite de DeploymentRequest con muchos workers.
-  Conviene avisarlo al equipo del AB#486127 o subir el límite en el stack Testing. No lo toqué.
-  - Sin cambios locales de entorno: dejé los contenedores UI y servicio parados, como al empezar. Las imágenes *-testing:local quedan
-  reconstruidas.
- 
-  turn 9.47 credits · session 132.60 credits · 6m 13s
+Realiza la revisión técnica de las correcciones del feedback de Kendall en AB#486130, PR #422, después de integrar origin/develop.
 
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-sdlc-dev · claude-sonnet-5.5 · medium · ◑ 36%                /workspaces/dev-portal · (pbi/486130_add-content-security-policy-headers)
+Revisa los 15 archivos pendientes, incluidos los cuatro nuevos. Distingue nuestros cambios de los incorporados desde develop.
 
-›  ask a question or describe a task ↵
+Verifica especialmente:
+
+- Cabeceras compartidas entre Testing y producción.
+- Monitor CSP permanente y sus dos pruebas de control.
+- Prevención de falsos positivos y falsos negativos.
+- Reutilización de fixtures y mecanismos existentes.
+- Simplificación del Dockerfile y entrypoint.
+- Corrección de las barras finales.
+- Cumplimiento de los ocho criterios originales y atención al feedback de Kendall.
+
+Evidencia: pnpm check aprobado, 102/102 pruebas Admin UI y 69/69 Tenant UI con dos workers. Cero infracciones CSP. Dos fallos iniciales de DeploymentRequest se reprodujeron sin el monitor ni las cabeceras, asociados al limitador SSE de develop.
+
+No declares validaciones externas que no se hayan realizado. No propongas cambios ajenos al PBI ni repitas pruebas sin justificación.
+
+Emite un veredicto APPROVED o CHANGES REQUIRED. No modifiques archivos. Responde en español.
