@@ -1,17 +1,21 @@
-Hi Jayati,
+DS.Console.LinkLoanProcess
+Project: Enterprise
+Repository: https://dev.azure.com/lsnatgen/Enterprise/_git/DS.Console.LinkLoanProcess
+Branch: features/k8_migration
 
-I reviewed the existing repository and pipeline for `DS.Console.LinkLoanProcess`. I would like to propose the following plan:
+------------------------------------
 
-**Development team:**
-- Create a new branch named `features/k8_migration` from `master`, following the same naming convention used for the CSAR migration.
-- Upgrade the application to .NET 10.
-- Validate the application and unit tests.
+Kubernetes (K8s). Target clusters, namespaces, and deployment environments to be confirmed with DevOps.
 
-**DevOps support:**
-- Create and configure a dedicated CI/CD pipeline for the new branch.
-- Configure the container build and Kubernetes deployment.
-- Ensure the existing pipeline and deployment process for `master` remain unaffected.
+-----------------------------------------
 
-I verified my permissions in Azure DevOps and confirmed that I cannot modify the existing pipeline.
+As part of backlog item B-3123021 and the Link Loan Containerization initiative, we are upgrading DS.Console.LinkLoanProcess to .NET 10.
 
-Does this approach align with your expectations before I proceed?
+We request DevOps assistance with the following:
+
+- Create and configure a dedicated CI/CD pipeline for the newly created `features/k8_migration` branch.
+- Configure the container image build and Kubernetes deployment.
+- Include the required application security scanning.
+- Ensure the existing Classic Build Pipeline and deployment process for the `master` branch remain unaffected.
+
+Please follow the existing NGLS Kubernetes deployment standards and confirm any additional infrastructure or configuration requirements.
