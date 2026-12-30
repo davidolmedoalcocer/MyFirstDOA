@@ -1,246 +1,46 @@
-Empiezo verificando la rama y explorando la estructura del repositorio (solo lectura).
+Charles considera que el documento está bien, pero recomiendo realizar algunos ajustes antes de compartirlo con Jayati.
+1. Campos que puedes conservar
+Celda	Campo	Valor
+C3	Workload Name	DS.Console.LinkLoanProcess
+C6	Repository URL	La URL actual del repositorio
+C8	Dependencies	Linked Loan Core, Task Monitor, System Function Settings. Additional dependencies to be confirmed.
+C11	Framework/Language	.NET 10 / C# / Console Application
+C12	Type of workload	job/batch
+C13	GPU workload	No
+C14	Estimated CPU Usage	Low (estimación inicial)
+C15	Memory Usage	768MiB (valor predeterminado)
+C16	Environment Names	Development, QA, Staging, Production (propuestos)
+C27	Incoming Networking Ports	N/A
+C28	Incoming Network Traffic	N/A
+C30	External Accessibility	No – Internal traffic only
+2. Campos que recomiendo modificar
+Estos son los valores que puedes copiar directamente al Excel.
+Celda	Campo	Nuevo valor
+C7	Description	Scheduled Linked Loan console batch application being migrated to .NET 10 for Kubernetes. Processes loan link data and reports execution status to Task Monitor.
+C17	Internal Storage	No persistent storage expected. Container logging approach to be confirmed.
+C19	Kerberos/Active Directory	Kerberos/AD requirements and service accounts per environment to be confirmed.
+C20	Configuration Files/Secrets	Business configuration will be managed through System Function Settings. Application configuration files and secret requirements to be confirmed.
+C21	Environment Variables/Secrets	To be confirmed for the .NET 10 implementation. TaskScheduleId is currently passed as a command-line argument.
+C23	Liveness Probe	No HTTP endpoint. Job/batch liveness probe requirements to be confirmed with DevOps.
+C24	Startup Probe	No HTTP endpoint. Job/batch startup probe requirements to be confirmed with DevOps.
+C25	Readiness Probe	N/A – No incoming HTTP traffic expected.
+C29	Network Shares	No runtime network shares identified. Build-time UNC dependencies to be reviewed.
+C31	Outbound Connections	Required outbound endpoints and ports per environment to be confirmed for Linked Loan Core, Task Monitor, System Function Settings, and any other required services.
+3. Información pendiente de confirmar
+- C4: PCI Workload.
+- C5: Owner Contacts.
+- C9: Barometer IT/CMDB#.
+- Cuentas de servicio.
+- Conexiones de red requeridas.
+- Cómo Task Monitor ejecutará el proceso dentro de Kubernetes.
 
-Ran terminal command: git --no-pager branch --show-current; git --no-pager status --short | Select-Object -First 10; Get-ChildItem -Recurse -File -Include *.sln,*.csproj,*.config,*.json,*.yml,*.yaml,Dockerfile,*.settings,*.cs -Exclude *.Designer.cs | Where-Object { $_.FullName -notmatch '\\(bin|obj|packages|\.git)\\' } | ForEach-Object { $_.FullName.Replace((Get-Location).Path + '\','') + '  ' + $_.Length }
 
-Ran terminal command: Test-Path "C:\doa\dpt-repositories\link-loans\K8 Onboarding Form - DS.Console.LinkLoanProcess.xlsx"; python -c "import openpyxl; print(openpyxl.__version__)"
-Tool execution failed with exit code 9009
 
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\Program.cs"
-}
 
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\App.config"
-}
+---------------------------------------------------
 
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\Helper\\ConfigSettings.cs"
-}
+Hi Jayati, I've completed the K8 onboarding spreadsheet for DS.Console.LinkLoanProcess. Charles reviewed it and said it looks good. I also performed an additional technical review using Copilot.
 
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\Helper\\ConnectionManager.cs"
-}
+Could you please review it and confirm the remaining information before I submit the ServiceNow request?
 
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\Logger\\RegisterSerilogServices.cs"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\Helper\\AppSettings.cs"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\LinkLoanProcess.csproj"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess.Repository\\LinkLoanProcess.Repository.csproj"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess.Repository\\GenericDapper.cs"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess.Repository\\App.config"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\GitVersion.yml"
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\NuGet.Config"
-}
-
-Search for `UpdateCombinedBalance|CombinedBalance|Kerberos|Environment\.|File\.|Path\.|Di...`
-
-Read , lines 1 to 130
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess.Repository\\Repositories\\LinkLoanRepository.cs",
-  "view_range": [
-    1,
-    130
-  ]
-}
-
-Read 
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess.Repository\\Repositories\\LinkDataRepository.cs"
-}
-
-Search for `"(usp|sp|dbo)[\w\.]*"|GenericDapper\(|Connection(String|)\b.*=|class .*Reposi...`
-
-Ran terminal command: Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch '\\(\.git|MigrationBackup|packages)\\' -and $_.Extension -notin '.cs','.csproj' } | Select-Object -ExpandProperty FullName; Get-Content LinkLoanProcess\packages.config; Get-Content LinkLoanProcess\SQLScripts\*.sql | Select-String -Pattern 'password|pwd|secret|token' -NotMatch | Select-Object -First 80
-
-Ran terminal command: Get-Content README.md; '-----'; Get-Content LinkLoanProcess\SQLScripts\2.TaskMonitor.sql | Select-Object -Skip 38; '-----'; git --no-pager log --oneline -8; git --no-pager remote -v; Get-Content LinkLoanProcess.sln | Select-String 'Project\('
-
-Ran terminal command: Add-Type -AssemblyName System.IO.Compression.FileSystem
-$p="C:\doa\dpt-repositories\link-loans\K8 Onboarding Form - DS.Console.LinkLoanProcess.xlsx"
-$z=[IO.Compression.ZipFile]::OpenRead($p)
-function rd($n){$e=$z.GetEntry($n); if(-not $e){return $null}; $r=New-Object IO.StreamReader($e.Open()); $t=$r.ReadToEnd(); $r.Close(); $t}
-$z.Entries | % FullName
-$ss=[xml](rd 'xl/sharedStrings.xml')
-$strs=@(); foreach($si in $ss.sst.si){ $strs += (($si.InnerText)) }
-foreach($e in $z.Entries | ? { $_.FullName -like 'xl/worksheets/sheet*.xml' }){
- "=== $($e.FullName)"
- $x=[xml](rd $e.FullName)
- foreach($c in $x.worksheet.sheetData.row.c){ if($c.v -ne $null -or $c.is){ $v=$c.v; if($c.t -eq 's'){$v=$strs[[int]$v]}; if($c.t -eq 'inlineStr'){$v=$c.is.InnerText}; "$($c.r): $v" } }
-}
-$z.Dispose()
-
-Aviso: `rd` es alias de Remove-Item (falló sin efecto, no se borró nada). Reintento con otro nombre de función, solo lectura.
-
-Ran terminal command: Add-Type -AssemblyName System.IO.Compression.FileSystem
-$p="C:\doa\dpt-repositories\link-loans\K8 Onboarding Form - DS.Console.LinkLoanProcess.xlsx"
-$z=[IO.Compression.ZipFile]::OpenRead($p)
-function ReadEntry($n){$e=$z.GetEntry($n); $r=New-Object IO.StreamReader($e.Open()); $t=$r.ReadToEnd(); $r.Close(); $t}
-$ss=[xml](ReadEntry 'xl/sharedStrings.xml')
-$strs=@(); foreach($si in $ss.sst.si){ $strs += $si.InnerText }
-$x=[xml](ReadEntry 'xl/worksheets/sheet1.xml')
-foreach($c in $x.worksheet.sheetData.row.c){ $v=$c.v; if($c.t -eq 's'){$v=$strs[[int]$v]}; if($c.t -eq 'inlineStr'){$v=$c.is.InnerText}; if($v){"$($c.r): $v"} }
-$z.Dispose()
-
-Read , lines 1 to 60
-Completed with input: {
-  "path": "C:\\doa\\dpt-repositories\\link-loans\\DS.Console.LinkLoanProcess\\LinkLoanProcess\\Services\\LinkLoanService.cs",
-  "view_range": [
-    1,
-    60
-  ]
-}
-
-# Validación técnica del K8 Onboarding Form contra el código
-
-**Alcance:** solo lectura, sin ejecutar nada ni modificar archivos.
-
-- **Rama:** `features/k8_migration` (confirmada). El árbol de trabajo está limpio.
-- **Estado del código:** sigue siendo la **arquitectura actual**, .NET Framework 4.8. La migración a .NET 10 todavía no está implementada. Las evidencias describen el estado actual, y lo que va al formulario es la arquitectura objetivo.
-- **Excel:** pude leerlo (solo lectura, sin Excel) y las columnas "Current Form Value" salen de él.
-- **Líneas de código:** los archivos se leyeron sin numeración de línea, así que cito archivo, clase y método. Solo doy línea donde la búsqueda la devolvió.
-
-## Hallazgos clave del código
-
-- **Qué es el proyecto:** una consola (`Program.cs` `Main`) que corre una vez y termina. No hay bucle ni servidor.
-- **Entrada:** exige `args[0]` (TaskScheduleId). Hace `new TaskMonitor(id)`, `afUpdateTaskStart()`, `AppSettingsReader(SystemFunctionId)` y al final `afUpdateTaskStatus(...)`.
-- **SQL:** usa Dapper con `System.Data.SqlClient` y procedimientos almacenados (`GenericDapper.cs`). Tiene dos conexiones:
-  - `LinkLoanDB`, que usa `LINK_LOAN_TB_PROCESS` y `LINK_LOAN_HIST_TB_LINK_LOAN_SSP`.
-  - `DataActionsDB`, que usa `LinkLoanCheckin`.
-- **Cadenas de conexión:** vienen de `EnvironmentDetector.GetResource` (`ConnectionManager.cs`). Los valores no están en el repo y se tragan las excepciones (devuelven cadena vacía).
-- **Autenticación SQL:** las cadenas comentadas en `App.config` usan `Integrated Security=True`.
-- **Dependencias:**
-  - `QLINK.Core`, `QLINK.HALO` y `QLINK.Secure` se referencian desde rutas UNC `\\ngls...\FS\Apps\TFS\...` (`LinkLoanProcess.csproj`).
-  - `LinkLoanProcess.Repository.dll` también se referencia por UNC, además de existir el proyecto en la solución.
-- **Logging:** log4net escribe en archivos en `E:\LogFiles\LinkLoanProcess\Log.txt` y `Error.TXT` (`App.config`). No hay console appender ni referencia a `appsloggingapi`.
-- **Task Monitor y System Function Settings:** los scripts de `SQLScripts/` usan `db_TaskMonitor` y `db_HazardAppsCommon`.
-  - Task Monitor lanza `E:\Deployment\ConsoleApplications\LetterTrigger\Current\LinkLoanProcess.exe` (`2.TaskMonitor.sql`).
-  - Programación diaria con ventana 19:00–23:00.
-  - Los settings son `DataServicerScheduleId`, `LenderGrpId`, `CreateLinkLoanHistory` e `InactiveLoansThresholdCount`.
-- **UpdateCombinedBalance no existe en este repo.** Solo hay `CombinedBalanceAmount` (`PrimaryLoanData`, `LinkLoanService.cs:64` y `:183`, `LinkLoanRepository.cs:91`). Si es un proceso nuevo, está fuera del código actual.
-
-## Tabla de validación
-
-| Excel Cell | Field | Current Form Value | Recommended Value (EN) | Status | Technical Evidence | Explanation |
-|---|---|---|---|---|---|---|
-| C3 | Workload Name | DS.Console.LinkLoanProcess | DS.Console.LinkLoanProcess | Confirmed | Nombre del repo y de la solución; `AssemblyName` = LinkLoanProcess | Coincide con el repo. |
-| C4 | PCI Workload | No | No | Pending Confirmation | No hay indicios de PCI en el código; maneja nombres, direcciones y saldos de préstamos (PII) | El código no decide esto. Debe confirmarlo Charles o Seguridad. |
-| C5 | Owner Contact(s) | 4 correos | (sin cambios) | Pending Confirmation | No está en el código | Solo el equipo puede confirmarlo. |
-| C6 | Repository URL | https://dev.azure.com/lsnatgen/Enterprise/_git/DS.Console.LinkLoanProcess | https://dev.azure.com/lsnatgen/Enterprise/_git/DS.Console.LinkLoanProcess | Confirmed | `git remote -v` (origin) | Coincide. Aclarar que la rama de trabajo es `features/k8_migration`. |
-| C7 | Description | "…migrated to .NET 10 and containerized…" | "Linked Loan console batch job that runs on a schedule, synchronizes loan link data from DataActions into Linked Loan Core and reports status to Task Monitor. Targeting .NET 10 on Kubernetes." | Incorrect | `Program.Main`, `LinkLoanService` | Describe un estado futuro como si ya existiera. Falta mencionar que sincroniza datos de préstamos y que no hay procesamiento de UpdateCombinedBalance en este repo. |
-| C8 | Dependencies | Linked Loan Core, Task Monitor, System Function Settings. Additional to be confirmed | "Linked Loan Core DB (LinkLoan), DataActions DB (LinkLoanCheckin, source until migrated), Task Monitor (db_TaskMonitor), System Function Settings (db_HazardAppsCommon), QLINK.Core framework, Logging API (to be confirmed)" | Proposed | `ConnectionManager`, `Program.Main`, `*.sql` | Hoy hay dos bases (DataActions y TRKLINK). El PBI dice que todo irá a Linked Loan Core, pero eso aún no está implementado. Corresponde dejar solo lo que aplicará en el estado objetivo. |
-| C9 | Barometer IT/CMDB# | (vacío) | Pending | Pending Confirmation | Sin referencia en el código | Obligatorio. Pedir a Jayati o Charles. |
-| C11 | Framework/Language | .NET 10 / C# / Console Application | .NET 10 / C# / Console Application | Confirmed (arquitectura objetivo) | `TargetFrameworkVersion v4.8` actual | Correcto para el objetivo, pero el código no está migrado. |
-| C12 | Type of workload | job/batch | job/batch | Confirmed | `Program.Main` termina al acabar; solo tiene `Main` | Corre y termina. Se debe ejecutar como Kubernetes CronJob o Job. |
-| C13 | GPU workload | No | No | Confirmed | No hay procesamiento de modelos ni GPU | Es solo base de datos. |
-| C14 | Estimated CPU Usage | Low | Low | Confirmed | Dapper y bucles sobre registros, sin cómputo pesado | Es sobre todo I/O de SQL. |
-| C15 | Memory Usage | 768MiB | 768MiB | Pending Confirmation | Hay `ToList` / `IEnumerable` en memoria; volumen desconocido | El volumen de préstamos no se ve en el código. Mantener el valor por defecto salvo que Jayati indique lo contrario. |
-| C16 | Environment Names | Development, QA, Staging, Production | Development, QA, Staging, Production | Pending Confirmation | Las cadenas comentadas de `App.config` usan DEV, QA, STG y PROD | Falta definir cómo se selecciona el ambiente (`DOTNET_ENVIRONMENT`). `EnvironmentDetector` es del esquema actual y puede no existir en .NET 10. |
-| C17 | Internal Storage | None | None, solo si el log va a stdout | Incorrect (condicional) | `App.config` escribe en `E:\LogFiles\LinkLoanProcess\` | Hoy hay archivos de log en disco. En K8 hay que loguear a consola o a la Logging API, o pedir almacenamiento temporal. |
-| C19 | Kerberos/AD | NGLS\LSSRVTGDD / DQ / DS / DP | Si el SQL usa Windows auth: confirmar cuentas por ambiente | Pending Confirmation | `Integrated Security=True` solo aparece en `App.config`, comentado; no hay cuenta en el código | Kerberos sí es necesario, porque el acceso es por Windows auth. Las cuentas no están en el repo y no puedo validarlas. DevOps debe confirmarlas (keytab, SPN). |
-| C20 | Configuration Files/Secrets | NA | NA, a menos que se añada `appsettings.json` | Pending Confirmation | `App.config` actual (log4net) y secciones de `EnvironmentDetector` | En .NET 10 se necesitará `appsettings.{Env}.json`. Si hay cadenas de conexión, serán secretos. Definirlo antes de enviar. |
-| C21 | Environment Variables/Secrets | NA | `DOTNET_ENVIRONMENT`, `ConnectionStrings__LinkLoanDB` (secret), TaskScheduleId (argumento, no variable) | Incorrect | `args[0]` en `Program.Main`; conexiones por `GetResource("LinkLoanDB")` | "NA" es incorrecto porque la app depende del ambiente y de conexiones. Los nombres exactos dependen del diseño .NET 10 (no definido). |
-| C23 | Liveness Probe | GET /health/liveness | N/A (job/batch has no HTTP) o pedir a DevOps el estándar para jobs | Incorrect | No existe servidor HTTP; solo `Main` | Un job/batch no expone endpoints. Esto contradice C12. Preguntar a DevOps qué se espera. |
-| C24 | Startup Probe | GET /health/startup | N/A para job/batch | Incorrect | Igual que C23 | Igual que C23. |
-| C25 | Readiness Probe | GET /health/ready | None | Incorrect | Igual que C23 | Opcional. Dejar vacío o "None". |
-| C27 | Incoming Networking Ports | NA | None | Confirmed | No hay listeners ni endpoints | Coherente con job/batch, pero contradice los probes HTTP. |
-| C28 | Incoming Network Traffic | NA | None | Confirmed | Sin entrada de red | |
-| C29 | Network Shares | NA | None en runtime. Verificar la distribución de QLINK | Pending Confirmation | Referencias UNC `\\ngls...\FS\Apps\TFS\...` | Son de compilación, no de ejecución. Si los .dll de QLINK no se empaquetan, no podrá construirse la imagen. |
-| C30 | External Accessibility | No – Internal traffic only | No | Confirmed | Sin endpoints | |
-| C31 | Outbound Connections | URLs por ambiente | Ver sección de inconsistencias | Pending Confirmation | `ConnectionManager`, `GenericDapper`; hosts SQL solo en cadenas comentadas | Faltan hosts SQL específicos y el puerto del Task Monitor (SQL, 1433). El wildcard `*.ngls.ngic.com:1433` puede cubrirlos, pero hay que validarlo con DevOps. |
-
-## 1. Confirmado por el código
-
-- **Nombre y repositorio:** C3 y C6.
-- **Tipo de workload:** C12 es `job/batch`. Termina tras procesar.
-- **Sin GPU:** C13.
-- **CPU baja:** C14.
-- **Sin red entrante ni acceso externo:** C27, C28 y C30.
-
-## 2. Determinable con análisis adicional
-
-- **Hosts y puertos SQL reales por ambiente:** hay que ver qué devuelve `EnvironmentDetector` y la configuración de los servidores. Hoy solo hay hosts en cadenas comentadas, por ejemplo `LWVDDBSQLC031` para DataActions DEV (nombres de ejemplo, no confirmados como válidos).
-- **Compatibilidad con .NET 10:**
-  - `QLINK.Core`, `QLINK.HALO` y `QLINK.Secure` son .NET Framework y vienen de UNC.
-  - `System.Data.SqlClient` debe pasar a `Microsoft.Data.SqlClient`.
-  - Hay que revisar que `EnvironmentDetector` y `TaskMonitor` funcionen en Linux.
-- **Qué hace UpdateCombinedBalance y dónde vive:** no está en este repo. Hay que ver el PBI y las ramas para saber si va aquí o en otro proyecto.
-- **Logging objetivo:** si `appsloggingapi` es el destino, el código debe implementarlo, porque hoy no hay evidencia.
-- **Flujo de Task Monitor en K8:** hoy lo ejecuta Task Monitor con un TaskScheduleId. En K8 habrá que decidir quién dispara el CronJob y cómo se pasa el ID.
-
-## 3. Requiere confirmación (Jayati, Charles, DevOps)
-
-- **C4 PCI** y **C5 contactos:** Charles/Seguridad.
-- **C9 CMDB#:** pendiente, obligatorio.
-- **C19:** cuentas de servicio por ambiente y modalidad Kerberos/keytab. DevOps.
-- **C20 y C21:** diseño de configuración y secretos en .NET 10.
-- **C23–C25:** política de probes para job/batch. DevOps.
-- **C31:** dominios y puertos por ambiente, incluido Task Monitor y las dos bases SQL.
-- **C16:** nombres de ambientes y variable que los selecciona.
-- **Cadencia de ejecución:** cómo se reproduce la programación diaria 19:00–23:00 en CronJob y qué pasa si el job se ejecuta dos veces.
-
-## 4. Inconsistencias y riesgos técnicos
-
-1. **C12 vs C23–C25:** el formulario dice job/batch pero declara probes HTTP. El proceso no tiene servidor web, y los probes fallarían.
-2. **C7 y C11 describen el futuro:** el código sigue en .NET Framework 4.8 y la descripción habla de migración ya hecha.
-3. **C17 "None" vs logging a `E:\`:** hay escritura en disco que no existirá en el contenedor.
-4. **C21 "NA":** la app necesita al menos ambiente y conexiones.
-5. **C31 contiene `appsloggingapi`:** no hay evidencia de ese servicio en el código. Confirmar que se usará, o quitarlo.
-6. **C31 omite Task Monitor y System Function Settings**, que son bases SQL en puerto 1433. Probablemente los cubra el wildcard, pero conviene declararlos.
-7. **UpdateCombinedBalance sin evidencia** en este repo: riesgo de alcance si el formulario lo da por implementado.
-8. **Windows específico:**
-   - Rutas UNC en las referencias (`QLINK.*` y `LinkLoanProcess.Repository.dll`).
-   - Rutas `E:\`.
-   - `Integrated Security`.
-   - `System.Data.SqlClient`.
-   - Bindings de .NET Framework.
-   - `GitVersionTask 5.3.7` en un `packages.config` antiguo.
-   Todo esto afecta a la imagen en Linux (salvo que se use Windows containers, que hay que preguntar a DevOps).
-9. **Errores de configuración comentada en `App.config`:** STG y PROD de TRKLINK apuntan a la base `TRKLINK_DV` (parece copia/pega). Esto es solo comentario, pero hay que comprobar los valores reales.
-10. **`ConnectionManager.ConnectionString` oculta errores** y devuelve cadena vacía; en K8 esto dará fallos poco claros.
-11. **`LinkLoanProcess.csproj`:** referencia a `LinkLoanProcess.Repository.dll` por UNC, además del proyecto en la solución. Resolver antes del pipeline.
-12. **Mantener independiente el pipeline de master:** `GitVersion.yml` usa `features?[/-]` con `tag: useBranchName`. Debería bastar, pero lo confirmaría DevOps.
-
-## 5. Recomendación final
-
-**El documento NO está listo para enviarse a Jayati tal como está.**
-
-Cambios necesarios antes de enviarlo:
-
-- **Corregir:** C7, C17, C21, C23, C24 y C25.
-- **Completar:** C9, C19 (confirmar con DevOps), C20 y C31.
-- **Confirmar con DevOps:** política de probes para job/batch y cómo se dispara el CronJob con el TaskScheduleId.
-- **Aclarar:** el alcance de UpdateCombinedBalance, que no aparece en este repo.
-
-Puedo preparar el texto exacto en inglés para cada celda corregida cuando confirmes las decisiones pendientes. No modifiqué el Excel ni ningún archivo.
+Thanks!
