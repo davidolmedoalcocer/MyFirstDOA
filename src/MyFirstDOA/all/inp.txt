@@ -1,46 +1,78 @@
-Charles considera que el documento está bien, pero recomiendo realizar algunos ajustes antes de compartirlo con Jayati.
-1. Campos que puedes conservar
-Celda	Campo	Valor
+1. Workload and Owner Details
+Celda	Campo	Valor final propuesto
 C3	Workload Name	DS.Console.LinkLoanProcess
-C6	Repository URL	La URL actual del repositorio
-C8	Dependencies	Linked Loan Core, Task Monitor, System Function Settings. Additional dependencies to be confirmed.
+C4	PCI Workload	No
+C5	Owner Contact(s)	Conserva los cuatro correos que ya colocaste.
+C6	Repository URL	https://dev.azure.com/lsnatgen/Enterprise/_git/DS.Console.LinkLoanProcess
+C7	Description	Linked Loan batch application for processing loan link data and updating combined balances, integrated with Task Monitor. Targeting .NET 10 and Kubernetes.
+C8	Dependencies (optional)	Linked Loan Core, Task Monitor, System Function Settings.
+C9	Barometer IT/CMDB#	Déjalo vacío. No tenemos el identificador de esta aplicación y no debemos utilizar el de CSAR.
+2. Workload Architecture
+Celda	Campo	Valor final propuesto
 C11	Framework/Language	.NET 10 / C# / Console Application
 C12	Type of workload	job/batch
 C13	GPU workload	No
-C14	Estimated CPU Usage	Low (estimación inicial)
-C15	Memory Usage	768MiB (valor predeterminado)
-C16	Environment Names	Development, QA, Staging, Production (propuestos)
+C14	Estimated CPU Usage	Low
+C15	Memory Usage	768MiB
+C16	Environment Names	Development, QA, Staging, Production
+C17	Internal Storage	None – Application logs will be written to standard output and standard error.
+Para C17, propongo utilizar el mecanismo de logging de contenedores en lugar de almacenar archivos en una unidad de Windows.
+3. Workload Configuration
+Celda	Campo	Valor final propuesto
+C19	Kerberos/Active Directory	Utiliza las cuentas indicadas debajo de esta tabla.
+C20	Configuration Files/Secrets	appsettings.json and environment-specific appsettings files. Business configuration managed through System Function Settings.
+C21	Environment Variables/Secrets	DOTNET_ENVIRONMENT: Development, QA, Staging, Production. TaskScheduleId provided as a command-line argument.
+C19 — Kerberos/Active Directory:
+
+Development - NGLS\LSSRVTGDD
+QA - NGLS\LSSRVTGDQ
+Staging - NGLS\LSSRVTGDS
+Production - NGLS\LSSRVTGDP
+
+Conservamos las cuentas que ya incluiste en el documento revisado por Charles, como propuesta de configuración.
+4. Workload Probes
+Celda	Campo	Valor final propuesto
+C23	Liveness Probe	N/A – Batch console application.
+C24	Startup Probe	N/A – Batch console application.
+C25	Readiness Probe (optional)	N/A – Batch console application.
+La propuesta es ejecutar la aplicación como un proceso batch sin servidor HTTP, utilizando su estado de ejecución y finalización.
+5. Workload Network Traffic
+Celda	Campo	Valor final propuesto
 C27	Incoming Networking Ports	N/A
 C28	Incoming Network Traffic	N/A
-C30	External Accessibility	No – Internal traffic only
-2. Campos que recomiendo modificar
-Estos son los valores que puedes copiar directamente al Excel.
-Celda	Campo	Nuevo valor
-C7	Description	Scheduled Linked Loan console batch application being migrated to .NET 10 for Kubernetes. Processes loan link data and reports execution status to Task Monitor.
-C17	Internal Storage	No persistent storage expected. Container logging approach to be confirmed.
-C19	Kerberos/Active Directory	Kerberos/AD requirements and service accounts per environment to be confirmed.
-C20	Configuration Files/Secrets	Business configuration will be managed through System Function Settings. Application configuration files and secret requirements to be confirmed.
-C21	Environment Variables/Secrets	To be confirmed for the .NET 10 implementation. TaskScheduleId is currently passed as a command-line argument.
-C23	Liveness Probe	No HTTP endpoint. Job/batch liveness probe requirements to be confirmed with DevOps.
-C24	Startup Probe	No HTTP endpoint. Job/batch startup probe requirements to be confirmed with DevOps.
-C25	Readiness Probe	N/A – No incoming HTTP traffic expected.
-C29	Network Shares	No runtime network shares identified. Build-time UNC dependencies to be reviewed.
-C31	Outbound Connections	Required outbound endpoints and ports per environment to be confirmed for Linked Loan Core, Task Monitor, System Function Settings, and any other required services.
-3. Información pendiente de confirmar
-- C4: PCI Workload.
-- C5: Owner Contacts.
-- C9: Barometer IT/CMDB#.
-- Cuentas de servicio.
-- Conexiones de red requeridas.
-- Cómo Task Monitor ejecutará el proceso dentro de Kubernetes.
+C29	Network Shares	None
+C30	External Accessibility	No – No incoming network traffic required.
+C31	Outbound Connections	Utiliza la configuración indicada debajo.
+C31 — Outbound Connections:
+
+Development
+*.appstest.ngls.ngic.com, ports 80, 443
+*.ngls.ngic.com, ports 80, 443, 1433
+
+QA
+*.appstest.ngls.ngic.com, ports 80, 443
+*.ngls.ngic.com, ports 80, 443, 1433
+
+Staging
+*.appstest.ngls.ngic.com, ports 80, 443
+*.ngls.ngic.com, ports 80, 443, 1433
+
+Production
+*.appsprod.ngls.ngic.com, ports 80, 443
+*.ngls.ngic.com, ports 80, 443, 1433
+
+Conservamos los dominios y puertos de NGLS de la plantilla de referencia como propuesta inicial. Retiramos las referencias específicas a Logging API porque Copilot no encontró evidencia de su utilización.
+Consideraciones finales
+Los valores de PCI, CPU, memoria, cuentas de servicio, configuración de red, probes y logging son nuestra propuesta técnica para la migración, no una configuración ya implementada y comprobada.
+
+El único campo que dejaría vacío es C9 (CMDB#), porque no conocemos su valor real.
+
+Con estos ajustes ya puedes compartir el documento con Jayati para su revisión.
+Mensaje para Jayati
 
 
+Hi Jayati, I've completed the K8 onboarding spreadsheet for DS.Console.LinkLoanProcess. Charles reviewed it and said it looks good. I also performed an additional technical review and made a few adjustments based on the application's architecture and the .NET 10 migration requirements.
 
-
----------------------------------------------------
-
-Hi Jayati, I've completed the K8 onboarding spreadsheet for DS.Console.LinkLoanProcess. Charles reviewed it and said it looks good. I also performed an additional technical review using Copilot.
-
-Could you please review it and confirm the remaining information before I submit the ServiceNow request?
+Could you please review the spreadsheet and let me know if any changes or additional information are needed before I submit the ServiceNow request?
 
 Thanks!
