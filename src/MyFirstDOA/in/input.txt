@@ -1,1 +1,5 @@
-Addressed. Both Testing configurations now use the same security headers as production. Added a permanent CSP monitor to UiFixture with automated tests confirming that missing CSP headers and policy violations are detected. Validated locally with zero CSP violations.
+I found no evidence of portal embedding within this repository, and authentication uses full-page redirects. However, I cannot confirm integrations outside the repository.
+
+I retained `X-Frame-Options: DENY` because it is explicitly required by AC4. Only CSP is in Report-Only mode.
+
+Are you aware of any external integrations that embed either portal?
