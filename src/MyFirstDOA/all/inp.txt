@@ -1,63 +1,105 @@
-Perfecto, David. Ya revisé todas las imágenes del K8 Onboarding Form de CSAR. Tenemos identificados los 25 campos que debemos completar para DS.Console.LinkLoanProcess.
+Actúa como un desarrollador senior .NET y arquitecto de software con experiencia en Kubernetes y Azure DevOps.
 
-Primero, guarda una copia del Excel con el siguiente nombre:
+## Contexto
 
-K8 Onboarding Form - DS.Console.LinkLoanProcess.xlsx
+- PBI: B-3123021.
+- Repositorio: DS.Console.LinkLoanProcess.
+- Rama de trabajo: features/k8_migration.
+- Versión actual: .NET Framework 4.8.
+- Versión objetivo: .NET 10.
 
-Únicamente modificaremos la columna C.
+El objetivo del proyecto es:
+- Migrar la aplicación a .NET 10.
+- Migrar todas las operaciones de base de datos a Linked Loan Core.
+- Preparar la aplicación para su ejecución en Kubernetes.
+- Mantener los procesos existentes sin regresiones.
+- Integrar UpdateCombinedBalance con Task Monitor y System Function Settings.
+- Mantener independiente el pipeline existente de master.
 
-Estado de los datos:
-- Confirmado
-   Información que ya tenemos.
-- Propuesto
-   Recomendación técnica pendiente de validar.
-- Pendiente
-   Información que todavía necesitamos investigar.
-1. Workload and Owner Details
-Celda	Campo	Valor a ingresar	Estado
-C3	Workload Name	DS.Console.LinkLoanProcess	Confirmado
-C4	PCI Workload	To be confirmed	Pendiente
-C5	Owner Contact(s)	Mismos tres contactos de CSAR, si son los responsables de LinkLoanProcess.	Propuesto
-C6	Repository URL	https://dev.azure.com/lsnatgen/Enterprise/_git/DS.Console.LinkLoanProcess	Confirmado
-C7	Description	Linked Loan console application responsible for executing scheduled loan processing operations, migrated to .NET 10 and containerized for Kubernetes deployment.	Confirmado
-C8	Dependencies (optional)	Linked Loan Core, Task Monitor, System Function Settings. Additional dependencies to be confirmed.	Propuesto
-C9	Barometer IT/CMDB#	To be confirmed	Pendiente
-Importante: El número CMDB que aparece en CSAR no necesariamente corresponde a LinkLoanProcess.
-2. Workload Architecture
-Celda	Campo	Valor a ingresar	Estado
-C11	Framework/Language	.NET 10 / C# / Console Application	Confirmado
-C12	Type of workload	job/batch	Propuesto
-C13	GPU workload	No	Propuesto
-C14	Estimated CPU Usage	To be confirmed	Pendiente
-C15	Memory Usage	768MiB (default, subject to validation)	Propuesto
-C16	Environment Names	Development, QA, Staging, Production	Propuesto
-C17	Internal Storage	To be confirmed	Pendiente
-¿Por qué propongo job/batch?
-La propia plantilla explica las diferencias:
-Tipo	Funcionamiento
-job/batch	Se ejecuta, realiza un proceso y termina.
-web	Aplicación web o API que recibe peticiones.
-headless	Servicio que permanece ejecutándose continuamente.
-Por los criterios de aceptación relacionados con Task Monitor y los procesos programados, job/batch parece la opción adecuada, siempre que confirmemos que la aplicación termina después de ejecutar sus procesos y no permanece activa continuamente.
-3. Workload Configuration
-Celda	Campo	Valor a ingresar	Estado
-C19	Kerberos/Active Directory	To be confirmed. Service accounts per environment.	Pendiente
-C20	Configuration Files/Secrets	Business configuration will be managed through System Function Settings. Application configuration and secret requirements to be confirmed.	Propuesto
-C21	Environment Variables/Secrets	To be confirmed	Pendiente
-No debemos copiar automáticamente las cuentas de servicio de CSAR. Es necesario identificar cuáles utiliza LinkLoanProcess actualmente y cuáles necesitará después de la migración.
-4. Workload Probes
-Celda	Campo	Valor a ingresar	Estado
-C23	Liveness Probe	To be confirmed with DevOps based on the job/batch workload type.	Pendiente
-C24	Startup Probe	To be confirmed with DevOps based on the job/batch workload type.	Pendiente
-C25	Readiness Probe (optional)	N/A - Proposed batch workload.	Propuesto
-No debemos copiar los endpoints /health/liveness, /health/startup y /health/ready de CSAR, porque todavía no hemos determinado que sean necesarios para nuestra aplicación de consola.
-5. Workload Network Traffic
-Celda	Campo	Valor a ingresar	Estado
-C27	Incoming Networking Ports	N/A - No incoming ports expected.	Propuesto
-C28	Incoming Network Traffic	N/A - Pending confirmation of Task Monitor integration.	Propuesto
-C29	Network Shares	To be confirmed	Pendiente
-C30	External Accessibility	No - Internal workload only.	Propuesto
-C31	Outbound Connections	To be confirmed per environment.	Pendiente
-La celda C31 es especialmente importante porque DevOps utilizará esa información para configurar las reglas de firewall. No debemos copiar los dominios y puertos de CSAR sin comprobar cuáles necesita nuestra aplicación.
+Actualmente estamos preparando una solicitud de ServiceNow para que DevOps configure Kubernetes y un nuevo pipeline.
 
-Respecto a la URL que mencionó Charles, en principio no necesitamos una URL de acceso público si LinkLoanProcess funciona exclusivamente como un proceso batch.
+El documento K8 Onboarding Form ya fue completado y revisado por Charles, quien indicó que se veía correcto. Antes de compartirlo con Jayati, necesitamos realizar una validación técnica contra el código fuente.
+
+## Análisis requerido
+
+1. Verifica que estamos en la rama features/k8_migration.
+2. Analiza la solución completa, incluyendo proyectos, dependencias, configuraciones, puntos de entrada y mecanismos de ejecución.
+3. Contrasta el código existente con los siguientes campos del K8 Onboarding Form:
+
+**Workload and Owner Details**
+- C3: Workload Name.
+- C4: PCI Workload.
+- C5: Owner Contact(s).
+- C6: Repository URL.
+- C7: Description.
+- C8: Dependencies.
+- C9: Barometer IT/CMDB#.
+
+**Workload Architecture**
+- C11: Framework/Language.
+- C12: Type of workload (job/batch, web, headless or custom).
+- C13: GPU workload.
+- C14: Estimated CPU Usage.
+- C15: Memory Usage.
+- C16: Environment Names.
+- C17: Internal Storage.
+
+**Workload Configuration**
+- C19: Kerberos/Active Directory.
+- C20: Configuration Files/Secrets.
+- C21: Environment Variables/Secrets.
+
+**Workload Probes**
+- C23: Liveness Probe.
+- C24: Startup Probe.
+- C25: Readiness Probe.
+
+**Workload Network Traffic**
+- C27: Incoming Networking Ports.
+- C28: Incoming Network Traffic.
+- C29: Network Shares.
+- C30: External Accessibility.
+- C31: Outbound Connections.
+
+Presta especial atención a:
+
+- Si la aplicación ejecuta sus procesos y termina o permanece ejecutándose continuamente.
+- Cómo se integra actualmente con Task Monitor.
+- Conexiones SQL, servicios externos, dominios y puertos requeridos por ambiente.
+- Autenticación y cuentas de servicio.
+- Dependencias específicas de Windows que pudieran afectar la migración a Kubernetes.
+- Archivos temporales, almacenamiento persistente y recursos compartidos.
+- Diferencias entre la arquitectura actual y la arquitectura objetivo.
+
+## Formato de respuesta
+
+Genera una tabla con las siguientes columnas:
+
+- Excel Cell.
+- Field.
+- Current Form Value (si el documento está disponible).
+- Recommended Value.
+- Status (Confirmed, Proposed, Incorrect, Pending Confirmation).
+- Technical Evidence (archivo, clase, método y línea cuando sea posible).
+- Explanation.
+
+Identifica por separado:
+
+1. Información confirmada mediante el código fuente.
+2. Información que puede determinarse mediante análisis adicional.
+3. Información que requiere confirmación de Jayati, Charles o DevOps.
+4. Inconsistencias y riesgos técnicos detectados.
+5. Recomendación final sobre si el documento está listo para enviarse.
+
+## Restricciones
+
+- Realiza exclusivamente un análisis de solo lectura.
+- No modifiques archivos, código ni configuraciones.
+- No ejecutes la aplicación, procesos programados ni operaciones contra bases de datos.
+- No crees commits, ramas, pull requests ni pipelines.
+- No inventes dominios, puertos, cuentas de servicio o configuraciones.
+- No muestres contraseñas, tokens ni valores de secretos.
+- No confundas la arquitectura actual con la arquitectura objetivo.
+- No amplíes el alcance del PBI.
+- Si no puedes leer el Excel, indícalo explícitamente y proporciona los valores recomendados para cada campo con sus evidencias.
+- Responde en español, pero los valores que deban ingresarse en el formulario deben estar en inglés.
