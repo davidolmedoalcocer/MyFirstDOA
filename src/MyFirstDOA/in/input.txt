@@ -1,1 +1,5 @@
-git add adminUi tenantUi e2e/ui && git commit -m "[AB#486130] fix(ui): address CSP review feedback"
+Ejecuta el PR Check oficial sobre el commit actual de AB#486130.
+
+Verifica que el árbol esté limpio y reporta los controles PASS, WARN, FAIL y SKIP. Distingue los controles locales de los que dependen de publicar el nuevo commit en PR #422.
+
+No repitas pruebas ya completadas salvo que el control oficial lo requiera. No modifiques archivos ni hagas push. Responde en español.
