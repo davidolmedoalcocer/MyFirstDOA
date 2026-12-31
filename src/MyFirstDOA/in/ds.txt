@@ -1,17 +1,13 @@
-**SWATH:** 4
+SWATH: 4
 
-**What's Up:**
+What's Up:
+- Addressed Kendall's feedback on AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs.
+- Added permanent CSP validation to the automated E2E tests and improved the shared security header configuration.
+- Updated PR #422, received Eli's approval, and passed all 14 CI checks.
+- Continued working on AB#516536 — Add Release Notes to Product Version Release. Created the working branch, completed the technical analysis, and defined the implementation approach and testing strategy.
+Top Priority:
+- Follow up with Kendall on the remaining review conversation and complete AB#486130.
+- Begin implementing AB#516536, following existing architecture and development conventions.
+Blockers:
 
-- Received Eli's approval for AB#486127 — Add SSE timeout and connection limits. Merged PR #419 into develop with all 14 CI checks passing, moved the PBI to QA Ready, and notified Quality.
-- Reviewed AB#486132 — Replace Docker build ARG with BuildKit secret for Azure NPM token. Confirmed it was already implemented and closed the PBI following Eli's approval.
-- Completed the local implementation and validation of AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs. Created PR #422 with all 14 CI checks passing and requested review.
-- Picked up AB#516536 — Add Release Notes to Product Version Release. Completed the initial feasibility analysis and began working on the PBI.
-
-**Top Priority:**
-
-- Continue working on AB#516536 — Add Release Notes to Product Version Release.
-- Follow up on PR #422.
-
-**Blockers:**
-
-- No blockers.
+- Waiting for Kendall's confirmation regarding external portal embedding before merging PR #422.
