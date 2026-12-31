@@ -1,5 +1,3 @@
-I found no evidence of portal embedding within this repository, and authentication uses full-page redirects. However, I cannot confirm integrations outside the repository.
+AB#486130 – Content Security Policy Headers – QA Ready
 
-I retained `X-Frame-Options: DENY` because it is explicitly required by AC4. Only CSP is in Report-Only mode.
-
-Are you aware of any external integrations that embed either portal?
+Hi team, AB#486130 — Add Content-Security-Policy headers to Admin UI and Tenant UI nginx configs — is now in QA Ready. PR #422 was approved and merged into develop with all 14 CI checks passing.
